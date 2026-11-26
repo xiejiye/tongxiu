@@ -115,6 +115,19 @@ body{
 }
 .node.lit{background:var(--green);border-color:var(--green);color:#0b1020;font-weight:700;
   box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+/* 皮肤 */
+:root[data-skin="书斋"]{
+  --bg:#0b1020;--panel:#141a2e;--panel2:#1a2140;--line:#2a3358;
+  --text:#e8ecf7;--dim:#8b94b5;--blue:#5b8cff;
+}
+:root[data-skin="夜航"]{
+  --bg:#0d1512;--panel:#16241e;--panel2:#1c2f27;--line:#2c4638;
+  --text:#e4efe9;--dim:#8faa9c;--blue:#3ecf8e;
+}
+:root[data-skin="糖纸"]{
+  --bg:#1a0f1c;--panel:#2a1728;--panel2:#341c32;--line:#4c2a48;
+  --text:#f7e8f3;--dim:#b98fb0;--blue:#e879c0;
+}
 /* 加载与动画 */
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
@@ -143,6 +156,10 @@ body{
       <span class="badge on" data-p="先生" onclick="setPersona('先生')">先生</span>
       <span class="badge" data-p="同伴" onclick="setPersona('同伴')">同伴</span>
       <span class="badge" data-p="恋人" onclick="setPersona('恋人')">恋人</span>
+      <span style="width:1px;height:20px;background:var(--line);margin:0 4px"></span>
+      <span class="badge on" data-s="书斋" onclick="setSkin('书斋')">书斋</span>
+      <span class="badge" data-s="夜航" onclick="setSkin('夜航')">夜航</span>
+      <span class="badge" data-s="糖纸" onclick="setSkin('糖纸')">糖纸</span>
     </div>
     <div class="msgs" id="msgs"></div>
     <div class="input-bar">
@@ -272,6 +289,11 @@ function enableInput(on) {
   if (on) INP.focus();
 }
 
+function setSkin(k) {
+  document.documentElement.dataset.skin = k;
+  document.querySelectorAll('.badge[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === k));
+}
+let skinUnlocked = {'书斋': true, '夜航': true, '糖纸': true};
 async function setPersona(p) {
   persona = p;
   document.querySelectorAll('.badge').forEach(b => b.classList.toggle('on', b.dataset.p === p));
