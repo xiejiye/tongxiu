@@ -519,6 +519,7 @@ body{
 .gap-arrow{display:flex;align-items:center;color:var(--faint);font-size:14px}
 
 /* ===== 未想通的问题 ===== */
+#loopPanel[data-empty="1"]{opacity:.6}
 .loop-count{display:flex;align-items:baseline;gap:6px;margin-bottom:9px}
 .loop-count b{font-size:26px;font-weight:800;color:var(--amber);line-height:1;font-variant-numeric:tabular-nums}
 .loop-count span{font-size:11.5px;color:var(--dim)}
@@ -535,7 +536,15 @@ body{
 .loop-q{font-size:11.5px;line-height:1.55;color:var(--dim)}
 .loop-item:hover .loop-q{color:var(--text)}
 
-.insight-entry{display:flex;flex-direction:column;gap:8px}
+.insight-entry{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.insight-entry .mm-btn:last-child{grid-column:1/-1}
+.insight-entry .mm-btn{padding:9px 10px}
+.insight-entry .mm-btn b{font-size:12px}
+.insight-entry .mm-btn i{font-size:10px;white-space:normal;line-height:1.4}
+@media(max-width:430px){
+  .insight-entry .mm-btn i{display:none}   /* 窄屏只留标题，避免挤压 */
+  .insight-entry .mm-btn{padding:11px 10px}
+}
 
 /* ===== 认知成长轨迹 ===== */
 .ascend-card{padding:12px 14px;border-radius:11px;background:var(--panel);
@@ -975,6 +984,11 @@ body{
       </div>
     </div>
     <div class="side-sec">
+      <h3>认知阶梯</h3>
+      <div id="ladderPanel"><div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div></div>
+      <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
+    </div>
+    <div class="side-sec">
       <h3>洞察链</h3>
       <div class="insight-entry">
         <button class="mm-btn" id="btnChain">
@@ -990,14 +1004,6 @@ body{
           <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
         </button>
       </div>
-    </div>
-    <div class="side-sec">
-      <h3>未想通的问题</h3>
-      <div id="loopPanel"><div class="empty-hint">每读一层，这里会攒下<br>你还没想通的问题</div></div>
-    </div>
-    <div class="side-sec">
-      <h3>认知阶梯</h3>
-      <div id="ladderPanel"><div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div></div>
     </div>
     <div class="side-sec">
       <h3>技能树</h3>
@@ -1056,7 +1062,7 @@ body{
   <div class="mob-drawer-bg" id="mobDrawerBg"></div>
   <div class="mob-drawer-panel">
     <div class="mob-drawer-head">
-      <span>修炼面板</span>
+      <span>认知面板</span>
       <button class="mob-drawer-close" id="mobDrawerClose">✕</button>
     </div>
     <div class="mob-drawer-body" id="mobDrawerBody"></div>
@@ -2230,9 +2236,11 @@ async function loadOpenLoops() {
     if (!box) return;
     const open = d.open || 0;
     if (!open) {
-      box.innerHTML = '<div class="empty-hint">每读一层，这里会攒下<br>你还没想通的问题</div>';
+      box.setAttribute('data-empty', '1');
+      box.innerHTML = '';   // 空时什么都不显示，避免和阶梯区视觉打架
       return;
     }
+    box.removeAttribute('data-empty');
     let html = `<div class="loop-count"><b>${open}</b><span>个还没想通</span></div><div class="loop-list">`;
     (d.items || []).slice(-4).reverse().forEach(it => {
       html += `<div class="loop-item" data-q="${esc(it.q)}">
