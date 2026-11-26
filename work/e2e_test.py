@@ -255,7 +255,10 @@ def test_faq():
     items = d.get("items", [])
     assert len(items) >= 5, f"FAQ 太少: {len(items)}"
     # 必须覆盖差异化（最重要的一问）
-    assert any("MeetMind" in it["q"] for it in items), "缺少与一等奖的差异化应答"
+    diff = [it for it in items if "MeetMind" in it["q"]]
+    assert diff, "缺少与一等奖的差异化应答"
+    # 答案也必须点名 MeetMind——评委扫读时不能靠「它」指代
+    assert "MeetMind" in diff[0]["a"],         "差异化答案里没点名 MeetMind，评委不知道「它」指谁"
     # 每个答案都要有实质内容
     for it in items:
         assert len(it.get("a", "")) >= 30, f"答案太短: {it['q']}"
