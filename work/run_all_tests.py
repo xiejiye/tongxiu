@@ -24,6 +24,7 @@ SUITES = [
     ("沉迷机制", "work/ladder_test.py", r"(\d+)/(\d+)"),
     ("演示路径", "work/demo_path_test.py", r"(\d+)/(\d+)"),
     ("视觉审计", "work/visual_audit_test.py", r"(\d+)/(\d+)"),
+    ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
 ]
 
 

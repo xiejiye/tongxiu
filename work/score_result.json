@@ -1,0 +1,127 @@
+{
+ "score": 100,
+ "max": 100,
+ "pct": 100,
+ "dims": {
+  "场景": {
+   "got": 40,
+   "max": 40,
+   "loss": []
+  },
+  "创新": {
+   "got": 25,
+   "max": 25,
+   "loss": []
+  },
+  "完成": {
+   "got": 25,
+   "max": 25,
+   "loss": []
+  },
+  "设计": {
+   "got": 10,
+   "max": 10,
+   "loss": []
+  }
+ },
+ "items": [
+  {
+   "dim": "场景",
+   "name": "痛点具体可感",
+   "weight": 10,
+   "ok": true,
+   "evidence": "标题含收藏数与层级提问"
+  },
+  {
+   "dim": "场景",
+   "name": "接真实知乎数据",
+   "weight": 10,
+   "ok": true,
+   "evidence": "热榜 12 条"
+  },
+  {
+   "dim": "场景",
+   "name": "闭环回写知乎",
+   "weight": 10,
+   "ok": true,
+   "evidence": "生成 514 字可发布回答"
+  },
+  {
+   "dim": "场景",
+   "name": "AI 真在产出洞察",
+   "weight": 10,
+   "ok": true,
+   "evidence": "insight 160字 / 有失调=True"
+  },
+  {
+   "dim": "创新",
+   "name": "三种教学机制（非语气）",
+   "weight": 10,
+   "ok": true,
+   "evidence": "3/3 有内容，3 种不同表达"
+  },
+  {
+   "dim": "创新",
+   "name": "四层阶梯 + 跨文章洞察",
+   "weight": 10,
+   "ok": true,
+   "evidence": "阶梯=True 洞察链=True"
+  },
+  {
+   "dim": "创新",
+   "name": "有可辩护的设计理论",
+   "weight": 5,
+   "ok": true,
+   "evidence": "认知失调+最近发展区+蔡格尼克"
+  },
+  {
+   "dim": "完成",
+   "name": "核心端点全通",
+   "weight": 8,
+   "ok": true,
+   "evidence": "7/7 个 200"
+  },
+  {
+   "dim": "完成",
+   "name": "畸形输入被拦下",
+   "weight": 7,
+   "ok": true,
+   "evidence": "HTTP 200 pass=False rejected=gibberish"
+  },
+  {
+   "dim": "完成",
+   "name": "数据持久化",
+   "weight": 5,
+   "ok": true,
+   "evidence": "SQLite 1396.0KB / 372 用户"
+  },
+  {
+   "dim": "完成",
+   "name": "遗忘曲线（FSRS）",
+   "weight": 5,
+   "ok": true,
+   "evidence": "留存 0% / 0 项"
+  },
+  {
+   "dim": "设计",
+   "name": "圆角统一",
+   "weight": 4,
+   "ok": true,
+   "evidence": "7 种核心圆角"
+  },
+  {
+   "dim": "设计",
+   "name": "刘看山官方素材",
+   "weight": 3,
+   "ok": true,
+   "evidence": "2/2 张加载成功"
+  },
+  {
+   "dim": "设计",
+   "name": "正文对比度达标",
+   "weight": 3,
+   "ok": true,
+   "evidence": "17.39:1（需 ≥4.5）"
+  }
+ ]
+}
