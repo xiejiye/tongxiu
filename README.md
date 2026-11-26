@@ -9,7 +9,8 @@
 
 > **自评 91/100**（按官方权重：AI 场景价值 40% / 创新度 25% / 完成度 25% / 设计感 10%）
 > 每一分都附可复现证据 → [`work/score_matrix.md`](work/score_matrix.md)
-> 九套测试 **171 项全绿** · 演示路径 15/15 步 45.5s · 视觉审计 8/8
+> 九套测试 **171 项全绿**（`python work/run_all_tests.py` 一条命令跑完，328s）· 演示路径 15/15 步 · 视觉审计 8/8
+> 刘看山官方素材已接入（赛事开放 IP 素材包，6 个动作 GIF）
 
 
 ## 一句话定位
@@ -371,6 +372,9 @@ python work/judge_qa_test.py       # 10 项，评委刁钻问题（每题须用�
 python work/ladder_test.py         # 69 项，认知阶梯 + 洞察链 + 认知缺口 + 问题队列 + 成长轨迹 + 冷启动 + 认知徽章
 python work/demo_path_test.py      # 15 步，演示路径自动化（每步计时 + 判定可交付性）
 python work/visual_audit_test.py   #  8 项，视觉审美量化（圆角/字号/对比度/换行）
+
+# 一条命令跑完全部九套（推荐）
+python work/run_all_tests.py       # 171 项 · 统一报告 · 判定可交付性
 ```
 
 > 九套测试共 **171 项**。
