@@ -113,6 +113,44 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("演示模式·一键填数")
+def test_demo_seed():
+    """现场演示必须在 3 秒内准备好可展示状态"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-seed-{int(_t.time())}"}
+    t0 = _t.time()
+    r = httpx.post(f"{BASE}/api/demo/seed", json={}, headers=H, timeout=60)
+    el = round(_t.time() - t0, 1)
+    d = r.json()
+    assert d.get("ok"), "种子失败"
+    assert d["seeded_skills"] >= 4, f"技能太少: {d['seeded_skills']}"
+    assert d["review_due"] >= 1, "没有待复习项，无法演示遗忘曲线"
+    assert d["level"] >= 5, "等级太低，演示不出成长"
+
+    # 知识地图必须成形（多领域聚类）
+    km = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
+    assert km["total_skills"] >= 4, "知识地图技能不足"
+    assert len(km["clusters"]) >= 6, f"领域聚类太少: {len(km['clusters'])}"
+    assert km["hubs"], "没识别出枢纽技能"
+    return f"{el}s · {d['seeded_skills']}技能/{len(km['clusters'])}领域/{d['review_due']}待复习"
+
+
+@t("评委FAQ完整性")
+def test_faq():
+    """评委高频质疑必须有答案（不靠现场口才）"""
+    d = httpx.get(f"{BASE}/api/faq", timeout=30).json()
+    items = d.get("items", [])
+    assert len(items) >= 5, f"FAQ 太少: {len(items)}"
+    # 必须覆盖差异化（最重要的一问）
+    assert any("MeetMind" in it["q"] for it in items), "缺少与一等奖的差异化应答"
+    # 每个答案都要有实质内容
+    for it in items:
+        assert len(it.get("a", "")) >= 30, f"答案太短: {it['q']}"
+        assert it.get("tag"), f"缺分类标签: {it['q']}"
+    tags = set(it["tag"] for it in items)
+    return f"{len(items)} 问 · 分类 {len(tags)} 种"
+
+
 @t("知识资产导出")
 def test_export():
     """用户能带走自己的知识资产（不被平台锁死）"""
@@ -355,6 +393,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_demo_seed", "test_faq",
                  "test_export", "test_system_status", "test_failover_chain",
                  "test_persistence", "test_spaced_repetition", "test_knowledge_map",
                  "test_session_isolation", "test_dynamic_skill",

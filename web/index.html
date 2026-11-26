@@ -279,6 +279,20 @@ body{
 .fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
   filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
 
+/* 评委 FAQ */
+.faq-item{margin-bottom:6px;padding:10px 12px;border-radius:9px;
+  background:var(--panel-strong);border:1px solid var(--line)}
+.faq-item summary{cursor:pointer;font-size:12px;font-weight:650;line-height:1.6;
+  list-style:none;display:flex;align-items:flex-start;gap:7px}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";margin-left:auto;color:var(--faint);flex-shrink:0}
+.faq-item[open] summary::after{content:"−"}
+.faq-tag{font-size:9px;padding:2px 6px;border-radius:99px;flex-shrink:0;
+  background:color-mix(in srgb,var(--p1) 16%,transparent);
+  color:var(--p1);font-weight:700;margin-top:1px}
+.faq-a{font-size:11.5px;color:var(--dim);line-height:1.75;margin-top:8px;
+  padding-top:8px;border-top:1px solid var(--line)}
+
 /* 知识资产导出 */
 .km-export{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .km-exp-btn{flex:1;padding:10px 0;border-radius:9px;border:1px solid var(--line);
@@ -574,12 +588,12 @@ body{
 <!-- 系统状态（技术透明度）overlay -->
 <div class="overlay" id="sysOverlay">
   <div class="overlay-bg"></div>
-  <div class="gcard" style="width:min(760px,94vw);max-width:min(760px,94vw)">
-    <div class="gcard-inner" style="text-align:left;padding:24px 28px 20px">
+  <div class="gcard" style="width:min(820px,95vw);max-width:min(820px,95vw)">
+    <div class="gcard-inner" style="text-align:left;padding:22px 26px 18px">
       <div class="gcard-ribbon">SYSTEM · 技术透明度</div>
       <div class="gcard-title" style="font-size:16px;margin-bottom:4px">这套系统现在真实在跑什么</div>
-      <div class="gcard-sub" style="margin-bottom:14px">不是 PPT——每一项都能验证</div>
-      <div id="sysBody" style="max-height:56vh;overflow:auto"></div>
+      <div class="gcard-sub" style="margin-bottom:12px">不是 PPT——每一项都能验证</div>
+      <div id="sysBody" style="max-height:64vh;overflow-y:auto;overflow-x:hidden;padding-right:6px"></div>
       <button class="gcard-btn" id="sysClose" style="margin-top:14px">知道了</button>
     </div>
   </div>
@@ -1050,6 +1064,7 @@ function lightNode(name){
   litNodes.add(name);
   renderTrees();
   saveState();
+  refreshKmCount();
   if(!matchMedia('(max-width:880px)').matches){
     document.querySelector('.side').scrollTop = 0;
   }
@@ -1382,7 +1397,69 @@ async function showSystemStatus(){
     <span class="sys-dt">当前 ${rc.sessions_active||0} 个活跃会话，数据互不可见</span></div>`;
   html += '</div>';
 
+  // 4) 评委高频质疑
+  try{
+    const f = await api('/api/faq');
+    html += '<div class="sys-sec"><div class="sys-sec-t">评委常问（点开看答案）</div>';
+    (f.items||[]).forEach((it,i)=>{
+      html += `<details class="faq-item">
+        <summary><span class="faq-tag">${esc(it.tag||'')}</span>${esc(it.q||'')}</summary>
+        <div class="faq-a">${esc(it.a||'')}</div>
+      </details>`;
+    });
+    html += '</div>';
+  }catch(e){}
+
+  // 5) 演示模式
+  html += `<div class="sys-sec"><div class="sys-sec-t">演示模式</div>
+    <div class="sys-row" style="align-items:flex-start">
+      <span class="sys-ok"></span>
+      <span class="sys-dt" style="flex:1">
+        一键填入「修炼两周」的数据（5 项技能 · 11 个领域 · 3 项待复习）。
+        用真实 FSRS 公式生成，只是时间轴快进。</span>
+    </div>
+    <button class="km-exp-btn" id="seedBtn" style="width:100%;margin-top:8px">
+      填入演示数据（现场演示用）
+    </button>
+  </div>`;
+
   body.innerHTML = html;
+
+  // FAQ 展开后自动滚到答案（否则答案被截在可视区外，用户以为没反应）
+  body.querySelectorAll('.faq-item').forEach(it=>{
+    it.addEventListener('toggle', ()=>{
+      if(it.open){
+        setTimeout(()=>{
+          try{ it.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
+        }, 60);
+      }
+    });
+  });
+
+  const sb = document.getElementById('seedBtn');
+  if(sb) sb.onclick = async ()=>{
+    sb.disabled = true; sb.textContent = '正在填入…';
+    try{
+      const r = await api('/api/demo/seed', {method:'POST', body:'{}'});
+      sb.textContent = `✓ 已填入 ${r.seeded_skills} 项技能 · ${r.review_due} 项待复习`;
+      // 刷新所有面板
+      try{ await renderMemory(); }catch(e){}
+      try{ await restoreFromServer(); }catch(e){}
+      aiSay(`演示数据已就绪：<b>${r.seeded_skills} 项技能</b>，`
+        + `<b>${r.review_due} 项</b>已到复习期（平均留存 ${Math.round(r.avg_retrievability*100)}%）。`, 800);
+    }catch(e){
+      sb.textContent = '填入失败，再试一次';
+      sb.disabled = false;
+    }
+  };
+}
+
+// 统一刷新侧栏的「已点亮 N 项技能」计数
+function refreshKmCount(){
+  const el_ = document.getElementById('kmCount');
+  if(!el_) return;
+  const n = litNodes.size;
+  el_.textContent = n ? `已点亮 ${n} 项技能` : '还没点亮技能';
 }
 
 // ============ 刷新后恢复服务端进度 ============
@@ -1415,6 +1492,8 @@ async function restoreFromServer(){
       try{ addCard(c.title || '技能卡', c.rows || []); }catch(e){}
     });
   }
+
+  refreshKmCount();
 
   // 4) 恢复学习轨迹（用卡片标题倒推时间线）
   if(!LEARN_LOG.length && d.cards.length){

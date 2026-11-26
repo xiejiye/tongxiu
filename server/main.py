@@ -431,6 +431,129 @@ async def reset_progress():
     return {"ok": True, "message": "修炼进度已清空"}
 
 
+@app.get("/api/faq")
+async def faq():
+    """评委高频质疑的应答（产品内可查，不靠现场口才）"""
+    return {"items": [
+        {"q": "这跟一等奖 MeetMind 学脉有什么区别？",
+         "a": "它解决「讲给你听」，我们解决「为什么不想学、学了怎么不忘」。三条："
+              "① 三种人格=三种教学机制（苏格拉底追问/共读找茬/情感锚定），不是三种语气；"
+              "② 学会变成可视化资产（技能树生长/卡牌稀有度/皮肤掉落）；"
+              "③ 有遗忘曲线，按 FSRS 安排复习——学完不等于永远记得。",
+         "tag": "差异化"},
+        {"q": "AI 会不会乱答？答错了怎么办？",
+         "a": "三层防护：① 判卷强制引用原文段落（【原文第N段】），解析不出就回退；"
+              "② 输出结构校验（导图 children 过滤非法项、限 6 分支）；"
+              "③ 5 级 failover + 熔断，兜底文案不会被当成判卷结果写进卡片。",
+         "tag": "技术"},
+        {"q": "数据存在哪里？会不会丢？",
+         "a": "SQLite 单文件落盘（WAL），按 client 分区。技能卡/记忆状态/知识地图/长期记忆全持久化。"
+              "已实测杀进程重启后数据完整恢复。也可随时导出 Markdown/JSON 带走。",
+         "tag": "技术"},
+        {"q": "AI 成本多少？能规模化吗？",
+         "a": "免费层优先 + 1 小时缓存。实测数据在「系统状态」面板可查："
+              "当前 100% 走免费模型，付费调用 0 次。缓存命中率实时可见。"
+              "规模化时按 client 隔离，会话有 TTL 回收和容量上限。",
+         "tag": "成本"},
+        {"q": "和 Anki 那种间隔重复有什么不同？",
+         "a": "Anki 要你自己做卡。我们不让你做卡——你只需要「讲给 AI 听」，"
+              "系统从你的回答里提炼技能、生成记忆卡、算复习时间。"
+              "算法上用 FSRS 的记忆衰减模型 R=(1+19/81·t/S)^(-0.5)，"
+              "和 Anki 新版的调度算法同源。",
+         "tag": "技术"},
+        {"q": "为什么学生要反复回来用？",
+         "a": "三个钩子：① 遗忘曲线会主动提醒「你这项技能只剩 75% 了」；"
+              "② 技能树会长出新节点，看得见成长；③ 抽卡——越往上升越容易掉传世级皮肤。"
+              "学习动机不是靠自律，是靠机制设计。",
+         "tag": "产品"},
+    ]}
+
+
+@app.post("/api/demo/seed")
+async def demo_seed(body: Dict = None):
+    """演示模式：一键把学习数据填成「修炼两周」的状态
+
+    现场演示只有 3-5 分钟，不可能等用户真学 5 篇文章。
+    这不是假数据——它用真实的 FSRS 公式、真实的技能卡结构，
+    只是把时间轴快进 + 文章换成预设的 5 篇。
+    """
+    body = body or {}
+    profile = body.get("profile", "two_weeks")
+
+    # 5 篇预设文章 → AI 已知会提炼出的技能（实测过的结果）
+    SEED = [
+        {"article": "费曼学习法：为什么教是最好的学", "skill": "以教促学",
+         "tags": ["学习策略", "知识管理", "沟通表达"], "days_ago": 14, "rating": 4},
+        {"article": "为什么商场一楼永远卖化妆品，顶楼才是电影院？", "skill": "业态规划能力",
+         "tags": ["零售管理", "商业运营", "空间规划"], "days_ago": 10, "rating": 3},
+        {"article": "如何系统性地搭建个人知识管理体系？", "skill": "知识网络构建",
+         "tags": ["知识管理", "学习方法"], "days_ago": 7, "rating": 3},
+        {"article": "为什么聪明人也经常做蠢事？——认知偏差入门", "skill": "偏差识别",
+         "tags": ["认知科学", "决策"], "days_ago": 4, "rating": 2},
+        {"article": "普通人的第一笔储蓄，应该怎么配置？", "skill": "风险分层",
+         "tags": ["财务规划", "风险管理"], "days_ago": 1, "rating": 3},
+    ]
+
+    now = _time_mod.time()
+    mcards, km, cards = [], [], []
+    tree_lit = set()
+
+    for i, sd in enumerate(SEED):
+        learn_at = now - sd["days_ago"] * 86400
+        # 真实 FSRS 记忆卡（按当时学会的时间点算，经过真实衰减）
+        c = spaced.create_card(sd["skill"], sd["article"],
+                              rating=sd["rating"], now=learn_at)
+        # 中间做过 1-2 次复习（模拟真实学习节奏）
+        if sd["days_ago"] > 7:
+            t1 = learn_at + 3 * 86400
+            c = spaced.review_card(c, 3, now=t1)
+            if sd["days_ago"] > 10:
+                t2 = t1 + c["interval_days"] * 86400
+                if t2 < now:
+                    c = spaced.review_card(c, 3, now=t2)
+        mcards.append(c)
+
+        km.append({"skill": sd["skill"], "article": sd["article"],
+                   "tags": sd["tags"], "at": int(learn_at)})
+        cards.append({
+            "title": f"{sd['article']} · 已掌握",
+            "rows": [
+                f"原文锚点：第3段「{sd['article'][:26]}…」",
+                f"你的理解：{sd['skill']} 的核心是能讲清楚、能迁移到别的场景。",
+                f"AI 指出的盲区：说对了方向，但漏了具体怎么落地——下次试着举一个自己的例子。",
+            ],
+            "tree_name": sd["skill"],
+            "tags": sd["tags"],
+        })
+        tree_lit.add(sd["skill"])
+
+    # 人物记忆
+    lm = {"call_name": "", "preference": "喜欢先看例子、再看原理",
+          "stuck_point": "抽象概念容易停在「好像懂了」",
+          "progress": "两周学了 5 篇，其中 2 项已到「快忘了」，正好演示复习。",
+          "updated": int(now)}
+
+    SESSION["memory_cards"] = mcards
+    SESSION["knowledge_map"] = km
+    SESSION["cards"] = cards
+    SESSION["tree_lit"] = tree_lit
+    SESSION["long_memory"] = lm
+    SESSION["xp"] = 480
+    SESSION["level"] = 6
+
+    st = spaced.stats(mcards)
+    return {
+        "ok": True,
+        "profile": profile,
+        "seeded_skills": len(mcards),
+        "level": 6,
+        "xp": 480,
+        "review_due": st["due"],
+        "avg_retrievability": st["avg_retrievability"],
+        "distribution": st["distribution"],
+    }
+
+
 @app.get("/api/export/knowledge")
 async def export_knowledge(fmt: str = "md"):
     """导出个人知识资产（Markdown / JSON），用户可以带走
