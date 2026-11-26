@@ -21,18 +21,102 @@ app.add_middleware(
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_credentials=True,
 )
 
 # 简单状态（demo 级，正式版换 Redis/DB）
-SESSION: Dict = {
-    "persona": "先生",
-    "xp": 120,
-    "level": 3,
-    "cards": [],
-    "tree_lit": set(),
-    "article": DEMO_ARTICLE,
-    "round": 0,
-}
+# ============ 按客户端隔离的会话（多人同时演示互不串数据）============
+import time as _time_mod
+import uuid as _uuid
+from contextvars import ContextVar
+
+_SESSIONS: Dict[str, Dict] = {}
+_SESSION_TTL = 3600 * 6      # 6 小时无活动自动回收
+_SESSION_MAX = 500           # 防内存爆
+
+# 当前请求的会话 id（由中间件从 header / cookie / query 注入）
+_CID: ContextVar[str] = ContextVar("cid", default="__anon__")
+
+
+def _new_session() -> Dict:
+    return {
+        "persona": "先生",
+        "xp": 120,
+        "level": 3,
+        "cards": [],
+        "tree_lit": set(),
+        "article": DEMO_ARTICLE,
+        "round": 0,
+        "created": _time_mod.time(),
+        "touched": _time_mod.time(),
+    }
+
+
+def _gc_sessions():
+    """回收过期会话（超过 TTL 或数量超限）"""
+    now = _time_mod.time()
+    dead = [k for k, v in _SESSIONS.items() if now - v.get("touched", 0) > _SESSION_TTL]
+    for k in dead:
+        _SESSIONS.pop(k, None)
+    if len(_SESSIONS) > _SESSION_MAX:
+        # 按最久未使用淘汰
+        for k, _ in sorted(_SESSIONS.items(), key=lambda kv: kv[1].get("touched", 0))[:len(_SESSIONS) - _SESSION_MAX]:
+            _SESSIONS.pop(k, None)
+
+
+class _SessionProxy:
+    """让原来的 SESSION[...] / SESSION.get(...) 写法全部继续可用，
+    但实际读写的是「当前客户端自己的会话」"""
+
+    def _d(self) -> Dict:
+        cid = _CID.get()
+        s = _SESSIONS.get(cid)
+        if s is None:
+            _gc_sessions()
+            s = _new_session()
+            _SESSIONS[cid] = s
+        s["touched"] = _time_mod.time()
+        return s
+
+    def __getitem__(self, k):
+        return self._d()[k]
+
+    def __setitem__(self, k, v):
+        self._d()[k] = v
+
+    def get(self, k, default=None):
+        return self._d().get(k, default)
+
+    def __contains__(self, k):
+        return k in self._d()
+
+
+SESSION = _SessionProxy()
+
+
+def session_stats() -> Dict:
+    return {"active_sessions": len(_SESSIONS), "max": _SESSION_MAX, "ttl_s": _SESSION_TTL}
+
+
+@app.middleware("http")
+async def _bind_client_session(request, call_next):
+    """给每个客户端绑定独立会话：优先 X-Client-Id，其次 cookie，最后按 IP+UA 派生"""
+    import hashlib
+    cid = request.headers.get("x-client-id") or request.cookies.get("tx_cid")
+    if not cid:
+        ua = request.headers.get("user-agent", "")
+        ip = request.client.host if request.client else "0.0.0.0"
+        cid = "auto_" + hashlib.md5((ip + ua).encode()).hexdigest()[:12]
+    token = _CID.set(cid)
+    try:
+        response = await call_next(request)
+    finally:
+        _CID.reset(token)
+    # 把会话 id 回写 cookie，保证后续请求稳定命中同一会话
+    if not request.cookies.get("tx_cid"):
+        response.set_cookie("tx_cid", cid, max_age=_SESSION_TTL, httponly=False, samesite="lax")
+    response.headers["X-Client-Id"] = cid
+    return response
 
 
 class Msg(BaseModel):
@@ -396,8 +480,31 @@ async def api_judge_heavy(req: HeavyAnswerReq):
         ],
     })
     title = SESSION["article"].title
-    tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
-    tags = CATEGORY_TAGS.get(tree_name, [])
+
+    # ★ 技能节点由 AI 从文章内容提炼（不再是硬编码的两个名字）
+    tree_name = ""
+    tags = []
+    try:
+        art = SESSION["article"]
+        prompt = (
+            f"这篇文章《{art.title}》教了读者什么可迁移的能力？" + chr(10) +
+            "请提炼 1 个技能名称（4-8个字，动词或名词短语，像技能树上的节点，"
+            "例如「费曼学习法」「结构化表达」「成本意识」）+ 2-3 个领域标签。" + chr(10) +
+            '只输出 JSON：{"skill":"技能名","tags":["标签1","标签2"]}'
+        )
+        _raw = await budget.call([{"role": "user", "content": prompt}], task="skill_extract", requested="auto")
+        import json as _js2
+        _st, _en = _raw.find("{"), _raw.rfind("}")
+        if _st != -1 and _en > _st:
+            _d = _js2.loads(_raw[_st:_en + 1])
+            tree_name = (_d.get("skill") or "").strip()[:12]
+            tags = [str(t).strip()[:8] for t in (_d.get("tags") or [])][:3]
+    except Exception:
+        tree_name = ""
+    if not tree_name:
+        tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
+    if not tags:
+        tags = CATEGORY_TAGS.get(tree_name, [])
     SESSION["tree_lit"].add(tree_name)
     SESSION["cards"][-1]["tags"] = tags
     SESSION["cards"][-1]["tree_name"] = tree_name

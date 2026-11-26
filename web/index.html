@@ -756,15 +756,44 @@ function rollSkinDrop(){
 }
 let skinUnlocked = {};
 function skinById(k){ return SKIN_POOL.find(x=>x.k===k); }
-const NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
+// 技能树节点：基础 6 个 + AI 提炼的新技能（持久化）
+const BASE_NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
+let NODES = [...BASE_NODES];
+try{
+  const extra = JSON.parse(localStorage.getItem('tx_nodes')||'[]');
+  extra.forEach(n=>{ if(!NODES.includes(n)) NODES.push(n); });
+}catch(e){}
+
+// AI 提炼出新技能时调用：加入技能树
+function addSkillNode(name){
+  if(!name) return false;
+  const n = String(name).trim().slice(0,12);
+  if(!n || NODES.includes(n)) return false;
+  NODES.push(n);
+  try{ localStorage.setItem('tx_nodes', JSON.stringify(NODES.slice(BASE_NODES.length))); }catch(e){}
+  renderTrees();
+  return true;
+}
 const $ = s => document.querySelector(s);
 const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const now = ()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 
+// 每个浏览器一个稳定会话 id（多标签页/多人同时演示互不串数据）
+function clientId(){
+  let cid = null;
+  try{ cid = localStorage.getItem('tx_cid'); }catch(e){}
+  if(!cid){
+    cid = 'c_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+    try{ localStorage.setItem('tx_cid', cid); }catch(e){}
+  }
+  return cid;
+}
+
 async function api(path, opts={}){
-  const r = await fetch(API+path, {headers:{'Content-Type':'application/json'},...opts});
+  const headers = {'Content-Type':'application/json', 'X-Client-Id': clientId(), ...(opts.headers||{})};
+  const r = await fetch(API+path, {...opts, headers, credentials:'same-origin'});
   if(!r.ok) throw new Error(path+' -> '+r.status);
   return r.json();
 }
@@ -852,13 +881,26 @@ function favCard(body, title, meta){
 // ============ 技能树 SVG ============
 function treeSVG(){
   const lit = n => litNodes.has(n);
-  const W=300,H=230;
+  const extraRows = Math.ceil(Math.max(0, NODES.length - BASE_NODES.length) / 3);
+  const W=300,H=230 + extraRows * 55;
   const pos = {
     '费曼学习法':[150,40],'记忆曲线':[75,105],'批判性思维':[150,105],
     '知识管理':[225,105],'刻意练习':[75,175],'元认知':[225,175],
   };
+  // 动态节点：排在最下面一行，等距分布
+  const extraNodes = NODES.filter(n=>!pos[n]);
+  if(extraNodes.length){
+    const cols = Math.min(3, extraNodes.length);
+    extraNodes.forEach((n,i)=>{
+      const row = Math.floor(i / 3);
+      const col = i % 3;
+      pos[n] = [75 + col * 75, 175 + (row + 1) * 55];
+    });
+  }
   let links='', nodes='';
   const L=[['费曼学习法','记忆曲线'],['费曼学习法','批判性思维'],['费曼学习法','知识管理'],['记忆曲线','刻意练习'],['知识管理','元认知']];
+  // 动态节点：从根节点连一条线
+  NODES.filter(n=>!BASE_NODES.includes(n)).forEach(n=>L.push(['费曼学习法', n]));
   for(const [a,b] of L){
     const p1=pos[a],p2=pos[b];
     const linkLit = lit(a) && lit(b);
@@ -1843,7 +1885,12 @@ async function send(){
       '<b>你的理解</b>'+esc(v.length>56?v.slice(0,56)+'…':v),
       '<b>AI 指出的盲区</b>'+esc((d.blind_spot||'').length>56?(d.blind_spot||'').slice(0,56)+'…':(d.blind_spot||'')),
     ], false, previewRare, async ()=>{
-      lightNode(d.tree_name || '费曼学习法');
+      // AI 提炼的新技能自动长到技能树上
+      const skillName = d.tree_name || '费曼学习法';
+      if(addSkillNode(skillName)){
+        setTimeout(()=>aiSay(`技能树长出了新节点：<b class="hl-p">「${skillName}」</b>`,700), 400);
+      }
+      lightNode(skillName);
       // 每完成一篇验证：随机掉落一款未解锁皮肤
       const drop = rollSkinDrop();
       if(drop){
