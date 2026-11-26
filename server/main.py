@@ -315,34 +315,42 @@ async def breakdown(body: Dict):
 
 @app.post("/api/zhihu/stance-judge")
 async def stance_judge(body: Dict):
-    """立场验证：用户选了立场+理由，AI 引用真实来源检验（苏格拉底式追问）"""
+    """立场辩论（多轮）：苏格拉底式追问，记忆对话历史，逐步逼出依据"""
     from models import chat_once
     stance = body.get("stance", "")
     reason = body.get("reason", "")
     sources = body.get("sources", [])
+    history = body.get("history", [])
+    round_no = body.get("round", 1)
     src_text = chr(10).join(
         f"- [{s.get('site','')}] {s.get('title','')}: {s.get('snippet','')[:150]}" for s in sources[:4])
-    prompt = f"""用户在知乎热榜话题上选择了立场「{stance}」，理由：{reason}
+    if round_no == 1:
+        prompt = f"""用户在知乎热榜话题上选择了立场「{stance}」，理由：{reason}
 
 以下是真实来源的摘要：
 {src_text or '（无）'}
 
 你的任务：扮演苏格拉底式追问者。指出他理由里「没有依据支撑的部分」或「被他自己忽略的反方依据」，引用上面真实来源的一句话（标注来源站点）。不要评判对错，只追问依据。
 用 100 字以内，直接说人话。"""
+    else:
+        hx = chr(10).join(f"{m['role']}: {m['content'][:120]}" for m in history[-4:])
+        prompt = f"""这是一场关于「{stance}」的立场辩论，用户已经回答了 {round_no-1} 轮。
+
+对话历史：
+{hx}
+
+真实来源摘要：
+{src_text or '（无）'}
+
+你的任务：继续苏格拉底式追问。不要重复之前的问题，往更深处挖——他到底是在讲「事实」还是在讲「感受」？他说的每句话有没有依据？逼他引用具体来源或承认这是价值观选择。
+用 80 字以内，直接说人话。"""
     try:
         reply = await chat_once([{"role": "user", "content": prompt}],
-                                model="zh-hackathon-model-2",
+                                model="zh-hackathon-model-1",
                                 backend=body.get("backend", "kanshan"))
     except Exception:
         reply = "你的立场没问题。不过注意：观点要有出处——上面那些真实来源里，有没有一条能支撑你这句话？"
-    return {"reply": reply.strip()}
-
-
-
-
-# ============ 知乎 OAuth（凭证就绪后即插即用） ============
-import zhihu_oauth
-
+    return {"reply": reply.strip(), "round": round_no}
 
 @app.get("/api/oauth/login")
 async def oauth_login():

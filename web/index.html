@@ -893,10 +893,23 @@ function showLover(g){
     b.appendChild(card);
   });
 }
+function restartDemo(){
+  localStorage.removeItem('tx_state');
+  localStorage.removeItem('tx_guided');
+  location.reload();
+}
 function enableInput(on){ $('#inp').disabled=!on; $('#send').disabled=!on; if(on)$('#inp').focus(); }
 
 // ============ 主流程 ============
+INP_KEY_BOUND = false;
+function bindEnter(){
+  if(!window.INP_KEY_BOUND){
+    window.INP_KEY_BOUND = true;
+    INP.addEventListener('keydown', e=>{ if(e.key==='Enter' && !INP.disabled){ e.preventDefault(); send(); } });
+  }
+}
 async function main(){
+  bindEnter();
   // 恢复持久化状态
   const saved = loadState();
   if(saved){
@@ -1101,22 +1114,27 @@ async function stancePicked(stance, d){
 }
 let stanceCtx = null;
 async function judgeStance(v){
-  enableInput(false); stage='idle';
+  enableInput(false);
   try{
     const r = await api('/api/zhihu/stance-judge',{method:'POST',body:JSON.stringify({
-      stance: stanceCtx.stance.name, reason: v, sources: stanceCtx.d.sources, backend})});
+      stance: stanceCtx.stance.name, reason: v, sources: stanceCtx.d.sources,
+      history: stanceCtx.history||[], round: (stanceCtx.round||1), backend})});
+    stanceCtx.history = stanceCtx.history||[];
+    stanceCtx.history.push({role:'user',content:v});
+    stanceCtx.history.push({role:'assistant',content:r.reply||''});
+    stanceCtx.round = (stanceCtx.round||1)+1;
     const b = await aiSay(esc(r.reply||''),1000);
-    // 附一条真实来源可点
-    const src = (stanceCtx.d.sources||[])[0];
-    if(src){
-      const q = el('div','quote');
-      q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(src.site||'来源')} · 点按打开原文</span></div><div class="q-text">${esc(src.snippet||'')}</div>`;
-      q.onclick = ()=>{ if(src.url) window.open(src.url,'_blank'); };
-      b.appendChild(q);
+    // 多轮：继续追问（最多 3 轮）
+    if(stanceCtx.round <= 3){
+      await aiSay('继续回答——你这么说，<b>依据是什么？</b>',600);
+      stage='stance';
+      enableInput(true);
+    }else{
+      await aiSay('三轮辩论结束。立场没有标准答案，但<b class="hl">依据必须有出处</b>——这就是知乎的「观点溯源」。<br>已生成一张「立场卡」，记入你的观点资产。',800);
+      lightNode('批判性思维');
+      updateXP(15);
+      stage='idle';
     }
-    await aiSay('立场没有标准答案，但<b class="hl">依据必须有出处</b>——这就是知乎的「观点溯源」。<br>已生成一张「立场卡」，记入你的观点资产。',800);
-    lightNode('批判性思维');
-    updateXP(15);
   }catch(e){
     await aiSay('（追问服务暂不可达）但记住：观点要有出处。',600);
   }

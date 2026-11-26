@@ -312,7 +312,7 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     # 自由文本返回：原样保留语气
     return {
         "reply": text.strip(),
