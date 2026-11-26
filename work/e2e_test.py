@@ -113,6 +113,24 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("知识地图跨文章聚合")
+def test_knowledge_map():
+    """学两篇不同文章 → 知识地图按领域聚类 + 识别枢纽技能"""
+    H = {"X-Client-Id": "e2e-km"}
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               headers=H, timeout=200)
+    httpx.post(f"{BASE}/api/next-article", headers=H, timeout=60)
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "租金承受力高", "backend": "kanshan"},
+               headers=H, timeout=200)
+    d = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
+    assert d["total_skills"] >= 1, "没聚合出技能"
+    assert len(d["clusters"]) >= 2, f"领域聚类太少: {len(d['clusters'])}"
+    assert d["hubs"], "没识别枢纽技能"
+    return f"{d['total_skills']} 技能 / {len(d['clusters'])} 领域 / 枢纽={d['hubs'][0]['skill']}"
+
+
 @t("会话隔离")
 def test_session_isolation():
     """两个评委同时演示，数据不能互相串"""
@@ -221,7 +239,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_session_isolation", "test_dynamic_skill",
+                 "test_knowledge_map", "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)

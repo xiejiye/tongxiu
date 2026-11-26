@@ -279,6 +279,36 @@ body{
 .fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
   filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
 
+/* 个人知识地图 */
+.km-stat{display:flex;gap:10px;margin-bottom:16px}
+.km-num{flex:1;padding:14px 10px;border-radius:12px;background:var(--panel-strong);
+  border:1px solid var(--line);text-align:center}
+.km-num b{display:block;font-size:22px;font-weight:800;color:var(--p1);line-height:1.2}
+.km-num span{font-size:10.5px;color:var(--faint)}
+.km-hubs{margin-bottom:16px;padding:14px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(251,191,36,.07),rgba(251,146,60,.04));
+  border:1px solid rgba(251,191,36,.25)}
+.km-hub-title{font-size:11.5px;font-weight:700;color:var(--amber);margin-bottom:10px}
+.km-hub{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.km-hub:last-child{border-bottom:none}
+.km-hub-name{font-size:12.5px;font-weight:700;color:var(--fg);flex-shrink:0}
+.km-hub-domains{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.km-hub-domains i{font-style:normal;font-size:9.5px;padding:2px 7px;border-radius:99px;
+  background:var(--panel);border:1px solid var(--line);color:var(--dim)}
+.km-hub-cross{font-size:10.5px;color:var(--amber);font-weight:700;flex-shrink:0}
+.km-clusters{display:flex;flex-direction:column;gap:10px}
+.km-cluster{padding:12px 14px;border-radius:12px;background:var(--panel);
+  border:1px solid var(--line);border-left:3px solid var(--p1)}
+.km-cluster-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.km-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.km-cluster-head b{font-size:12.5px;font-weight:700}
+.km-count{font-size:10px;color:var(--faint);margin-left:auto}
+.km-skills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.km-chip{font-size:10.5px;padding:3px 9px;border-radius:99px;border:1px solid;
+  background:transparent;font-weight:600}
+.km-arts{display:flex;flex-wrap:wrap;gap:6px}
+.km-art{font-size:10px;color:var(--faint);padding:2px 0}
+
 /* 补救文章卡片 */
 .rescue-box{margin-top:10px;padding:12px 13px;border-radius:12px;
   background:linear-gradient(135deg,rgba(251,191,36,.08),rgba(251,146,60,.05));
@@ -589,6 +619,10 @@ body{
         <button class="mm-btn" id="mmBtnTopic">
           <span class="mm-ico">⚖️</span>
           <span><b>热榜立场地图</b><i>把争议拆成 N 个立场</i></span>
+        </button>
+        <button class="mm-btn" id="mmBtnMap">
+          <span class="mm-ico">🗺️</span>
+          <span><b>我的知识地图</b><i id="kmCount">还没点亮技能</i></span>
         </button>
       </div>
     </div>
@@ -1207,6 +1241,69 @@ async function showRescue(bubble, gap, answer){
   }
 }
 
+// 个人知识地图：跨文章聚合，按领域聚类
+async function showKnowledgeMap(){
+  const body = $('#mmBody');
+  $('#mmTitle').textContent = '我的知识地图';
+  $('#mmSub').textContent = '学过的技能按领域聚类——枢纽技能连接多个领域';
+  body.innerHTML = '<div style="padding:40px;text-align:center;color:var(--faint);font-size:12.5px">正在汇总你学过的技能…</div>';
+  $('#mmOverlay').classList.add('show');
+  $('#mmClose').onclick = ()=>$('#mmOverlay').classList.remove('show');
+
+  let d;
+  try{ d = await api('/api/knowledge-map'); }
+  catch(e){
+    body.innerHTML = '<div style="padding:40px;text-align:center;color:var(--faint)">知识地图加载失败</div>';
+    return;
+  }
+  if(!d.total_skills){
+    body.innerHTML = `<div style="padding:44px 30px;text-align:center">
+      <div style="font-size:34px;margin-bottom:14px">🗺️</div>
+      <div style="font-size:13px;color:var(--dim);line-height:1.8">
+        还没有点亮任何技能。<br>
+        去学一篇文章，第一片叶子就会长出来。</div></div>`;
+    return;
+  }
+
+  body.innerHTML = '';
+  // 顶部统计
+  const stat = el('div','km-stat');
+  stat.innerHTML = `
+    <div class="km-num"><b>${d.total_skills}</b><span>项技能</span></div>
+    <div class="km-num"><b>${d.total_articles}</b><span>篇文章</span></div>
+    <div class="km-num"><b>${d.clusters.length}</b><span>个领域</span></div>`;
+  body.appendChild(stat);
+
+  // 枢纽技能
+  if(d.hubs && d.hubs.length){
+    const hb = el('div','km-hubs');
+    hb.innerHTML = '<div class="km-hub-title">🔗 枢纽技能 · 连接最多领域</div>' +
+      d.hubs.map(h=>`<div class="km-hub">
+        <span class="km-hub-name">${esc(h.skill)}</span>
+        <span class="km-hub-domains">${h.domains.map(t=>`<i>${esc(t)}</i>`).join('')}</span>
+        <span class="km-hub-cross">×${h.cross}</span></div>`).join('');
+    body.appendChild(hb);
+  }
+
+  // 领域聚类
+  const cl = el('div','km-clusters');
+  cl.innerHTML = d.clusters.map((c,ci)=>{
+    const color = MM_COLORS[ci % MM_COLORS.length];
+    return `<div class="km-cluster" style="border-left-color:${color}">
+      <div class="km-cluster-head">
+        <span class="km-dot" style="background:${color}"></span>
+        <b>${esc(c.tag)}</b>
+        <span class="km-count">${c.skills.length} 项技能 · ${c.articles.length} 篇</span>
+      </div>
+      <div class="km-skills">${c.skills.map(sk=>
+        `<span class="km-chip" style="border-color:${color};color:${color}">${esc(sk)}</span>`).join('')}</div>
+      <div class="km-arts">${c.articles.slice(0,3).map(a=>
+        `<span class="km-art">${esc(String(a).slice(0,22))}</span>`).join('')}</div>
+    </div>`;
+  }).join('');
+  body.appendChild(cl);
+}
+
 // 记录当前文章标题，供侧栏导图入口显示
 let CUR_ARTICLE_TITLE = '';
 let CUR_TOPIC = null;
@@ -1235,6 +1332,9 @@ function bindMindmapEntry(){
       b.textContent = oldTxt;
     }
   };
+
+  const btnM = document.getElementById('mmBtnMap');
+  if(btnM) btnM.onclick = ()=> showKnowledgeMap();
 
   btnT.onclick = async ()=>{
     if(!CUR_TOPIC){
@@ -1965,7 +2065,12 @@ function initMobileDrawer(){
            <span class="log-time">${esc(x.t)}</span>
          </div>`).join('');
     }
-    const mobCards = clone.querySelector('#mob_cards');
+    const kmc = document.getElementById('kmCount');
+  if(kmc){
+    const n = (typeof litNodes !== 'undefined') ? litNodes.size : 0;
+    kmc.textContent = n ? `已点亮 ${n} 项技能` : '还没点亮技能';
+  }
+  const mobCards = clone.querySelector('#mob_cards');
     const deskCards = document.getElementById('cards');
     if(mobCards && deskCards) mobCards.innerHTML = deskCards.innerHTML;
 

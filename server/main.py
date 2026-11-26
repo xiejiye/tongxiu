@@ -90,6 +90,27 @@ class _SessionProxy:
     def __contains__(self, k):
         return k in self._d()
 
+    def setdefault(self, k, default=None):
+        return self._d().setdefault(k, default)
+
+    def pop(self, k, default=None):
+        return self._d().pop(k, default)
+
+    def keys(self):
+        return self._d().keys()
+
+    def items(self):
+        return self._d().items()
+
+    def update(self, *a, **kw):
+        return self._d().update(*a, **kw)
+
+    def __delitem__(self, k):
+        del self._d()[k]
+
+    def __len__(self):
+        return len(self._d())
+
 
 SESSION = _SessionProxy()
 
@@ -362,6 +383,41 @@ async def publish_draft(body: Dict):
     }
 
 
+@app.get("/api/knowledge-map")
+async def knowledge_map():
+    """个人知识地图：把学过的技能按领域聚类（跨文章聚合）"""
+    km = SESSION.get("knowledge_map") or []
+    cards = SESSION.get("cards") or []
+
+    # 按领域标签聚类
+    clusters: Dict[str, Dict] = {}
+    for item in km:
+        skill = (item.get("skill") or "").strip()
+        if not skill:
+            continue
+        for tag in (item.get("tags") or ["未分类"]):
+            c = clusters.setdefault(tag, {"tag": tag, "skills": [], "articles": []})
+            if skill not in c["skills"]:
+                c["skills"].append(skill)
+            if item.get("article") and item["article"] not in c["articles"]:
+                c["articles"].append(item["article"])
+
+    # 找出「枢纽技能」：出现在最多领域里的技能
+    skill_tags: Dict[str, List[str]] = {}
+    for tag, c in clusters.items():
+        for s_ in c["skills"]:
+            skill_tags.setdefault(s_, []).append(tag)
+    hubs = sorted(skill_tags.items(), key=lambda kv: -len(kv[1]))[:3]
+
+    return {
+        "total_skills": len(set(i.get("skill") for i in km if i.get("skill"))),
+        "total_articles": len(cards),
+        "clusters": sorted(clusters.values(), key=lambda c: -len(c["skills"])),
+        "hubs": [{"skill": s_, "domains": tags, "cross": len(tags)} for s_, tags in hubs],
+        "raw": km[-20:],
+    }
+
+
 @app.post("/api/mindmap")
 async def gen_mindmap(body: Dict):
     """思维导图：支持收藏文章 / 热榜话题 / 任意文本三种来源"""
@@ -510,6 +566,16 @@ async def api_judge_heavy(req: HeavyAnswerReq):
         tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
     if not tags:
         tags = CATEGORY_TAGS.get(tree_name, [])
+    # 知识地图数据：技能 ↔ 领域 ↔ 文章 的关联
+    _km = SESSION.setdefault("knowledge_map", [])
+    _km.append({
+        "skill": tree_name,
+        "article": SESSION["article"].title,
+        "tags": tags,
+        "at": int(_time_mod.time()),
+    })
+    SESSION["knowledge_map"] = _km[-50:]
+
     SESSION["tree_lit"].add(tree_name)
     SESSION["cards"][-1]["tags"] = tags
     SESSION["cards"][-1]["tree_name"] = tree_name
