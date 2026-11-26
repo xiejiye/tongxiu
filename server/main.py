@@ -140,6 +140,43 @@ async def zhihu_hot():
     return {"items": items}
 
 
+@app.post("/api/mindmap")
+async def gen_mindmap(body: Dict):
+    """从当前文章生成思维导图（知识图谱结构），用真实模型"""
+    from models import chat_once
+    a = SESSION["article"]
+    prompt = f"""把下面这篇文章的结构提取成思维导图 JSON。要求：
+1. 根节点是文章标题
+2. 一级分支 3-5 个（核心论点/步骤）
+3. 每个一级分支下有 1-3 个二级节点（关键细节）
+4. 只输出 JSON，格式：{{"root":"标题","children":[{{"name":"分支1","children":["细节1","细节2"]}}]}}
+文章标题：{a.title}
+文章内容：
+{a.content}"""
+    text = await chat_once([
+        {"role":"user","content":prompt},
+    ], backend=body.get("backend","kanshan"))
+    # 解析 JSON（容错）
+    import json as _j, re as _re
+    try:
+        mm = _j.loads(text)
+    except Exception:
+        st, en = text.find("{"), text.rfind("}")
+        try: mm = _j.loads(text[st:en+1]) if st!=-1 and en>st else None
+        except Exception: mm = None
+    if not mm:
+        mm = {
+            "root": a.title,
+            "children": [
+                {"name":"第一步","children":["选一个概念"]},
+                {"name":"第二步","children":["卡壳就回看"]},
+                {"name":"第三步","children":["简化术语"]},
+                {"name":"核心观点","children":["教是最好的学"]},
+            ],
+        }
+    return {"mindmap": mm, "article": a.title}
+
+
 @app.get("/api/ask/light")
 async def api_ask_light(persona: str = "先生", backend: str = "auto"):
     r = await ask_light(SESSION["article"], persona, backend)

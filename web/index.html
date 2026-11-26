@@ -94,6 +94,8 @@ body{
 .avatar{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--panel-strong);border:1px solid var(--line);overflow:hidden}
 .avatar svg{width:20px;height:20px}
 .avatar.grad{background:var(--pgrad);border:none}
+.avatar-img{width:38px;height:38px;border-radius:50%;flex-shrink:0;overflow:hidden;border:1.5px solid color-mix(in srgb,var(--p1) 45%,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--p1) 30%,transparent)}
+.avatar-img img{width:100%;height:100%;object-fit:cover}
 .msg-body{max-width:min(560px,78%);display:flex;flex-direction:column;gap:5px}
 .msg.user .msg-body{align-items:flex-end}
 .meta{font-size:10.5px;color:var(--faint);padding:0 4px;letter-spacing:.3px}
@@ -217,6 +219,21 @@ body{
 .gcard-btn:hover{transform:scale(1.03)}
 .gcard-btn:active{transform:scale(.97)}
 
+/* 语音 */
+.voice-btn{margin-top:5px;align-self:flex-start;background:none;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 10px;font-size:11px;cursor:pointer;transition:all .2s;font-family:inherit}
+.voice-btn:hover{color:var(--p1);border-color:var(--p1)}
+.voice-on{position:fixed;bottom:76px;right:20px;z-index:30;padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font-size:12px;cursor:pointer;font-family:inherit;backdrop-filter:blur(12px)}
+.voice-on.active{color:var(--p1);border-color:var(--p1)}
+
+/* 思维导图 */
+.mm-root{font-size:15px;font-weight:800;padding:12px 14px;border-radius:var(--r-sm);background:var(--pgrad);color:#fff;margin-bottom:14px}
+.mm-list{display:flex;flex-direction:column;gap:12px}
+.mm-branch{padding:12px 14px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--line)}
+.mm-head{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mm-head .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.mm-leaf{font-size:12px;color:var(--dim);padding:4px 0 4px 16px;position:relative;line-height:1.5}
+.mm-leaf::before{content:"";position:absolute;left:6px;top:11px;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+
 /* 恋人性别选择 */
 .gender-pick{display:flex;gap:10px;margin-top:8px;max-width:340px}
 .gp{flex:1;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);cursor:pointer;padding:0 0 8px;overflow:hidden;font-family:inherit;transition:all .25s;opacity:.85}
@@ -260,11 +277,42 @@ body{
 <body>
 <div class="aura"></div>
 
+<!-- 新手引导 -->
+<div class="overlay" id="guideOverlay">
+  <div class="overlay-bg"></div>
+  <div class="gcard" style="max-width:min(420px,90vw)">
+    <div class="gcard-inner" style="text-align:left">
+      <div class="gcard-ribbon">30 秒上手</div>
+      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到同修</div>
+      <div class="gcard-sub" id="guideSub" style="text-align:left">把知乎收藏夹，变成你的技能树</div>
+      <div class="gcard-rows" id="guideRows"></div>
+      <div style="display:flex;gap:10px">
+        <button class="gcard-btn" id="guidePrev" style="flex:0 0 auto;width:110px;background:var(--panel-strong);color:var(--text);box-shadow:none">上一步</button>
+        <button class="gcard-btn" id="guideNext">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Splash -->
 <div class="splash" id="splash">
   <div class="splash-logo">同修</div>
   <div class="splash-slogan">收藏夹是坟场 · 技能树是资产</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
+</div>
+
+<!-- 思维导图 overlay -->
+<div class="overlay" id="mmOverlay">
+  <div class="overlay-bg"></div>
+  <div class="gcard" style="max-width:min(680px,92vw)">
+    <div class="gcard-inner" style="text-align:left">
+      <div class="gcard-ribbon">MIND MAP · 知识图谱</div>
+      <div class="gcard-title" id="mmTitle" style="font-size:17px">思维导图</div>
+      <div class="gcard-sub" id="mmSub">AI 从这篇文章提炼的知识结构</div>
+      <div id="mmBody" style="overflow:auto;max-height:52vh"></div>
+      <button class="gcard-btn" id="mmClose" style="margin-top:14px">收下这份导图</button>
+    </div>
+  </div>
 </div>
 
 <!-- 抽卡 overlay -->
@@ -298,6 +346,7 @@ body{
         <button class="persona" data-p="同伴">同伴</button>
         <button class="persona" data-p="恋人">恋人</button>
       </div>
+      <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
       <div class="skins" title="切换皮肤">
         <span class="skin-dot on" data-k="书斋"></span>
         <span class="skin-dot" data-k="夜航"></span>
@@ -421,6 +470,10 @@ let stage = 'idle';
 let hitKeywords = [];
 let xp = 120, level = 3;
 const litNodes = new Set();
+function AI_AVATAR(){
+  if(persona==='恋人') return (loverGender==='girl') ? '/assets/lover_girl.png' : '/assets/lover_boy.png';
+  return persona==='先生' ? '/assets/teacher.png' : '/assets/buddy.png';
+}
 let skinUnlocked = {'书斋':true, '夜航':false, '糖纸':false};
 const NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
 const $ = s => document.querySelector(s);
@@ -440,8 +493,8 @@ const MS = document.getElementById('msgs');
 function addMsg(who, inner, metaText){
   const m = el('div','msg '+who);
   if(who==='ai'){
-    const av = el('div','avatar grad');
-    av.innerHTML = P_STYLE[persona].icon;
+    const av = el('div','avatar-img');
+    av.innerHTML = `<img src="${AI_AVATAR()}" alt="${persona}">`;
     m.appendChild(av);
   } else {
     const av = el('div','avatar');
@@ -466,6 +519,10 @@ async function aiSay(html, typingMs=850){
   MS.scrollTop = MS.scrollHeight;
   await sleep(typingMs);
   b.innerHTML = html;
+  const vb = el('button','voice-btn','🔊');
+  vb.title='朗读这条';
+  vb.onclick = ()=>speak(html);
+  body.appendChild(vb);
   MS.scrollTop = MS.scrollHeight;
   if(persona==='恋人' && ttsEnabled){
     speak(html);
@@ -573,6 +630,58 @@ function addCard(title, rows){
   if(mh){ if(mh.querySelector('.empty-hint')) mh.innerHTML=''; mh.appendChild(mk(rows)); }
 }
 
+// ============ 思维导图 ============
+function renderMindMap(mm){
+  $('#mmTitle').textContent = mm.root || '思维导图';
+  $('#mmSub').textContent = 'AI 从这篇文章提炼的知识结构';
+  const body = $('#mmBody');
+  body.innerHTML = '';
+  // 简易树形：根 + 一级分支 + 二级叶子
+  const root = el('div','mm-root', esc(mm.root||''));
+  body.appendChild(root);
+  const list = el('div','mm-list');
+  (mm.children||[]).forEach((c,i)=>{
+    const branch = el('div','mm-branch');
+    const head = el('div','mm-head', `<span class="dot" style="background:${MM_COLORS[i%MM_COLORS.length]}"></span>${esc(c.name||'')}`);
+    branch.appendChild(head);
+    (c.children||[]).forEach(leaf=>{
+      branch.appendChild(el('div','mm-leaf', esc(leaf)));
+    });
+    list.appendChild(branch);
+  });
+  body.appendChild(list);
+  $('#mmOverlay').classList.add('show');
+  $('#mmClose').onclick = ()=>$('#mmOverlay').classList.remove('show');
+}
+const MM_COLORS = ['#7c8cff','#34d399','#f472b6','#fbbf24','#22d3ee'];
+
+// ============ 新手引导 ============
+const GUIDE_STEPS = [
+  {t:'这里不生产答案', s:'同修不是又一个 AI 问答——它把你收藏的文章变成「你的理解」，让 AI 验证你真的学会了。'},
+  {t:'三档验证', s:'AI 讲完后会考你：① 一句话答反问 ② 找出误区 ③ 用自己的话复述。答错会引用原文反驳。'},
+  {t:'验证通过 → 技能卡', s:'每通过一篇文章，获得一张技能卡（原文锚点 + 你的理解 + AI 指出的盲区），点亮技能树节点。'},
+  {t:'三种人格', s:'先生（苏格拉底式追问）/ 同伴（搭子共读）/ 恋人（乙游式陪伴+语音）。随时切换，同一篇文三种讲法。'},
+  {t:'从哪开始', s:'打开后先选「从收藏夹学」或「从知乎热榜学」，然后跟着 AI 走完一遍，你就全懂了。'},
+];
+let guideIdx = 0;
+function showGuide(){
+  if(localStorage.getItem('tx_guided')) return;
+  const step = GUIDE_STEPS[guideIdx];
+  $('#guideTitle').textContent = `① ${step.t}`;
+  $('#guideSub').textContent = step.s;
+  $('#guideRows').innerHTML = GUIDE_STEPS.map((x,i)=>
+    `<div class="gcard-row" style="opacity:${i===guideIdx?1:.35}">${i+1}. ${x.t} — <span style="color:var(--dim)">${x.s.slice(0,40)}…</span></div>`).join('');
+  $('#guidePrev').style.visibility = guideIdx===0?'hidden':'visible';
+  $('#guideNext').textContent = guideIdx===GUIDE_STEPS.length-1?'开始学习':'下一步';
+  $('#guideOverlay').classList.add('show');
+}
+$('#guideNext') ? null : null;
+function guideNext(){
+  if(guideIdx < GUIDE_STEPS.length-1){ guideIdx++; showGuide(); }
+  else { $('#guideOverlay').classList.remove('show'); localStorage.setItem('tx_guided','1'); }
+}
+function guidePrev(){ if(guideIdx>0){ guideIdx--; showGuide(); } }
+
 // ============ 抽卡 ============
 function showCardOverlay(title, rows, onClose, isLevelUp=false){
   $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : 'SKILL CARD';
@@ -632,6 +741,13 @@ function setSkin(k){
 }
 // 恋人模式语音：浏览器 TTS 读 AI 回复
 let ttsEnabled = false;
+function toggleVoice(){
+  ttsEnabled = !ttsEnabled;
+  const b = document.getElementById('voiceToggle');
+  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
+  b.classList.toggle('active', ttsEnabled);
+  aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
+}
 function speak(text){
   if(!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
@@ -731,9 +847,13 @@ async function main(){
       aiSay('（切换文章需要后端支持，当前演示单篇模式）',400);
     }
   };
+  // 绑定引导
+  $('#guideNext').onclick = guideNext;
+  $('#guidePrev').onclick = guidePrev;
   // Splash
   await sleep(1700);
   $('#splash').classList.add('gone');
+  showGuide();
 
   // 开场
   let meta={};
@@ -944,7 +1064,21 @@ async function send(){
         '<b>你的理解</b>：'+esc(v.slice(0,40))+'…',
         '<b>AI 指出的盲区</b>：'+esc((d.blind_spot||'').slice(0,40))+'…',
       ]);
-      aiSay('技能树已点亮 <b class="hl">1</b> 个节点。<br><br>—— 开场三十秒 + 核心闭环演示结束。<br><span style="font-size:12.5px;color:var(--dim)">可以切换「先生 / 同伴 / 恋人」试试，同一篇文，三种讲法；右上角圆点可切换皮肤。</span>',900);
+      const mmBtn = el('button','chip', '🧠 生成这篇文章的思维导图');
+      mmBtn.onclick = async ()=>{
+        const loading = await aiSay('正在用 AI 提炼知识结构…',600);
+        try{
+          const mm = await api('/api/mindmap',{method:'POST',body:JSON.stringify({backend})});
+          renderMindMap(mm.mindmap);
+          loading.querySelector('.bubble').innerHTML = '导图已生成 ✅';
+        }catch(e){
+          loading.querySelector('.bubble').innerHTML = '导图生成失败（演示模式仍可看技能树）';
+        }
+      };
+      aiSay('',50).then(lastB=>{
+        lastB.appendChild(mmBtn);
+        aiSay('技能树已点亮 <b class="hl">1</b> 个节点。<br><br>—— 开场三十秒 + 核心闭环演示结束。<br><span style="font-size:12.5px;color:var(--dim)">可以切换「先生 / 同伴 / 恋人」试试，同一篇文，三种讲法；右上角圆点可切换皮肤。</span>',900);
+      });
     });
     return;
   }
