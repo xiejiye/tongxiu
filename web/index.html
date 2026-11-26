@@ -279,6 +279,14 @@ body{
 .fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
   filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
 
+/* 知识资产导出 */
+.km-export{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.km-exp-btn{flex:1;padding:10px 0;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel-strong);color:var(--dim);font-size:11.5px;cursor:pointer;
+  font-family:inherit;transition:.18s}
+.km-exp-btn:hover{border-color:var(--p1);color:var(--fg);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
+
 /* 系统状态（技术透明度） */
 .sys-dot{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
   background:var(--panel-strong);cursor:pointer;display:flex;align-items:center;
@@ -1570,6 +1578,18 @@ async function showKnowledgeMap(){
     </div>`;
   }).join('');
   body.appendChild(cl);
+
+  // 导出：让用户把知识资产带走（不被平台锁死）
+  const exp = el('div','km-export');
+  exp.innerHTML = `<button class="km-exp-btn" id="kmExpMd">⬇ 导出 Markdown</button>
+    <button class="km-exp-btn" id="kmExpJson">⬇ 导出 JSON</button>`;
+  body.appendChild(exp);
+  exp.querySelector('#kmExpMd').onclick = ()=>{
+    window.open('/api/export/knowledge?fmt=md', '_blank');
+  };
+  exp.querySelector('#kmExpJson').onclick = ()=>{
+    window.open('/api/export/knowledge?fmt=json', '_blank');
+  };
 }
 
 // 记录当前文章标题，供侧栏导图入口显示

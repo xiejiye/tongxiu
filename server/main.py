@@ -431,6 +431,102 @@ async def reset_progress():
     return {"ok": True, "message": "修炼进度已清空"}
 
 
+@app.get("/api/export/knowledge")
+async def export_knowledge(fmt: str = "md"):
+    """导出个人知识资产（Markdown / JSON），用户可以带走
+
+    对应 EverOS「用户拥有数据」的理念：学的东西不能被平台锁死。
+    """
+    km = SESSION.get("knowledge_map") or []
+    cards = SESSION.get("cards") or []
+    mcards = SESSION.get("memory_cards") or []
+    lm = SESSION.get("long_memory") or {}
+    st = spaced.stats(mcards)
+    xp_ = SESSION.get("xp", 0)
+    lv_ = SESSION.get("level", 3)
+
+    if fmt == "json":
+        return {
+            "exported_at": int(_time_mod.time()),
+            "level": lv_, "xp": xp_,
+            "skills": [x.get("skill") for x in km if x.get("skill")],
+            "knowledge_map": km,
+            "cards": cards,
+            "memory": [{"skill": c.get("skill"),
+                        "stability_days": c.get("stability"),
+                        "retrievability": spaced.card_health(c)["retrievability"],
+                        "next_review_in_days": spaced.card_health(c)["due_in_days"]}
+                       for c in mcards],
+            "person": lm,
+            "memory_stats": st,
+        }
+
+    # Markdown 版（给人看的）
+    lines = []
+    lines.append(f"# 我的修炼档案")
+    lines.append("")
+    lines.append(f"> 导出时间：{_time_mod.strftime('%Y-%m-%d %H:%M')}")
+    lines.append(f"> 修行等级：第 {lv_} 阶 · {xp_} 经验")
+    lines.append("")
+    if lm:
+        lines.append("## 关于我")
+        for k, label in (("call_name", "称呼"), ("preference", "学习偏好"),
+                         ("stuck_point", "常卡的地方"), ("progress", "当前进展")):
+            if lm.get(k):
+                lines.append(f"- **{label}**：{lm[k]}")
+        lines.append("")
+    lines.append("## 学会的技能")
+    lines.append("")
+    skills = []
+    for x in km:
+        s_ = x.get("skill")
+        if s_ and s_ not in skills:
+            skills.append(s_)
+    if skills:
+        for s_ in skills:
+            arts = [x.get("article") for x in km if x.get("skill") == s_ and x.get("article")]
+            lines.append(f"- **{s_}**" + (f" —— 《{arts[0]}》" if arts else ""))
+    else:
+        lines.append("_还没有学会任何技能_")
+    lines.append("")
+    # 同名技能只保留最新一张（反复学同一技能不该出现多行）
+    _seen = {}
+    for c in mcards:
+        _sk = c.get("skill")
+        if not _sk:
+            continue
+        if _sk not in _seen or c.get("last_review", 0) > _seen[_sk].get("last_review", 0):
+            _seen[_sk] = c
+
+    if st.get("total"):
+        lines.append("## 记忆状态")
+        lines.append("")
+        lines.append(f"平均记忆留存 **{round(st['avg_retrievability']*100)}%**，"
+                     f"共 {len(_seen)} 项技能，{st['due']} 项待复习。")
+        lines.append("")
+        lines.append("| 技能 | 记忆稳定性 | 当前留存 | 下次复习 |")
+        lines.append("| --- | --- | --- | --- |")
+        for c in sorted(_seen.values(), key=lambda x: -x.get("stability", 0)):
+            h = spaced.card_health(c)
+            lines.append(f"| {c.get('skill','')} | {round(c.get('stability',0),1)} 天 "
+                         f"| {round(h['retrievability']*100)}% | {h['due_in_days']} 天后 |")
+        lines.append("")
+    if cards:
+        lines.append("## 技能卡明细")
+        lines.append("")
+        for c in cards:
+            lines.append(f"### {c.get('title','')}")
+            for r in (c.get("rows") or []):
+                lines.append(f"- {r}")
+            lines.append("")
+    lines.append("---")
+    lines.append("")
+    lines.append("_由「我独自修炼系统」导出 · 你的知识资产归你所有_")
+
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(chr(10).join(lines), media_type="text/markdown; charset=utf-8")
+
+
 @app.get("/api/system/status")
 async def system_status():
     """系统能力与依赖实况（给评委看的透明度面板）
@@ -709,6 +805,12 @@ async def api_judge_heavy(req: HeavyAnswerReq):
                      "content": "（你记得关于他的事：" + "；".join(bits) + "）"}] + hist
     r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend, history=hist)
     reply_text = r.get("reply", "")
+    # 兜底文案不是真判卷结果，不能当成「AI 指出的盲区」污染技能卡
+    FALLBACK_MARKS = ("现在连不上模型", "模型暂不可用", "演示模式", "free chain exhausted")
+    is_fallback = any(m in reply_text for m in FALLBACK_MARKS)
+    if is_fallback:
+        r["blind_spot"] = ""
+        r["fallback"] = True
     r.setdefault("blind_spot", reply_text)
     r.setdefault("summary", "")
     # 记录这轮对话（供切换人格后继续）
@@ -721,14 +823,15 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             await memory_extract({"backend": req.backend})
         except Exception:
             pass
-    SESSION["xp"] += 40
+    SESSION["xp"] += 0 if is_fallback else 40
     SESSION["cards"].append({
         "title": f"{SESSION['article'].title} · 已掌握",
-        "rows": [
+        "rows": [x for x in [
             f"原文锚点：第{r.get('quote_para', 3)}段「{r.get('quote', '')[:40]}…」",
             f"你的理解：{req.answer[:60]}…",
-            f"AI 指出的盲区：{r.get('blind_spot', '')[:60]}…",
-        ],
+            (f"AI 指出的盲区：{r.get('blind_spot', '')[:60]}…"
+             if (r.get('blind_spot') or '').strip() else ""),
+        ] if x],
     })
     title = SESSION["article"].title
 

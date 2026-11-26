@@ -113,6 +113,29 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("知识资产导出")
+def test_export():
+    """用户能带走自己的知识资产（不被平台锁死）"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-export-{int(_t.time())}"}
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               headers=H, timeout=200)
+
+    md = httpx.get(f"{BASE}/api/export/knowledge?fmt=md", headers=H, timeout=60)
+    assert md.status_code == 200, f"md 导出失败 {md.status_code}"
+    assert "我的修炼档案" in md.text, "md 缺标题"
+    assert "学会的技能" in md.text, "md 缺技能段"
+    # 不能把兜底文案当成 AI 盲区导出
+    assert "现在连不上模型" not in md.text, "兜底文案污染了导出内容"
+
+    js = httpx.get(f"{BASE}/api/export/knowledge?fmt=json", headers=H, timeout=60)
+    assert js.status_code == 200, "json 导出失败"
+    d = js.json()
+    assert "skills" in d and "memory" in d, "json 字段缺失"
+    return f"md={len(md.text)}字 json={len(d.get('skills',[]))}技能"
+
+
 @t("系统状态透明度")
 def test_system_status():
     """给评委看的技术透明度面板：数据必须真实一致"""
@@ -332,7 +355,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_system_status", "test_failover_chain",
+                 "test_export", "test_system_status", "test_failover_chain",
                  "test_persistence", "test_spaced_repetition", "test_knowledge_map",
                  "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
