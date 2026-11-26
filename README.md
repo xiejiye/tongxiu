@@ -111,6 +111,7 @@ api.zhihu   web_search   zhida-*   hy4free→…→glm
 
 - **会话隔离**：`_SessionProxy` + `ContextVar`，按 `X-Client-Id` 分区。40 并发实测 0 失败、数据互不可见
 - **持久化**：SQLite 单文件（WAL + busy_timeout），`_EAGER` 字段一变就落盘。杀进程重启后数据完整恢复
+- **并发安全**：会话写锁（`RLock`）保护 xp/卡片/知识地图的读改写。5 并发实测 xp 精确无丢失
 - **容错**：kanshan 挂了 → 级联免费层 → 免费层 5 模型 failover → 熔断 → 有意义的本地兜底
 - **成本**：免费层优先 + 1 小时缓存，初赛零成本运行（实时账本在产品内可查）
 
@@ -159,12 +160,12 @@ TX_PAID_DAILY_LIMIT=30
 ## 测试
 
 ```bash
-python work/e2e_test.py          # 28 项，评委视角全链路（顺利路径）
+python work/e2e_test.py          # 29 项，评委视角全链路（顺利路径 + 并发写）
 python work/oauth_flow_test.py   # 7 项，OAuth 全链路（mock HTTP，不需真凭证）
-python work/failpath_test.py     # 8 项，失败路径（断网/畸形数据/null 响应）
+python work/failpath_test.py     # 12 项，失败路径（断网/畸形数据/冷启动）
 ```
 
-> 三套测试共 **43 项**。`failpath_test.py` 必须用浏览器（Playwright）跑——
+> 三套测试共 **48 项**。`failpath_test.py` 必须用浏览器（Playwright）跑——
 > 因为要验证的是「失败时用户看到什么」，HTTP 层测不出来。
 
 覆盖：健康检查 / 热榜 / 缓存 / 收藏 / 选文章 / 三档出题判卷 / 拆解 / 立场追问 / 导图 /
