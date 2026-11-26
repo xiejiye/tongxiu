@@ -630,12 +630,39 @@ function renderTrees(){
 function lightNode(name){
   litNodes.add(name);
   renderTrees();
+  saveState();
   if(!matchMedia('(max-width:880px)').matches){
     document.querySelector('.side').scrollTop = 0;
   }
 }
 
 // ============ 资产面板 ============
+// ============ 持久化（评委刷新页面不丢数据） ============
+function saveState(){
+  try{
+    localStorage.setItem('tx_state', JSON.stringify({
+      xp, level, skin, persona, loverGender,
+      litNodes: [...litNodes],
+      cards: document.getElementById('cards').innerHTML,
+      skinUnlocked, guided: localStorage.getItem('tx_guided'),
+      savedAt: Date.now(),
+    }));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const d = JSON.parse(localStorage.getItem('tx_state')||'null');
+    if(!d) return;
+    xp = d.xp||120; level = d.level||3;
+    if(d.skin) skin=d.skin;
+    if(d.persona) persona=d.persona;
+    if(d.loverGender) loverGender=d.loverGender;
+    (d.litNodes||[]).forEach(n=>litNodes.add(n));
+    if(d.skinUnlocked) skinUnlocked={...skinUnlocked, ...d.skinUnlocked};
+    return d;
+  }catch(e){ return null; }
+}
+
 function updateXP(gain){
   if(gain>0){
     xp+=gain;
@@ -645,6 +672,7 @@ function updateXP(gain){
     if(arc) arc.style.strokeDashoffset = 176-(xp/160*176);
     $('#lvl').textContent=level;
     $('#xpRemain').textContent=160-xp;
+    saveState();
     if(leveled){
       // 升级送会员
       showCardOverlay('恭喜升到 Lv.'+level, [
@@ -777,6 +805,7 @@ function setSkin(k){
   skin=k;
   document.documentElement.dataset.skin=k;
   document.querySelectorAll('.skin-dot').forEach(d=>d.classList.toggle('on',d.dataset.k===k));
+  saveState();
 }
 // 恋人模式语音：浏览器 TTS 读 AI 回复
 let ttsEnabled = false;
@@ -846,6 +875,21 @@ function enableInput(on){ $('#inp').disabled=!on; $('#send').disabled=!on; if(on
 
 // ============ 主流程 ============
 async function main(){
+  // 恢复持久化状态
+  const saved = loadState();
+  if(saved){
+    document.documentElement.dataset.skin = skin;
+    document.documentElement.dataset.persona = persona;
+    document.querySelectorAll('.skin-dot').forEach(d=>d.classList.toggle('on',d.dataset.k===skin));
+    document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on',b.dataset.p===persona));
+    if(saved.cards && saved.cards.length>10){
+      document.getElementById('cards').innerHTML = saved.cards;
+    }
+    const arc=document.getElementById('lvArc');
+    if(arc) arc.style.strokeDashoffset = 176-(xp/160*176);
+    $('#lvl').textContent=level;
+    $('#xpRemain').textContent=160-xp;
+  }
   // 侧栏 & 移动页初始化
   renderTrees();
   ['先生','同伴','恋人'].forEach(p=>{
@@ -993,7 +1037,7 @@ async function startHotFlow(){
 }
 async function hotPicked(item){
   await aiSay(`好，这一条：<b>《${esc(item.title)}》</b>`,600);
-  const loading = await aiSay('正在搜索全网观点，并用 AI 拆解立场…',1200);
+  const loading = await aiSay('<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在搜索全网观点并拆解立场（约 30 秒）…</span>',500);
   try{
     const d = await api('/api/zhihu/breakdown',{method:'POST',body:JSON.stringify({title:item.title,backend})});
     loading.querySelector('.bubble').innerHTML = `✅ 已搜索 <b class="hl">${d.search_count}</b> 条真实来源`;
@@ -1058,8 +1102,11 @@ async function judgeStance(v){
 async function submitLight(answer){
   enableInput(false); stage='idle';
   userSay(answer);
+  const thinking = await aiSay('',300);
+  thinking.querySelector('.bubble').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在对照原文判卷…</span>';
   try{
     const d = await api('/api/judge/light',{method:'POST',body:JSON.stringify({persona,answer,hit_keywords:hitKeywords,backend})});
+    thinking.querySelector('.bubble').innerHTML = '判卷完成。';
     if(d.pass){
       const b = await aiSay(d.feedback,650);
       b.appendChild(el('div','fb ok','<span>✓ 验证通过</span><span class="xp">+10 经验</span>'));
@@ -1095,7 +1142,10 @@ async function stageTwo(){
 
 async function submitMid(choice, opt, wrong){
   userSay('我选：'+opt);
+  const thinking = await aiSay('',300);
+  thinking.querySelector('.bubble').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在核对误区判定…</span>';
   try{
+    thinking.querySelector('.bubble').innerHTML = '判定完成。';
     const d = await api('/api/judge/mid',{method:'POST',body:JSON.stringify({persona,choice,reason:opt,wrong_indexes:wrong,backend})});
     if(d.pass){
       const b = await aiSay(d.feedback,650);
@@ -1139,9 +1189,12 @@ async function send(){
   if(stage==='stance'){ await judgeStance(v); return; }
   if(stage==='heavy'){
     stage='idle';
+    const thinking = await aiSay('',300);
+    thinking.querySelector('.bubble').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在找你的知识盲区…（深度思考需要约 1 分钟）</span>';
     let d;
     try{
       d = await api('/api/judge/heavy',{method:'POST',body:JSON.stringify({persona,answer:v,backend})});
+      thinking.querySelector('.bubble').innerHTML = '盲区分析完成。';
     }catch(e){
       d = {blind_spot:'你讲了「讲」和「回头重学」，但漏了第三步「简化」——去掉术语，用比喻重新组织。',quote_para:3,quote:'如果你不能向一个孩子解释清楚，说明你自己也没懂。',summary:'你抓住了「教是最好的学」这个核心。'};
     }
