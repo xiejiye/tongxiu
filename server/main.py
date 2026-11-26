@@ -249,20 +249,35 @@ async def set_persona(body: Dict):
     return {"ok": True, "persona": p}
 
 
+import time as _time
+_CACHE: Dict = {}
+
 @app.post("/api/zhihu/breakdown")
 async def breakdown(body: Dict):
     """热榜话题拆解：真实搜索 + AI 提炼对立观点（知乎生态闭环）"""
     from models import web_search, chat_once
     title = body.get("title", "")
     q = body.get("query", "") or title
+    cache_key = "bd:" + title
+    if cache_key in _CACHE and _time.time() - _CACHE[cache_key][0] < 600:
+        return _CACHE[cache_key][1]
     try:
         results = await web_search(f"知乎 {title} 观点 争议", 8)
     except Exception:
         results = []
+    from models import fetch_page_text
     snippets = chr(10).join(f"- [{r['site']}] {r['title']}: {r['snippet']}" for r in results[:6])
+    # 拉前 2 条结果全文（增强立场依据）
+    full_texts = ""
+    for r in results[:2]:
+        if r.get('url'):
+            ft = await fetch_page_text(r['url'], 1500)
+            if ft:
+                full_texts += chr(10) + f"[{r['site']}全文] {ft[:1200]}"
     prompt = f"""这是一条知乎热榜话题：{title}
 以下是全网搜索结果（含媒体与知乎相关内容）：
 {snippets or '（搜索结果暂不可用）'}
+{full_texts}
 
 请完成三件事：
 1. 用 60 字以内概括这个话题为什么值得关注
@@ -287,7 +302,9 @@ async def breakdown(body: Dict):
             ],
             "question": "你更支持哪边？为什么？",
         }
-    return {"query": q, "search_count": len(results), "sources": results[:6], **breakdown}
+    final = {"query": q, "search_count": len(results), "sources": results[:6], **breakdown}
+    _CACHE[cache_key] = (_time.time(), final)
+    return final
 
 
 @app.post("/api/zhihu/stance-judge")
@@ -308,10 +325,146 @@ async def stance_judge(body: Dict):
 用 100 字以内，直接说人话。"""
     try:
         reply = await chat_once([{"role": "user", "content": prompt}],
+                                model="zh-hackathon-model-2",
                                 backend=body.get("backend", "kanshan"))
     except Exception:
         reply = "你的立场没问题。不过注意：观点要有出处——上面那些真实来源里，有没有一条能支撑你这句话？"
     return {"reply": reply.strip()}
+
+
+
+
+# ============ 知乎 OAuth（凭证就绪后即插即用） ============
+import zhihu_oauth
+
+
+@app.get("/api/oauth/login")
+async def oauth_login():
+    """发起授权：返回跳转 URL"""
+    if not zhihu_oauth.credentials_ready():
+        return {"ready": False, "message": "App ID/App Key 由赛事页面分配，提交窗口开放后配置即启用"}
+    sid = zhihu_oauth.new_session()
+    url = zhihu_oauth.build_authorize_url(sid)
+    return {"ready": True, "authorize_url": url, "session": sid}
+
+
+@app.get("/api/oauth/callback")
+async def oauth_callback(authorization_code: str = "", code: str = ""):
+    """回调：换 token + 拉用户信息 + 收藏列表"""
+    c = authorization_code or code
+    if not c:
+        return {"ok": False, "error": "missing code"}
+    try:
+        token_data = await zhihu_oauth.exchange_token(c)
+        at = token_data.get("access_token", "")
+        user = await zhihu_oauth.fetch_user(at)
+        favs = await zhihu_oauth.fetch_favlists(at)
+        return {"ok": True, "user": user, "favlists": favs}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+
+
+@app.get("/api/oauth/status")
+async def oauth_status():
+    """前端查凭证状态"""
+    return {"ready": zhihu_oauth.credentials_ready(),
+            "has_access_secret": bool(zhihu_oauth.ZHIHU_ACCESS_SECRET)}
+
+
+
+
+# ============ 知乎 OAuth（收藏夹真实数据） ============
+from oauth_zhihu import (oauth_configured, build_authorize_url, exchange_code,
+                         get_user_info, get_favorites, mock_login)
+
+@app.get("/api/oauth/status")
+async def oauth_status():
+    return {"configured": oauth_configured(),
+            "login_url": build_authorize_url() if oauth_configured() else None}
+
+
+@app.get("/api/oauth/login")
+async def oauth_login(mock: bool = False):
+    """入口：有凭证跳知乎授权页；无凭证或 mock=1 直接演示登录"""
+    if not oauth_configured() or mock:
+        session = mock_login()
+        return {"mock": True, **session}
+    return {"mock": False, "url": build_authorize_url()}
+
+
+@app.get("/api/oauth/callback")
+async def oauth_callback(authorization_code: str = "", code: str = ""):
+    """知乎回调：拿 authorization_code 换 token 再读收藏夹"""
+    real_code = authorization_code or code
+    if not real_code:
+        return {"error": "no code"}
+    try:
+        token_data = await exchange_code(real_code)
+        access_token = token_data.get("access_token", "")
+        user = await get_user_info(access_token)
+        favs = await get_favorites(access_token)
+        return {"mock": False, "user": user, "favorites": favs}
+    except Exception as e:
+        return {"error": str(e)[:200]}
+
+
+@app.get("/api/oauth/favorites")
+async def oauth_favorites():
+    """读取当前会话收藏夹（演示模式返回 Mock 数据）"""
+    return {"favorites": MOCK_FAVORITES if True else []}
+
+
+
+# ================= 知乎 OAuth 与收藏夹 =================
+import zhihu_auth
+
+@app.get("/api/zhihu/login")
+async def zhihu_login():
+    """登录入口：OAuth 已配置走授权页；否则返回演示会话"""
+    if zhihu_auth.oauth_configured():
+        try:
+            return {"mode": "oauth", "url": zhihu_auth.build_authorize_url("demo")}
+        except Exception as e:
+            return {"mode": "mock", "reason": str(e)}
+    return {"mode": "mock", "reason": "等待赛事页面发放 App ID/Key"}
+
+
+@app.post("/api/zhihu/mock-session")
+async def zhihu_mock_session():
+    """演示账号：真实感收藏夹数据，评委无需登录即可体验"""
+    return zhihu_auth.create_mock_session()
+
+
+@app.get("/api/zhihu/oauth-callback")
+async def zhihu_oauth_callback(authorization_code: str = "", code: str = ""):
+    """OAuth 回调：换 token → 拉收藏 → 建会话"""
+    auth_code = authorization_code or code
+    if not auth_code:
+        return {"error": "missing code"}
+    try:
+        token_data = await zhihu_auth.exchange_code(auth_code)
+        oauth_token = token_data.get("access_token", "")
+        profile = await zhihu_auth.get_profile(oauth_token)
+        favorites = []
+        try:
+            favorites = await zhihu_auth.get_favorites(oauth_token)
+        except Exception:
+            pass
+        return {"ok": True, "profile": profile, "favorites": favorites[:20]}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/zhihu/my-favorites")
+async def zhihu_my_favorites(sid: str = ""):
+    """当前会话的收藏夹列表（mock 或真实）"""
+    s = zhihu_auth.get_session(sid)
+    if s:
+        return {"mode": "mock" if s.get("mock") else "oauth",
+                "user": s.get("user"), "favorites": s.get("favorites", [])}
+    # 无会话：返回演示数据（只读）
+    return {"mode": "mock", "user": zhihu_auth.MOCK_USER,
+            "favorites": zhihu_auth.MOCK_FAVORITES}
 
 
 # 静态前端（若存在 web/）

@@ -521,7 +521,19 @@ async function aiSay(html, typingMs=850){
   body.appendChild(b);
   MS.scrollTop = MS.scrollHeight;
   await sleep(typingMs);
-  b.innerHTML = html;
+  // 打字机流式：带 HTML 的用整段，纯文本逐字
+  if(html.includes('<') && html.includes('>')){
+    b.innerHTML = html;
+  } else {
+    b.innerHTML = '';
+    const plain = html;
+    const step = plain.length > 90 ? 3 : 2;
+    for(let i=0;i<plain.length;i+=step){
+      b.textContent = plain.slice(0,i+step);
+      MS.scrollTop = MS.scrollHeight;
+      await sleep(14);
+    }
+  }
   const vb = el('button','voice-btn','🔊');
   vb.title='朗读这条';
   vb.onclick = ()=>speak(html);

@@ -1,0 +1,165 @@
+# -*- coding: utf-8 -*-
+"""
+同修 · 知乎 OAuth 与用户数据层
+- 完整实现 Authorization Code Flow（配置模板，凭证到位即用）
+- Mock 演示账号兜底：预置真实感收藏夹数据，评委无需登录即可体验
+"""
+import os
+import time
+import hashlib
+from typing import Dict, List, Optional
+
+import httpx
+
+ZHIHU_OAUTH_APP_ID = os.environ.get("ZHIHU_OAUTH_APP_ID", "")
+ZHIHU_OAUTH_APP_KEY = os.environ.get("ZHIHU_OAUTH_APP_KEY", "")
+ZHIHU_OAUTH_REDIRECT_URI = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "")
+ZHIHU_ACCESS_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
+
+AUTHORIZE_URL = "https://openapi.zhihu.com/authorize"
+TOKEN_URL = "https://openapi.zhihu.com/access_token"
+PROFILE_URL = "https://openapi.zhihu.com/user"
+USER_API = "https://developer.zhihu.com/api/v1/user"
+
+# 会话存储（demo 级；生产换 Redis）
+_sessions: Dict[str, Dict] = {}
+
+
+class OAuthError(Exception):
+    pass
+
+
+def oauth_configured() -> bool:
+    return bool(ZHIHU_OAUTH_APP_ID and ZHIHU_OAUTH_APP_KEY and ZHIHU_OAUTH_REDIRECT_URI)
+
+
+def build_authorize_url(session_token: str) -> str:
+    """生成知乎授权页 URL"""
+    if not oauth_configured():
+        raise OAuthError("OAuth 未配置（等待赛事页面发放 App ID/Key）")
+    from urllib.parse import quote
+    return (f"{AUTHORIZE_URL}?redirect_uri={quote(ZHIHU_OAUTH_REDIRECT_URI, safe='')}"
+            f"&app_id={ZHIHU_OAUTH_APP_ID}&response_type=code"
+            f"&state={session_token}")
+
+
+async def exchange_code(code: str) -> Dict:
+    """用授权码换 access token"""
+    if not oauth_configured():
+        raise OAuthError("OAuth 未配置")
+    async with httpx.AsyncClient(timeout=30) as client:
+        r = await client.post(TOKEN_URL, data={
+            "app_id": ZHIHU_OAUTH_APP_ID,
+            "app_key": ZHIHU_OAUTH_APP_KEY,
+            "grant_type": "authorization_code",
+            "redirect_uri": ZHIHU_OAUTH_REDIRECT_URI,
+            "code": code,
+        })
+        if r.status_code != 200:
+            raise OAuthError(f"token exchange HTTP {r.status_code}")
+        data = r.json()
+        if "access_token" not in data:
+            raise OAuthError("token exchange 响应缺 access_token")
+        return data
+
+
+async def get_profile(oauth_token: str) -> Dict:
+    """获取授权用户基础信息（黑客松专用接口）"""
+    async with httpx.AsyncClient(timeout=30) as client:
+        r = await client.get(PROFILE_URL,
+                             headers={"Authorization": f"Bearer {oauth_token}"})
+        if r.status_code != 200:
+            raise OAuthError(f"profile HTTP {r.status_code}")
+        return r.json()
+
+
+async def get_favorites(oauth_token: str, limit: int = 50) -> List[Dict]:
+    """拉取授权用户收藏（收藏夹列表 + 内容）"""
+    if not ZHIHU_ACCESS_SECRET:
+        raise OAuthError("Access Secret 未配置（developer.zhihu.com 生成）")
+    headers = {
+        "Authorization": f"Bearer {ZHIHU_ACCESS_SECRET}",
+        "X-OAuth-Token": oauth_token,
+        "X-Request-Timestamp": str(int(time.time())),
+    }
+    async with httpx.AsyncClient(timeout=30) as client:
+        r = await client.get(f"{USER_API}/collections", headers=headers,
+                             params={"Limit": limit})
+        if r.status_code != 200:
+            raise OAuthError(f"collections HTTP {r.status_code}")
+        data = r.json().get("Data", {})
+        items = data.get("Items", [])
+        return [{
+            "title": it.get("Title", ""),
+            "url": it.get("Url", ""),
+            "type": it.get("ContentType", ""),
+            "excerpt": it.get("Summary", "")[:200],
+        } for it in items]
+
+
+# ================= Mock 演示账号 =================
+MOCK_FAVORITES = [
+    {
+        "title": "费曼学习法：为什么教是最好的学",
+        "url": "https://zhuanlan.zhihu.com/p/demo-feynman",
+        "type": "article",
+        "excerpt": "如果你不能向一个孩子解释清楚，说明你自己也没懂。",
+        "days_ago": 187,
+        "read_pct": 12,
+    },
+    {
+        "title": "为什么商场一楼永远卖化妆品，顶楼才是电影院？",
+        "url": "https://www.zhihu.com/question/demo-retail",
+        "type": "answer",
+        "excerpt": "冲动消费买最贵的铺位，目的性消费去最便宜的角落。",
+        "days_ago": 62,
+        "read_pct": 8,
+    },
+    {
+        "title": "如何系统性地搭建个人知识管理体系？",
+        "url": "https://zhuanlan.zhihu.com/p/demo-pkm",
+        "type": "article",
+        "excerpt": "收藏不等于学会——输入要经过处理，才能变成输出。",
+        "days_ago": 241,
+        "read_pct": 0,
+    },
+    {
+        "title": "为什么聪明人也经常做蠢事？——认知偏差入门",
+        "url": "https://zhuanlan.zhihu.com/p/demo-bias",
+        "type": "article",
+        "excerpt": "确认偏误：我们只看见支持自己观点的证据。",
+        "days_ago": 133,
+        "read_pct": 3,
+    },
+    {
+        "title": "普通人的第一笔储蓄，应该怎么配置？",
+        "url": "https://www.zhihu.com/question/demo-savings",
+        "type": "answer",
+        "excerpt": "先建应急金，再谈收益——顺序错了全都白搭。",
+        "days_ago": 305,
+        "read_pct": 0,
+    },
+]
+
+MOCK_USER = {
+    "name": "演示用户",
+    "headline": "收藏了很多，读完了很少",
+    "favorites_count": 47,
+    "avatar": None,
+}
+
+
+def create_mock_session() -> Dict:
+    """创建演示会话（不依赖任何凭证）"""
+    sid = "mock-" + hashlib.md5(str(time.time()).encode()).hexdigest()[:12]
+    _sessions[sid] = {
+        "mock": True,
+        "user": MOCK_USER,
+        "favorites": MOCK_FAVORITES,
+        "created_at": time.time(),
+    }
+    return {"session_token": sid, "user": MOCK_USER, "favorites": MOCK_FAVORITES}
+
+
+def get_session(sid: str) -> Optional[Dict]:
+    return _sessions.get(sid)

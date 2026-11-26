@@ -299,6 +299,26 @@ async def web_search(query: str, limit: int = 8) -> List[Dict]:
         return results[:limit]
 
 
+async def fetch_page_text(url: str, max_len: int = 3000) -> str:
+    """抓网页正文纯文本（含知乎文章页），失败返回空串"""
+    import re as _re
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            r = await client.get(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+            })
+            if r.status_code != 200:
+                return ""
+            html = r.text
+            # 去脚本样式
+            html = _re.sub(r"<(script|style)[^>]*>.*?</>", "", html, flags=_re.S | _re.I)
+            text = _re.sub(r"<[^>]+>", " ", html)
+            text = _re.sub(r"\s+", " ", text)
+            return text[:max_len]
+    except Exception:
+        return ""
+
+
 async def chat_once(messages: List[Dict], model: str = "zhida-fast-1p5",
                     backend: str = "auto") -> str:
     """非流式调用，返回完整文本"""
