@@ -729,7 +729,15 @@ body{
 #cards::-webkit-scrollbar-track,#learnLog::-webkit-scrollbar-track,
 #memPanel::-webkit-scrollbar-track{background:transparent}
 
-/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
+/* 刘看山等待态（晃悠动画） */
+.ks-waiting{display:flex;align-items:center;gap:10px;padding:6px 14px 10px 56px;
+  animation:ksIn .3s ease}
+.ks-waiting img{width:46px;height:46px;object-fit:contain;
+  filter:drop-shadow(0 2px 8px rgba(0,0,0,.3))}
+.ks-waiting span{font-size:12px;color:var(--faint);letter-spacing:.3px}
+@keyframes ksIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
 .mem-avg{text-align:center;flex-shrink:0}
@@ -969,7 +977,7 @@ body{
 
 <!-- Splash -->
 <div class="splash" id="splash">
-  <img src="/assets/kanshan/kanshan_guide.png" alt="" class="splash-fox">
+  <img src="/assets/kanshan/ks_wave.gif" alt="刘看山" class="splash-fox">
   <div class="splash-logo">认知修炼</div>
   <div class="splash-slogan">收藏了 47 篇，读懂了几层</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
@@ -1882,13 +1890,37 @@ function renderMindMap(mm, mode){
 }
 
 // 小狐狸向导：在关键时刻给一句提示（不是装饰，是真的引导）
+// 刘看山加载态：等待时出现「晃悠」，让等待不那么难熬
+function kanshanWaiting(on){
+  let el_ = document.getElementById('ksWaiting');
+  if(on){
+    if(el_) return;
+    const d = document.createElement('div');
+    d.id = 'ksWaiting';
+    d.className = 'ks-waiting';
+    d.innerHTML = `<img src="/assets/kanshan/ks_roam.gif" alt="刘看山"><span>看山正在想…</span>`;
+    (document.getElementById('msgs') || document.body).appendChild(d);
+    try { document.getElementById('msgs').scrollTop = 1e6; } catch(e){}
+  } else {
+    if(el_) el_.remove();
+  }
+}
+
 function foxTip(bubble, text, mood){
-  const img = mood === 'cheer' ? '/assets/kanshan/kanshan_cheer.png'
-            : mood === 'study' ? '/assets/kanshan/kanshan_study.png'
-            : '/assets/kanshan/kanshan_guide.png';
+  // 刘看山官方素材（知乎黑客松 S3 开放 IP 素材包）
+  // 六种动作各有用途：打招呼=引导 / 电脑=共读 / 运球=庆祝 / 晃悠=等待 / 瞌睡=空状态 / 待机=默认
+  const KS = {
+    wave:  '/assets/kanshan/ks_wave.gif',
+    study: '/assets/kanshan/ks_study.gif',
+    cheer: '/assets/kanshan/ks_cheer.gif',
+    roam:  '/assets/kanshan/ks_roam.gif',
+    sleep: '/assets/kanshan/ks_sleep.gif',
+    idle:  '/assets/kanshan/ks_idle.gif',
+  };
+  const img = KS[mood] || KS.idle;
   const wrap = el('div','fox-guide');
   wrap.innerHTML = `<img src="${img}" alt=""><div class="fox-tip">
-    <span class="fox-name">小狐狸 · 向导</span>${text}</div>`;
+    <span class="fox-name">刘看山 · 向导</span>${text}</div>`;
   if(bubble) bubble.appendChild(wrap);
   return wrap;
 }
@@ -2552,6 +2584,7 @@ async function showInsightChain() {
     '⟳ 正在验证这条结构站不站得住…',
     '⟳ 快好了，这条比较难找…',
   ];
+  try { kanshanWaiting(true); } catch(e) {}
   let _si = 0;
   const _timer = setInterval(()=>{
     _si++;
@@ -2564,6 +2597,7 @@ async function showInsightChain() {
     const d = await api('/api/insight/chain', {method:'POST', body:{}});
     if (!d.ok) throw new Error(d.error || '没找到');
 
+    try { kanshanWaiting(false); } catch(e) {}
     flashInsight('两件事，原来是同一件', d.shared_structure || '');
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">⟡ 你学过的两件事，其实是同一件事</div>
@@ -2578,6 +2612,7 @@ async function showInsightChain() {
       ${d.next_question ? `<div class="depth-hook">${esc(d.next_question)}</div>` : ''}
     </div>`;
   } catch (e) {
+    try { kanshanWaiting(false); } catch(e2) {}
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">洞察链</div>
       <div class="depth-insight">${esc(String(e.message || e))}<br><br>
@@ -3450,7 +3485,7 @@ async function main(){
   if(isReturning){
     foxTip(body2, '你的修炼进度<b>已经从服务器恢复了</b>——换个设备、刷新页面都不会丢。要不要继续上次没学完的？', 'study');
   }else{
-    foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'guide');
+    foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'wave');
   }
   // 学习来源选择（收藏夹 vs 真实知乎热榜）
   window.src = el('div','opts');
