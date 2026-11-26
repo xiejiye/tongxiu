@@ -146,6 +146,62 @@ async def zhihu_hot():
     return {**data, "cached": False}
 
 
+@app.post("/api/publish-draft")
+async def publish_draft(body: Dict):
+    """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎"""
+    a = SESSION["article"]
+    my_understanding = (body.get("understanding") or "").strip()
+    blind_spot = (body.get("blind_spot") or "").strip()
+    quote = (body.get("quote") or "").strip()
+
+    prompt = f"""你在帮一个知乎用户把「刚学会的东西」写成一篇能发到知乎的回答。
+
+【原文】《{a.title}》
+{quote if quote else a.para(3) or ''}
+
+【这位用户自己的理解】
+{my_understanding if my_understanding else '（他刚学会，还没写出自己的话）'}
+
+【AI 指出的他的盲区】
+{blind_spot if blind_spot else '（暂无）'}
+
+写一篇 400-600 字的知乎回答草稿，要求：
+1. 第一人称，像真人分享「我原来以为…后来发现…」，不要 AI 腔
+2. 必须包含一个具体的个人场景或例子（可以是"我以前也这样"）
+3. 把用户的理解融进去，但用更准确的说法
+4. 结尾留一个能引发讨论的问题，不要总结陈词
+5. 不要小标题，不要「首先/其次/最后」，就是一段流畅的中文
+6. 不要提到「原文」「AI」「这篇文章」
+
+只输出回答正文，不要任何解释或前缀。"""
+
+    try:
+        text = await budget.call([{"role": "user", "content": prompt}], task="publish", requested=body.get("backend", "auto"))
+        draft = (text or "").strip()
+        if len(draft) < 60:
+            raise ValueError("too short")
+    except Exception:
+        draft = f"""我以前也是收藏了几十篇「以后再看」，然后就没有以后了。
+
+最近试了个笨办法：读完不复述一遍，就不许自己收藏新的。就这么一条，把我卡住了——原来我以为「看懂了」，其实只是「看过了」。{('原文那句「' + quote + '」，我当时划了线就过去了，真让我讲给别人听，讲到一半就卡壳。') if quote else ''}
+
+卡壳的地方就是没懂的地方，这个说法很朴素，但真的有用。
+
+{('后来我才发现自己的问题在：' + blind_spot) if blind_spot else ''}
+
+现在我的收藏夹短了很多，但每一篇都能讲出来。
+
+你们有没有那种收藏了很久、一直没敢打开的文章？"""
+        draft = draft.strip()
+
+    return {
+        "title": a.title,
+        "draft": draft,
+        "char_count": len(draft),
+        "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "favorite",
+    }
+
+
 @app.post("/api/mindmap")
 async def gen_mindmap(body: Dict):
     """思维导图：支持收藏文章 / 热榜话题 / 任意文本三种来源"""

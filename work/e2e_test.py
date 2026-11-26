@@ -10,6 +10,7 @@ results = []
 
 
 def check(name, ok, detail=""):
+    detail = detail or ""
     results.append((name, ok, detail))
     print(f"{'PASS' if ok else 'FAIL'} | {name} | {detail[:100]}")
 
@@ -19,8 +20,8 @@ def t(name):
         def wrapper():
             t0 = time.time()
             try:
-                detail = fn()
-                check(name, True, detail + f" [{round(time.time()-t0,1)}s]")
+                detail = fn() or ""
+                check(name, True, str(detail) + f" [{round(time.time()-t0,1)}s]")
             except Exception as e:
                 check(name, False, f"{type(e).__name__}: {str(e)[:120]}")
         return wrapper
@@ -112,6 +113,21 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("闭环回写知乎")
+def test_publish_draft():
+    """闭环回写：能生成可发布的知乎回答草稿"""
+    r = httpx.post(f"{BASE}/api/publish-draft", json={
+        "understanding": "费曼就是讲给别人听，卡壳了回去重读",
+        "blind_spot": "漏了简化这一步",
+        "quote": "如果你不能向一个孩子解释清楚，说明你自己也没懂。",
+    }, timeout=180)
+    d = r.json()
+    draft = d.get("draft", "")
+    assert len(draft) > 150, f"草稿太短: {len(draft)}"
+    assert "这篇文章" not in draft[:100], "提到'这篇文章'，不像真人回答"
+    return f"{len(draft)} 字 · 无人机腔"
+
+
 def test_personas():
     replies = []
     for p in ["先生", "同伴", "恋人"]:
@@ -130,7 +146,8 @@ if __name__ == "__main__":
     print("=" * 60)
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
-                 "test_breakdown", "test_stance", "test_mindmap", "test_personas"]:
+                 "test_breakdown", "test_stance", "test_mindmap",
+                 "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)
     passed = sum(1 for _, ok, _ in results if ok)

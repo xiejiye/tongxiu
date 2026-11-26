@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>修炼系统 · 收藏夹是坟场，技能树是资产</title>
+<title>我独自修炼系统 · 你收藏了 47 篇，学会了几篇？</title>
 <style>
 :root{
   --bg:#080b14;--bg2:#0c1120;
@@ -262,6 +262,23 @@ body{
 :root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
 
 /* 皮肤选择器：点击弹出网格 */
+/* 知识图谱入口 */
+.mm-entry{display:flex;flex-direction:column;gap:8px}
+.mm-btn{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:12px;
+  background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;font-family:inherit;
+  text-align:left;transition:.2s;color:var(--fg)}
+.mm-btn:hover{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong));transform:translateX(2px)}
+.mm-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.mm-ico{font-size:17px;flex-shrink:0}
+.mm-btn b{display:block;font-size:12.5px;font-weight:650;margin-bottom:2px}
+.mm-btn i{display:block;font-size:10.5px;color:var(--faint);font-style:normal;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+
+/* 发布按钮（闭环回写知乎） */
+.chip-pub{background:linear-gradient(135deg,rgba(251,191,36,.18),rgba(251,146,60,.12))!important;
+  border-color:rgba(251,191,36,.45)!important;color:#fcd34d!important;font-weight:650}
+.chip-pub:hover{background:linear-gradient(135deg,rgba(251,191,36,.28),rgba(251,146,60,.2))!important}
+
 .skin-popover{position:fixed;top:64px;right:16px;z-index:50;display:none;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px;background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .skin-popover.show{display:grid}
 .skin-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:var(--r-sm);background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;transition:all .2s;font-size:11px;color:var(--dim)}
@@ -379,7 +396,7 @@ body{
 <!-- Splash -->
 <div class="splash" id="splash">
   <div class="splash-logo">修炼系统</div>
-  <div class="splash-slogan">收藏夹是坟场 · 技能树是资产</div>
+  <div class="splash-slogan">收藏了 47 篇，学会 0 篇</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
 </div>
 
@@ -393,6 +410,28 @@ body{
       <div class="gcard-sub" id="mmSub">AI 从这篇文章提炼的知识结构</div>
       <div id="mmBody" style="overflow:auto;max-height:52vh"></div>
       <button class="gcard-btn" id="mmClose" style="margin-top:14px">收下这份导图</button>
+    </div>
+  </div>
+</div>
+
+<!-- 发布草稿 overlay -->
+<div class="overlay" id="pubOverlay">
+  <div class="overlay-bg"></div>
+  <div class="gcard" style="width:min(760px,94vw);max-width:min(760px,94vw)">
+    <div class="gcard-inner" style="text-align:left;padding:24px 28px 20px">
+      <div class="gcard-ribbon">PUBLISH · 回写知乎</div>
+      <div class="gcard-title" style="font-size:16px;margin-bottom:4px">你的回答草稿</div>
+      <div class="gcard-sub" style="margin-bottom:14px">从「我学会了」到「我说给别人听」——这一步才是真学会</div>
+      <textarea id="pubDraft" style="width:100%;height:min(44vh,340px);padding:16px;border-radius:12px;
+        background:var(--panel-strong);border:1px solid var(--line);color:var(--fg);
+        font-family:inherit;font-size:13.5px;line-height:1.85;resize:vertical;outline:none"></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="gcard-btn" id="pubCopy" style="flex:1;padding:11px 0;font-size:13px">复制到剪贴板</button>
+        <button class="gcard-btn" id="pubClose" style="flex:1;padding:11px 0;font-size:13px;background:var(--panel-strong);color:var(--fg);box-shadow:none">先不发</button>
+      </div>
+      <div style="font-size:11px;color:var(--faint);margin-top:10px;text-align:center;line-height:1.6">
+        复制后打开知乎原问题 → 粘贴 → 发布。你的理解会成为别人收藏夹里「真的学会」的那一篇。
+      </div>
     </div>
   </div>
 </div>
@@ -1351,7 +1390,11 @@ async function main(){
   // 开场
   let meta={};
   try{ meta = await api('/api/open?persona='+encodeURIComponent(persona)); }catch(e){}
-  const body1 = await aiSay('欢迎回来。<br>你的知乎收藏夹里，躺着 <b class="hl-p">47 篇「以后再看」的文章</b>。',700);
+  const body1 = await aiSay(
+    '你的收藏夹里躺着 <b class="hl-p">47 篇</b>「以后再看」。<br>' +
+    '最早的一篇，是 <b style="color:var(--amber)">305 天前</b>收的。<br><br>' +
+    '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
+    '305 天过去了，你学会了几篇？</span>', 700);
   // 学习来源选择（收藏夹 vs 真实知乎热榜）
   window.src = el('div','opts');
   const src = window.src;
