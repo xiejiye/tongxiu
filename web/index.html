@@ -296,6 +296,7 @@ body{
     <div class="side-sec">
       <h3>技能树</h3>
       <div class="tree-wrap" id="treeWrap"></div>
+      <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
     </div>
     <div class="side-sec">
       <h3>技能卡</h3>
@@ -338,6 +339,7 @@ let stage = 'idle';
 let hitKeywords = [];
 let xp = 120, level = 3;
 const litNodes = new Set();
+let skinUnlocked = {'书斋':true, '夜航':false, '糖纸':false};
 const NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
 const $ = s => document.querySelector(s);
 const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
@@ -383,6 +385,9 @@ async function aiSay(html, typingMs=850){
   await sleep(typingMs);
   b.innerHTML = html;
   MS.scrollTop = MS.scrollHeight;
+  if(persona==='恋人' && ttsEnabled){
+    speak(html);
+  }
   return body;
 }
 function quoteInto(body, para, text){
@@ -500,9 +505,25 @@ async function setPersona(p){
   aiSay(`你切换到了「${p}」人格。<br><span style="font-size:12.5px;color:var(--dim)">${P_STYLE[p].tail}</span>`,450);
 }
 function setSkin(k){
+  if(!skinUnlocked[k]){
+    aiSay(`「${k}」皮肤还未解锁——完成一篇验证就能解锁新皮肤。`,450);
+    return;
+  }
   skin=k;
   document.documentElement.dataset.skin=k;
   document.querySelectorAll('.skin-dot').forEach(d=>d.classList.toggle('on',d.dataset.k===k));
+}
+// 恋人模式语音：浏览器 TTS 读 AI 回复
+let ttsEnabled = false;
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g,'').replace(/【[^】]*】/g,''));
+  u.lang='zh-CN'; u.rate=0.95;
+  if(persona==='恋人'){ u.pitch=1.35; u.rate=0.88; } // 温柔音色
+  else if(persona==='同伴'){ u.pitch=1.05; }
+  else { u.pitch=0.95; }
+  speechSynthesis.speak(u);
 }
 function enableInput(on){ $('#inp').disabled=!on; $('#send').disabled=!on; if(on)$('#inp').focus(); }
 
@@ -536,6 +557,18 @@ async function main(){
     else{document.getElementById('mpTree').style.display='none';document.getElementById('mpMe').style.display='none';}
   });
 
+  // 换一篇收藏（八卦向）
+  document.getElementById('nextArt').onclick = async ()=>{
+    try{
+      const d = await api('/api/next-article',{method:'POST'});
+      await aiSay(`这次换一篇：<b>《${esc(d.article.title)}》</b>`,600);
+      favCard(await aiSay('',50), d.article.title, d.article.meta);
+      await aiSay('这篇也一样——我先讲给你听，讲完问你问题。',600);
+      stageThree(); // 简化流程：直接重档验证
+    }catch(e){
+      aiSay('（切换文章需要后端支持，当前演示单篇模式）',400);
+    }
+  };
   // Splash
   await sleep(1700);
   $('#splash').classList.add('gone');
@@ -676,8 +709,13 @@ async function send(){
       '<b>你的理解</b>'+esc(v.length>56?v.slice(0,56)+'…':v),
       '<b>AI 指出的盲区</b>'+esc((d.blind_spot||'').length>56?(d.blind_spot||'').slice(0,56)+'…':(d.blind_spot||'')),
     ], ()=>{
-      lightNode('费曼学习法');
-      addCard('费曼学习法', [
+      lightNode(d.tree_name || '费曼学习法');
+      // 每完成一篇验证解锁一个皮肤
+      const lockOrder=['夜航','糖纸'];
+      for(const k of lockOrder){
+        if(!skinUnlocked[k]){ skinUnlocked[k]=true; aiSay(`🎨 解锁了新皮肤「${k}」！右上角圆点可以切换。`,700); break; }
+      }
+      addCard((d.tree_name||'费曼学习法'), [
         '<b>原文锚点</b>：第'+(d.quote_para||3)+'段「'+esc((d.quote||'').slice(0,36))+'…」',
         '<b>你的理解</b>：'+esc(v.slice(0,40))+'…',
         '<b>AI 指出的盲区</b>：'+esc((d.blind_spot||'').slice(0,40))+'…',

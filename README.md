@@ -39,3 +39,10 @@
   - 启动：`cd server && python -m uvicorn main:app --host 127.0.0.1 --port 8000`，浏览器开 `http://127.0.0.1:8000/`
   - 环境变量：`ZHIHU_ACCESS_SECRET`（知乎直答 API）、`TX_OPENAI_BASE/TX_OPENAI_KEY/TX_OPENAI_MODEL`（OpenAI 兼容后端，默认指向看山工作台本地中继）
   - 无 key 时自动走 Mock 后端，演示不白屏
+
+- **v0.5（当前）**：第一版功能闭环。
+  - 看山工作台 100 万上下文模型（zh-hackathon-model-2）真实接入，token 自动刷新
+  - 三人格差异化真实生效（先生/同伴/恋人，同一篇文三种讲法，含恋人模式浏览器 TTS 语音）
+  - 双文章轮换（学习向 + 八卦/商业向），验证引擎 topic 通用化
+  - 技能卡分类标签、皮肤解锁闭环（完成验证解锁新皮肤）
+  - 三套皮肤（书斋/夜航/糖纸）、SVG 技能树、抽卡动画、移动端适配

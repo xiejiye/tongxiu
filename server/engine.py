@@ -44,6 +44,27 @@ DEMO_ARTICLE = Article(
 )
 
 
+# 第二篇演示文章：八卦/冷知识类，证明「可引用收藏文章或八卦」
+DEMO_ARTICLE_2 = Article(
+    title="为什么商场一楼永远卖化妆品，顶楼才是电影院？",
+    url="https://www.zhihu.com/question/demo-retail",
+    content="""商场把化妆品放一楼、电影院放顶楼，不是巧合，是一套被验证了上百年的「租金逻辑」。
+
+一楼是整个商场流量最大的地方，所以必须放「冲动消费」的商品——化妆品、珠宝、香水。它们的共同点是：不需要思考，看见就想买，客单价高，利润撑得起一楼最贵的租金。
+
+而电影院放在顶楼，是因为看电影是「目的性消费」：你已经决定要看这部电影，哪怕它在地下三层你也会去。目的性消费的客流不依赖位置，所以商家愿意把顶楼这种最便宜的铺位留给它们。
+
+更妙的是，电影院散场后，观众会一层层往下走——这一路的楼梯和扶梯，就是商场设计好的「消费路径」。你散场时路过的那层，往往刚好是餐厅和甜品区。
+
+所以商场的布局，本质是一张「租金地图」：冲动消费买最贵的铺位，目的性消费去最便宜的角落，再用动线把每个人兜回消费路径上。下次逛商场，你可以试试只看布局猜楼层租金——基本不会错。
+""",
+)
+
+CATEGORY_TAGS = {
+    "费曼学习法": ["学习方法", "认知科学"],
+    "商场布局": ["商业洞察", "冷知识"],
+}
+
 PERSONAS = {
     "先生": {
         "emoji": "🎩",
@@ -81,7 +102,7 @@ PERSONAS = {
             "\"quote_para\": N, \"quote\": \"原文第N段的引用文字\"}。"
         ),
         "ask_heavy": (
-            "请学生用自己的话把费曼技巧讲给你听。你的角色：假装成一个好学的学生，"
+            "请学生用自己的话把这篇《{topic}》的核心讲给你听。你的角色：假装成一个好学的学生，"
             "追问一个学生没讲到的关键点，暴露他的盲区。"
             "输出 JSON：{\"prompt\": \"给学生的指令\", \"blind_spot_hint\": \"你要找的盲区\"}"
         ),
@@ -119,7 +140,7 @@ PERSONAS = {
             "学生说明：{reason}。输出 JSON 同上。"
         ),
         "ask_heavy": (
-            "以搭子口吻请学生把费曼技巧讲给你听，你装作没听懂的地方提问，"
+            "以搭子口吻请学生把这篇《{topic}》的核心讲给你听，你装作没听懂的地方提问，"
             "暴露他的盲区。输出 JSON：{\"prompt\": \"...\", \"blind_spot_hint\": \"...\"}"
         ),
         "judge_heavy": (
@@ -155,7 +176,7 @@ PERSONAS = {
             "学生说明：{reason}。输出 JSON 同上。"
         ),
         "ask_heavy": (
-            "恋人语气请学生把费曼技巧讲给你听，你温柔追问一个关键点，暴露盲区。"
+            "恋人语气请学生把这篇《{topic}》的核心讲给你听，你温柔追问一个关键点，暴露盲区。"
             "输出 JSON：{\"prompt\": \"...\", \"blind_spot_hint\": \"...\"}"
         ),
         "judge_heavy": (
@@ -239,14 +260,14 @@ async def ask_mid(article: Article, persona: str, backend: str = "auto") -> Dict
     text = await chat_once(messages, backend=backend)
     return _parse_json(text, {
         "options": [
-            "费曼技巧就是给别人讲课",
-            "简化术语是费曼技巧的核心动作",
-            "卡壳就回头重学，再讲一遍",
+            "看懂原文就够了，不需要复述",
+            "抓住原文最关键的一个要点，用自己的话讲出来",
+            "把原文背下来，就能证明理解",
         ],
         "wrong_indexes": [0, 2],
         "explain": {
-            "0": "费曼技巧的本质是「简化」，不是「讲课」这个形式",
-            "2": "卡壳回头重学是对的，但「再讲一遍」漏了「简化术语」这一步",
+            "0": "看懂≠掌握，能复述才是检验",
+            "2": "背诵≠理解，要能用自己的话重新组织",
         },
     })
 
@@ -270,21 +291,22 @@ async def judge_mid(article: Article, persona: str, choice: int, reason: str,
 
 async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Dict:
     p = PERSONAS[persona]
+    prompt = p["ask_heavy"].replace("{topic}", article.title)
     messages = [
         _system_msg(persona),
         _article_msg(article),
-        {"role": "user", "content": p["ask_heavy"]},
+        {"role": "user", "content": prompt},
     ]
     text = await chat_once(messages, backend=backend)
     return _parse_json(text, {
-        "prompt": "用你自己的话，把费曼技巧讲给我听。",
-        "blind_spot_hint": "第三步「简化」",
+        "prompt": f"用你自己的话，把《{article.title}》的核心讲给我听。",
+        "blind_spot_hint": "最关键的一个要点",
     })
 
 
 async def judge_heavy(article: Article, persona: str, answer: str, backend: str = "auto") -> Dict:
     p = PERSONAS[persona]
-    prompt = p["judge_heavy"].replace("{answer}", answer)
+    prompt = p["judge_heavy"].replace("{answer}", answer).replace("{topic}", article.title)
     messages = [
         _system_msg(persona),
         _article_msg(article),

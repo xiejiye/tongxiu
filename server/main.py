@@ -9,7 +9,8 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from engine import (DEMO_ARTICLE, ask_light, judge_light, ask_mid,
+from engine import (DEMO_ARTICLE, DEMO_ARTICLE_2, CATEGORY_TAGS,
+                    ask_light, judge_light, ask_mid,
                     judge_mid, ask_heavy, judge_heavy)
 from models import chat_stream
 
@@ -30,6 +31,7 @@ SESSION: Dict = {
     "cards": [],
     "tree_lit": set(),
     "article": DEMO_ARTICLE,
+    "round": 0,
 }
 
 
@@ -101,6 +103,23 @@ async def open_session(persona: str = "先生"):
     }
 
 
+@app.post("/api/next-article")
+async def next_article():
+    """轮换到第二篇演示文章（八卦类），验证「可引用收藏文章或八卦」"""
+    SESSION["round"] = (SESSION.get("round", 0) + 1) % 2
+    SESSION["article"] = DEMO_ARTICLE_2 if SESSION["round"] == 1 else DEMO_ARTICLE
+    a = SESSION["article"]
+    return {
+        "ok": True,
+        "article": {
+            "title": a.title,
+            "url": a.url,
+            "meta": "收藏于 62 天前 · 阅读进度 8%" if SESSION["round"] == 1 else "收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒",
+            "key_quote": {"para": 1, "text": a.para(1)},
+        },
+    }
+
+
 @app.get("/api/ask/light")
 async def api_ask_light(persona: str = "先生", backend: str = "auto"):
     r = await ask_light(SESSION["article"], persona, backend)
@@ -152,9 +171,16 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             f"AI 指出的盲区：{r.get('blind_spot', '')[:60]}…",
         ],
     })
-    SESSION["tree_lit"].add("费曼学习法")
+    title = SESSION["article"].title
+    tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
+    tags = CATEGORY_TAGS.get(tree_name, [])
+    SESSION["tree_lit"].add(tree_name)
+    SESSION["cards"][-1]["tags"] = tags
+    SESSION["cards"][-1]["tree_name"] = tree_name
     return {**r, "xp_gain": 40, "xp": SESSION["xp"],
-            "card": SESSION["cards"][-1], "tree_lit": sorted(SESSION["tree_lit"])}
+            "card": SESSION["cards"][-1],
+            "tree_lit": sorted(SESSION["tree_lit"]),
+            "tree_name": tree_name, "tags": tags}
 
 
 @app.post("/api/persona")
