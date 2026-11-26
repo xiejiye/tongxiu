@@ -21,9 +21,18 @@ class Article:
     def __post_init__(self):
         self.paragraphs = [p.strip() for p in self.content.split("\n\n") if p.strip()]
 
-    def para(self, idx: int) -> str:
-        """1-indexed 段落引用"""
-        return self.paragraphs[idx - 1] if 1 <= idx <= len(self.paragraphs) else ""
+    def para(self, idx) -> str:
+        """1-indexed 段落引用（容错：None/非数字/越界都安全返回空串）
+
+        模型有时返回 quote_para=null 或字符串，直接比较会抛 TypeError 变 500。
+        """
+        try:
+            i = int(idx)
+        except (TypeError, ValueError):
+            return ""
+        if not self.paragraphs:
+            return ""
+        return self.paragraphs[i - 1] if 1 <= i <= len(self.paragraphs) else ""
 
 
 # 演示文章：费曼学习法（Demo 专用；正式版从用户收藏夹动态生成）
@@ -248,6 +257,24 @@ async def ask_light(article: Article, persona: str, backend: str = "auto") -> Di
     })
 
 
+def _norm_quote(result: Dict, article, default: int = 3) -> Dict:
+    """规范化 quote_para：模型可能返回 None / 字符串 / 越界值"""
+    if not isinstance(result, dict):
+        return result
+    qp = result.get("quote_para")
+    try:
+        qp = int(qp)
+    except (TypeError, ValueError):
+        qp = default
+    n = len(article.paragraphs)
+    if not (1 <= qp <= n):
+        qp = min(default, max(1, n))
+    result["quote_para"] = qp
+    if not (result.get("quote") or "").strip():
+        result["quote"] = article.para(qp)
+    return result
+
+
 async def judge_light(article: Article, persona: str, answer: str,
                       hit_keywords: List[str], backend: str = "auto") -> Dict:
     p = PERSONAS[persona]
@@ -259,9 +286,7 @@ async def judge_light(article: Article, persona: str, answer: str,
     ]
     text = await _budget_call(messages, task="judge_light", requested=backend)
     result = _parse_json(text, {"pass": True, "feedback": "答到了点上。", "quote_para": 4, "quote": article.para(4)})
-    result.setdefault("quote_para", 4)
-    result.setdefault("quote", article.para(result["quote_para"]))
-    return result
+    return _norm_quote(result, article, default=4)
 
 
 async def ask_mid(article: Article, persona: str, backend: str = "auto") -> Dict:
@@ -298,9 +323,7 @@ async def judge_mid(article: Article, persona: str, choice: int, reason: str,
     text = await _budget_call(messages, task="judge_mid", requested=backend)
     result = _parse_json(text, {"pass": choice in wrong_indexes, "feedback": "判断正确。", "quote_para": 5, "quote": article.para(5)})
     result.setdefault("pass", choice in wrong_indexes)
-    result.setdefault("quote_para", 5)
-    result.setdefault("quote", article.para(result["quote_para"]))
-    return result
+    return _norm_quote(result, article, default=5)
 
 
 async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Dict:

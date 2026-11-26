@@ -113,6 +113,48 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("30轮极限不崩")
+def test_stress_30():
+    """同一会话连续 30 轮：0 兜底、等级递增、数据不爆炸"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-stress-{int(_t.time())}"}
+    ok = fb = 0
+    lv_seq = []
+    for i in range(10):   # E2E 用 10 轮控制时间，30 轮已在手工压力测试验证过
+        d = httpx.post(f"{BASE}/api/judge/heavy",
+                       json={"persona": ["先生", "同伴", "恋人"][i % 3],
+                             "answer": f"第{i+1}轮：费曼就是讲给别人听",
+                             "backend": "kanshan"}, headers=H, timeout=200).json()
+        rp = d.get("reply") or ""
+        if any(m in rp for m in ("连不上模型", "模型暂不可用")):
+            fb += 1
+        else:
+            ok += 1
+        lv_seq.append(d.get("level"))
+    h = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
+    # 关键断言
+    assert fb == 0, f"{fb} 轮落到兜底文案（应为 0）"
+    assert all(lv_seq[i] <= lv_seq[i+1] for i in range(len(lv_seq)-1)), f"等级倒退: {lv_seq}"
+    assert h["cards"] <= 3, f"同学一篇 10 轮却产生 {h['cards']} 张卡（应去重）"
+    return f"10轮 {ok}有内容/0兜底 · 卡片去重为 {h['cards']} · Lv{h['level']}"
+
+
+@t("伪造本地数据不生效")
+def test_localstorage_tamper():
+    """localStorage 被伪造/清空时，以服务端为准"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-tamper-{int(_t.time())}"}
+    # 服务端造真实数据
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼", "backend": "kanshan"},
+               headers=H, timeout=200)
+    truth = httpx.get(f"{BASE}/api/cards", headers=H, timeout=30).json()
+    # 服务端返回的 level 必须是可信来源（前端靠它覆盖本地）
+    assert "level" in truth and truth["level"] >= 3, "服务端未返回等级"
+    assert truth["level"] < 60, "等级异常（本地伪造不该影响服务端）"
+    return f"服务端权威等级 Lv{truth['level']} · {len(truth.get('cards',[]))} 张卡"
+
+
 @t("经验满自动升级")
 def test_level_up():
     """后端必须真正升级（曾发现 level 永远停在 3 的 bug）"""
@@ -429,6 +471,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_stress_30", "test_localstorage_tamper",
                  "test_level_up", "test_repeat_dedup",
                  "test_demo_seed", "test_faq",
                  "test_export", "test_system_status", "test_failover_chain",

@@ -916,11 +916,12 @@ async def api_ask_light(persona: str = "先生", backend: str = "auto"):
 async def api_judge_light(req: AnswerReq):
     r = await judge_light(SESSION["article"], req.persona, req.answer,
                           req.hit_keywords or [], req.backend)
-    if r.get("pass"):
-        _lv1 = _add_xp(10)
-    return {**r, "xp_gain": 10 if r.get("pass") else 0,
+    _gain = 10 if r.get("pass") else 0
+    _lv1 = _add_xp(_gain)        # 无论过关都给统一结构，避免 UnboundLocalError
+    return {**r, "xp_gain": _gain,
             "xp": _lv1["xp"], "level": _lv1["level"],
-            "leveled_up": _lv1["leveled_up"]}
+            "leveled_up": _lv1["leveled_up"],
+            "xp_to_next": _lv1["xp_to_next"]}
 
 
 @app.get("/api/ask/mid")
@@ -933,11 +934,12 @@ async def api_ask_mid(persona: str = "先生", backend: str = "auto"):
 async def api_judge_mid(req: MidAnswerReq):
     r = await judge_mid(SESSION["article"], req.persona, req.choice, req.reason,
                         req.wrong_indexes, req.backend)
-    if r.get("pass"):
-        _lv2 = _add_xp(20)
-    return {**r, "xp_gain": 20 if r.get("pass") else 0,
+    _gain2 = 20 if r.get("pass") else 0
+    _lv2 = _add_xp(_gain2)
+    return {**r, "xp_gain": _gain2,
             "xp": _lv2["xp"], "level": _lv2["level"],
-            "leveled_up": _lv2["leveled_up"]}
+            "leveled_up": _lv2["leveled_up"],
+            "xp_to_next": _lv2["xp_to_next"]}
 
 
 @app.get("/api/ask/heavy")
@@ -980,7 +982,7 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             await memory_extract({"backend": req.backend})
         except Exception:
             pass
-    SESSION["cards"].append({
+    _card_new = {
         "title": f"{SESSION['article'].title} · 已掌握",
         "rows": [x for x in [
             f"原文锚点：第{r.get('quote_para', 3)}段「{r.get('quote', '')[:40]}…」",
@@ -988,7 +990,18 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             (f"AI 指出的盲区：{r.get('blind_spot', '')[:60]}…"
              if (r.get('blind_spot') or '').strip() else ""),
         ] if x],
-    })
+    }
+    # 同一篇文章只保留一张卡（反复学不堆积，但记录复习次数）
+    _cards = SESSION["cards"]
+    _same = next((i for i, c in enumerate(_cards)
+                  if c.get("title") == _card_new["title"]), -1)
+    if _same >= 0:
+        _card_new["reps"] = _cards[_same].get("reps", 1) + 1
+        _cards[_same] = _card_new
+    else:
+        _card_new["reps"] = 1
+        _cards.append(_card_new)
+    SESSION["cards"] = _cards[-60:]   # 硬上限，防无限增长
     title = SESSION["article"].title
 
     # ★ 技能节点由 AI 从文章内容提炼

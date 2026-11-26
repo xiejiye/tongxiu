@@ -1086,15 +1086,22 @@ function saveState(){
 function loadState(){
   try{
     const d = JSON.parse(localStorage.getItem('tx_state')||'null');
-    if(!d) return;
-    xp = d.xp||120; level = d.level||3;
-    // 进位（防止存档里 xp 溢出）
-    while(xp>=160){ xp-=160; level++; }
+    if(!d) return null;
+    // ★ 只恢复「外观偏好」这类纯前端状态。
+    // 等级/经验/技能树/卡片一律以服务端为准（restoreFromServer），
+    // 否则 localStorage 被清或伪造时会出现「本地等级 99」这种假数据。
     if(d.skin) skin=d.skin;
     if(d.persona) persona=d.persona;
     if(d.loverGender) loverGender=d.loverGender;
-    (d.litNodes||[]).forEach(n=>litNodes.add(n));
     if(d.skinUnlocked) skinUnlocked={...skinUnlocked, ...d.skinUnlocked};
+    // 等级只取一个「不低于初始值」的保守起点，真正数值等后端返回后覆盖
+    if(typeof d.level === 'number' && d.level >= 3 && d.level < 60){
+      level = d.level;      // 上限 60，防伪造
+    }
+    if(typeof d.xp === 'number' && d.xp >= 0 && d.xp < 160){
+      xp = d.xp;
+    }
+    // 注意：litNodes 不从本地恢复——技能树由服务端 /api/cards 的 tree_lit 决定
     return d;
   }catch(e){ return null; }
 }
@@ -1497,11 +1504,21 @@ function refreshKmCount(){
 async function restoreFromServer(){
   let d;
   try{ d = await api('/api/cards'); }catch(e){ return; }
-  if(!d || !(d.cards||[]).length) return;
+  if(!d) return;
 
-  // 1) 恢复等级/经验
+  // ★ 即使服务端没有卡片，也要用它的等级覆盖本地（前端不是事实来源）
   if(typeof d.xp === 'number') xp = d.xp;
-  if(typeof d.level === 'number') level = d.level;
+  if(typeof d.level === 'number' && d.level >= 3) level = d.level;
+  const _lv0 = document.getElementById('lvl');
+  if(_lv0) _lv0.textContent = level;
+  const _t0 = document.getElementById('lvlTier');
+  if(_t0) _t0.textContent = level;
+  const _arc0 = document.getElementById('lvArc');
+  if(_arc0) _arc0.style.strokeDashoffset = 176 - (Math.min(160, xp) / 160 * 176);
+  const _rem0 = document.getElementById('xpRemain');
+  if(_rem0) _rem0.textContent = Math.max(0, 160 - xp);
+
+  if(!(d.cards||[]).length) return;
   try{ updateXP(0); }catch(e){}
   const lvEl = document.getElementById('lvl');
   if(lvEl) lvEl.textContent = level;
