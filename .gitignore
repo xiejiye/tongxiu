@@ -5,3 +5,9 @@ tmp/
 __pycache__/
 *.pyc
 tmp/*.log
+
+# 运行时数据库（本地数据不入库）
+server/data/
+*.db
+*.db-wal
+*.db-shm

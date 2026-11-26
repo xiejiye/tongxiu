@@ -1276,6 +1276,48 @@ async function showRescue(bubble, gap, answer){
   }
 }
 
+// ============ 刷新后恢复服务端进度 ============
+async function restoreFromServer(){
+  let d;
+  try{ d = await api('/api/cards'); }catch(e){ return; }
+  if(!d || !(d.cards||[]).length) return;
+
+  // 1) 恢复等级/经验
+  if(typeof d.xp === 'number') xp = d.xp;
+  if(typeof d.level === 'number') level = d.level;
+  try{ updateXP(0); }catch(e){}
+  const lvEl = document.getElementById('lvl');
+  if(lvEl) lvEl.textContent = level;
+  const tierEl = document.getElementById('lvlTier');
+  if(tierEl) tierEl.textContent = level;
+
+  // 2) 恢复点亮的技能节点
+  (d.tree_lit||[]).forEach(n=>{
+    try{ addSkillNode(n); }catch(e){}
+    litNodes.add(n);
+  });
+  try{ renderTrees(); }catch(e){}
+
+  // 3) 恢复技能卡（重建 DOM）
+  const holder = document.getElementById('cards');
+  if(holder){
+    holder.innerHTML = '';
+    d.cards.forEach(c=>{
+      try{ addCard(c.title || '技能卡', c.rows || []); }catch(e){}
+    });
+  }
+
+  // 4) 恢复学习轨迹（用卡片标题倒推时间线）
+  if(!LEARN_LOG.length && d.cards.length){
+    LEARN_LOG = d.cards.slice(-8).reverse().map(c=>({
+      name: (c.title||'').replace(' · 已掌握','').slice(0,20),
+      t: '之前'
+    }));
+    try{ localStorage.setItem('tx_log', JSON.stringify(LEARN_LOG)); }catch(e){}
+    try{ renderLog(); }catch(e){}
+  }
+}
+
 // ============ 间隔重复：记忆曲线 ============
 async function renderMemory(){
   const holder = document.getElementById('memPanel');
@@ -1802,6 +1844,16 @@ async function main(){
   // 开场
   let meta={};
   try{ meta = await api('/api/open?persona='+encodeURIComponent(persona)); }catch(e){}
+  // 检查是不是服务端恢复了上次的进度（重启/换设备都不丢）
+  let isReturning = false;
+  try{
+    const h = await api('/api/health');
+    if(h && h.restored && (h.xp > 120 || h.cards > 0)){
+      isReturning = true;
+      const cc = document.getElementById('kmCount');
+      if(cc) cc.textContent = `已点亮 ${(h.cards||0)} 项技能`;
+    }
+  }catch(e){}
   const body1 = await aiSay(
     '你的收藏夹里躺着 <b class="hl-p">47 篇</b>「以后再看」。<br>' +
     '最早的一篇，是 <b style="color:var(--amber)">305 天前</b>收的。<br><br>' +
@@ -1813,7 +1865,11 @@ async function main(){
     '学会的，变成你技能树上的一片叶子。<br>' +
     '<span style="font-size:12px;color:var(--dim)">讲不通的，我指出来；学会的，还能写成回答发回知乎。</span>', 600);
   // 小狐狸向导：挂在产品定义那条气泡下面
-  foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'guide');
+  if(isReturning){
+    foxTip(body2, '你的修炼进度<b>已经从服务器恢复了</b>——换个设备、刷新页面都不会丢。要不要继续上次没学完的？', 'study');
+  }else{
+    foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'guide');
+  }
   // 学习来源选择（收藏夹 vs 真实知乎热榜）
   window.src = el('div','opts');
   const src = window.src;
@@ -2155,7 +2211,8 @@ async function send(){
 main();
 bindMindmapEntry();
 initMobileDrawer();
-setTimeout(()=>{ try{ renderMemory(); }catch(e){} }, 2000);
+setTimeout(()=>{ try{ restoreFromServer(); }catch(e){} }, 1500);
+setTimeout(()=>{ try{ renderMemory(); }catch(e){} }, 2600);
 
 function initMobileDrawer(){
   const fab = document.getElementById('mobFab');

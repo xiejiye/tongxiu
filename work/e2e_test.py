@@ -113,6 +113,35 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("持久化·重启不丢")
+def test_persistence():
+    """学习数据必须落盘：重启服务后进度还在"""
+    H = {"X-Client-Id": "e2e-persist"}
+    # 造数据
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               headers=H, timeout=200)
+    before = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
+    assert before["cards"] >= 1, "未产生技能卡"
+
+    # 持久化层必须真的写入了磁盘
+    ps = before.get("persist") or {}
+    assert ps.get("enabled"), f"持久化未启用: {ps}"
+    assert ps.get("users", 0) >= 1, "磁盘上没有用户数据"
+
+    # 模拟「服务重启」：清空内存会话，再从磁盘读回
+    httpx.post(f"{BASE}/api/session/evict", json={}, headers=H, timeout=30)
+    after = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
+    assert after["restored"], "重启后未标记为已恢复"
+    assert after["cards"] == before["cards"],         f"卡片数不一致: {before['cards']} -> {after['cards']}"
+    assert after["xp"] == before["xp"], f"经验不一致: {before['xp']} -> {after['xp']}"
+
+    # 技能卡内容也要能取回
+    cards = httpx.get(f"{BASE}/api/cards", headers=H, timeout=30).json()
+    assert len(cards["cards"]) >= 1, "重启后卡片列表为空"
+    return f"{ps['users']} 用户落盘 · 重启后 xp={after['xp']} cards={after['cards']}"
+
+
 @t("间隔重复·记忆衰减")
 def test_spaced_repetition():
     """学完会遗忘 → 快进时间 R 下降 → 复习后间隔变长"""
@@ -268,7 +297,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_spaced_repetition", "test_knowledge_map",
+                 "test_persistence", "test_spaced_repetition", "test_knowledge_map",
                  "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()

@@ -74,15 +74,34 @@ class _SessionProxy:
         if s is None:
             _gc_sessions()
             s = _new_session()
+            # 从磁盘回填上次的修炼进度（重启/刷新不丢）
+            saved = store.load(cid)
+            if saved:
+                for k, v in saved.items():
+                    s[k] = v
+                s["restored"] = True
             _SESSIONS[cid] = s
         s["touched"] = _time_mod.time()
         return s
 
+    def _save(self):
+        """把当前会话落盘（只在有实质变化时调用）"""
+        try:
+            store.save(_CID.get(), self._d())
+        except Exception:
+            pass
+
     def __getitem__(self, k):
         return self._d()[k]
 
+    # 这些字段一变就立刻落盘（防重启丢数据）
+    _EAGER = {"xp", "level", "cards", "memory_cards", "knowledge_map",
+              "long_memory", "tree_lit"}
+
     def __setitem__(self, k, v):
         self._d()[k] = v
+        if k in self._EAGER:
+            self._save()
 
     def get(self, k, default=None):
         return self._d().get(k, default)
@@ -175,7 +194,9 @@ class HeavyAnswerReq(BaseModel):
 @app.get("/api/health")
 async def health():
     return {"ok": True, "persona": SESSION["persona"], "xp": SESSION["xp"],
-            "level": SESSION["level"], "cards": len(SESSION["cards"])}
+            "level": SESSION["level"], "cards": len(SESSION["cards"]),
+            "restored": bool(SESSION.get("restored")),
+            "persist": store.stats()}
 
 
 @app.post("/api/chat")
@@ -381,6 +402,39 @@ async def publish_draft(body: Dict):
         "char_count": len(draft),
         "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "favorite",
     }
+
+
+@app.get("/api/cards")
+async def get_cards():
+    """当前客户端的技能卡（用于刷新后恢复渲染）"""
+    return {"cards": SESSION.get("cards") or [],
+            "tree_lit": sorted(SESSION.get("tree_lit") or []),
+            "xp": SESSION.get("xp", 0),
+            "level": SESSION.get("level", 3),
+            "persona": SESSION.get("persona", "先生")}
+
+
+@app.post("/api/session/evict")
+async def session_evict():
+    """模拟服务重启：把内存会话扔掉（下一次请求会从磁盘回填）"""
+    cid = _CID.get()
+    _SESSIONS.pop(cid, None)
+    return {"ok": True, "evicted": cid}
+
+
+@app.post("/api/reset")
+async def reset_progress():
+    """清空当前客户端的全部修炼数据（演示前重置用）"""
+    cid = _CID.get()
+    store.clear(cid)
+    _SESSIONS.pop(cid, None)
+    return {"ok": True, "message": "修炼进度已清空"}
+
+
+@app.get("/api/store/stats")
+async def store_stats():
+    """持久化层自检"""
+    return store.stats()
 
 
 @app.get("/api/review/due")
@@ -1004,6 +1058,7 @@ async def zhihu_pick_article(body: Dict):
 # ============ Token 预算管理 ============
 import budget
 import spaced
+import store
 
 @app.get("/api/budget/stats")
 async def budget_stats():
