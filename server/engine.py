@@ -520,18 +520,27 @@ async def extensions(article_title: str, skills: List[str], layer: int,
         {"role": "system", "content": "你是一个视野很宽的人。你推荐的东西总能让人「没想到还能这么看」。"},
         {"role": "user", "content": prompt},
     ]
-    import ladder_salvage
-    text = await _budget_call(messages, task="extensions", requested=backend)
-    d = _parse_json(text, {})
-    items = d.get("items") or []
-    if not items:
-        # 抢救：模型可能直接列了三个标题
-        import re as _re
+    import insight as _ins
+    # 重试：延伸方向是「会不会点下一步」的关键，空了整块功能就废
+    text = ""
+    items = []
+    for _try in range(3):
+        text = await _budget_call(messages, task="extensions", requested=backend)
+        d = _ins.salvage_json(text)          # 带截断修复，比只抓编号列表强
+        items = d.get("items") or []
+        if items:
+            break
+        # 兜底：模型可能没用 JSON，直接列了三个编号标题
         import re as _re
         _NL = chr(10)
         cand = _re.findall(r'(?:^|' + _NL + r')\s*\d+[.、)]\s*(.{6,60})', text or '')
-        items = [{"title": c.strip(), "angle": "", "why": "", "overturns": "", "layer": layer}
-                 for c in cand[:3]]
+        if cand:
+            items = [{"title": c.strip(), "angle": "", "why": "", "overturns": "", "layer": layer}
+                     for c in cand[:3]]
+            break
+        if _try < 2:
+            import asyncio as _aio
+            await _aio.sleep(0.7 * (_try + 1))
     # 结构校验
     clean = []
     for it in items[:3]:
@@ -545,3 +554,59 @@ async def extensions(article_title: str, skills: List[str], layer: int,
             "layer": int(it.get("layer") or layer),
         })
     return {"items": clean}
+
+# ============ 洞察链 / 认知缺口 ============
+
+async def insight_chain(learned: List[Dict], backend: str = "auto") -> Dict:
+    """在学过的文章之间找「同一个底层原理」"""
+    import insight as _ins
+    if len(learned or []) < 2:
+        return {}
+    prompt = _ins.build_chain_prompt(learned)
+    messages = [
+        {"role": "system", "content": "你擅长看见不同领域背后同一条结构。你不说废话。"},
+        {"role": "user", "content": prompt},
+    ]
+    text = ""
+    for _try in range(2):
+        text = await _budget_call(messages, task="insight_chain", requested=backend)
+        if text and len(text.strip()) > 60:
+            d = _ins.salvage_json(text)
+            if d.get("shared_structure"):
+                return _ins.validate_chain(d)
+        if _try == 0:
+            import asyncio as _aio
+            await _aio.sleep(0.6)
+    return _ins.validate_chain(_ins.salvage_json(text))
+
+
+async def insight_gaps(learned: List[Dict], backend: str = "auto") -> Dict:
+    """发现「他以为自己懂了但缺一块」的地方"""
+    import insight as _ins
+    prompt = _ins.build_gap_prompt(learned)
+    messages = [
+        {"role": "system", "content": "你能看出一个人知识的盲区。你直说不客气。"},
+        {"role": "user", "content": prompt},
+    ]
+    # 重试：缺口是「有就很有价值，没有就整块功能空白」，值得多试一次
+    d = {}
+    for _try in range(3):
+        text = await _budget_call(messages, task="insight_gaps", requested=backend)
+        d = _ins.salvage_json(text)
+        if d.get("gaps"):
+            break
+        if _try < 2:
+            import asyncio as _aio
+            await _aio.sleep(0.7 * (_try + 1))
+
+    gaps = []
+    for g in (d.get("gaps") or [])[:3]:
+        if not isinstance(g, dict) or not g.get("topic"):
+            continue
+        gaps.append({
+            "topic": str(g["topic"]).strip()[:30],
+            "why_needed": str(g.get("why_needed") or "").strip()[:80],
+            "current_view": str(g.get("current_view") or "").strip()[:70],
+            "after": str(g.get("after") or "").strip()[:70],
+        })
+    return {"gaps": gaps}

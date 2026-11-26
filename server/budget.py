@@ -363,5 +363,18 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
         except Exception:
             pass
 
-    cache_put(task, messages, text)
+    # ★ 只缓存「有用的」结果。失败/兜底内容缓存 1 小时会让功能看起来坏了——
+    # 用户点「再深一层」拿到一句「连不上模型」，然后一小时都好不了。
+    if _cacheable(text):
+        cache_put(task, messages, text)
     return text
+
+
+def _cacheable(text: str) -> bool:
+    """判断这个结果值不值得缓存"""
+    if not text or len(text.strip()) < 30:
+        return False
+    BAD = ("现在连不上模型", "模型暂不可用", "free chain exhausted", "（演示模式）")
+    if any(b in text for b in BAD):
+        return False
+    return True

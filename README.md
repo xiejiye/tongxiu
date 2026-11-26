@@ -1,4 +1,4 @@
-# 我独自修炼系统 · Solo Cultivation
+# 认知修炼系统 · Cognitive Cultivation
 
 > **你收藏了 47 篇，学会了几篇？**
 

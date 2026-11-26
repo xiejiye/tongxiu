@@ -159,8 +159,12 @@ def validate_depth_result(d: Dict) -> Dict:
     # upset 是核心：没有它就没有失调，必须兜底
     if not out["upset"]:
         out["upset"] = "只看表面的话，你会以为这件事很简单。"
-    if not out["insight"]:
-        out["insight"] = ""
+
+    # hook 是沉迷回路：缺了它「下一层」的牵引就断了，必须兜底。
+    # 兜底不是编造——用层级定义本身生成一个真实的未完成。
+    if not out["hook"]:
+        out["hook"] = ("再往上一层，你会发现这条结构本身也有前提；"
+                       "那个前提才是它什么时候会失效的答案。")
     return out
 
 

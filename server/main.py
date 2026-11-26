@@ -13,7 +13,9 @@ from engine import (DEMO_ARTICLE, DEMO_ARTICLE_2, CATEGORY_TAGS,
                     ask_light, judge_light, ask_mid,
                     judge_mid, ask_heavy, judge_heavy,
                     depth_read as engine_depth_read,
-                    extensions as engine_extensions)
+                    extensions as engine_extensions,
+                    insight_chain as engine_insight_chain,
+                    insight_gaps as engine_insight_gaps)
 from models import chat_stream
 
 app = FastAPI(title="修炼系统", version="0.1.0")
@@ -857,7 +859,7 @@ async def export_knowledge(fmt: str = "md"):
             lines.append("")
     lines.append("---")
     lines.append("")
-    lines.append("_由「我独自修炼系统」导出 · 你的知识资产归你所有_")
+    lines.append("_由「认知修炼系统」导出 · 你的知识资产归你所有_")
 
     from fastapi.responses import PlainTextResponse
     return PlainTextResponse(chr(10).join(lines), media_type="text/markdown; charset=utf-8")
@@ -1081,6 +1083,16 @@ async def ladder_depth(body: Dict):
     })
     SESSION["learned"] = learned[-80:]
 
+    # ★ 问题队列：每层留下的钩子攒成「你还有 N 个没想通的问题」
+    # Zeigarnik 效应的时间尺度版——积压的未完成比单个钩子驱动更强
+    import insight as _ins
+    _qs = _ins.parse_questions(r.get("hook") or "")
+    _queue = SESSION.get("open_questions") or []
+    for _q in _qs:
+        _queue = _ins.queue_add(_queue, _q, source=topic, layer=layer)
+    SESSION["open_questions"] = _queue
+    r["open_questions"] = _ins.queue_stats(_queue)["open"]
+
     st = _ladder.ladder_state(SESSION["learned"])
     return {"ok": True, **r, "ladder": st}
 
@@ -1096,6 +1108,70 @@ async def ladder_extensions(body: Dict):
     skills = [it.get("skill") for it in (SESSION.get("learned") or []) if it.get("skill")][:6]
     r = await engine_extensions(title, skills, layer, backend=(body.get("backend") or "auto"))
     return {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
+
+
+@app.post("/api/insight/chain")
+async def insight_chain_ep(body: Dict = None):
+    """洞察链：找出他学过的文章之间「其实是同一个原理」」
+
+    这是最强的 Aha 时刻——用户自己没意识到，系统替他看见了。
+    """
+    body = body or {}
+    learned = SESSION.get("learned") or []
+    if len(learned) < 2:
+        return {"ok": False, "error": "至少读过 2 篇才能发现跨文章的联系", "need": 2 - len(learned)}
+
+    # 缓存：同一批 learned 不重复花 token
+    import hashlib as _hl
+    key = _hl.md5(("|".join(str(x.get("topic", "")) for x in learned[:8])).encode()).hexdigest()[:10]
+    _cache = SESSION.get("chain_cache") or {}
+    if key in _cache:
+        return {"ok": True, **_cache[key], "cached": True}
+
+    d = await engine_insight_chain(learned, backend=(body.get("backend") or "auto"))
+    if not d:
+        return {"ok": False, "error": "这次没找到足够扎实的共性（硬凑不如不凑）"}
+
+    _cache[key] = d
+    SESSION["chain_cache"] = dict(list(_cache.items())[-5:])
+    SESSION["chain_seen"] = (SESSION.get("chain_seen") or 0) + 1
+    return {"ok": True, **d, "cached": False}
+
+
+@app.post("/api/insight/gaps")
+async def insight_gaps_ep(body: Dict = None):
+    """认知缺口：他以为自己懂了但缺的那一块（缺口引力）"""
+    body = body or {}
+    learned = SESSION.get("learned") or []
+    if not learned:
+        return {"ok": False, "error": "先读一篇", "gaps": []}
+    d = await engine_insight_gaps(learned, backend=(body.get("backend") or "auto"))
+    return {"ok": True, **(d or {"gaps": []})}
+
+
+@app.get("/api/insight/queue")
+async def insight_queue_ep():
+    """问题队列：你有 N 个还没想通的问题（Zeigarnik 张力的时间尺度版）"""
+    import insight as _ins
+    q = SESSION.get("open_questions") or []
+    return {"ok": True, **_ins.queue_stats(q)}
+
+
+@app.post("/api/insight/queue/solve")
+async def insight_queue_solve(body: Dict):
+    """标记某个问题已想通"""
+    import insight as _ins
+    q = SESSION.get("open_questions") or []
+    target = (body.get("question") or "").strip()
+    hit = False
+    for it in q:
+        if it.get("q") == target:
+            it["solved"] = True
+            it["solved_at"] = int(_time.time())
+            hit = True
+            break
+    SESSION["open_questions"] = q
+    return {"ok": hit, **_ins.queue_stats(q)}
 
 
 @app.post("/api/mindmap")

@@ -1,0 +1,229 @@
+# -*- coding: utf-8 -*-
+"""洞察链 + 问题队列 —— 沉迷机制的深层引擎
+
+## 为什么需要这两样
+
+v5.0 的认知阶梯解决了「单篇文章的深度」，
+但真正的成瘾结构是**跨文章的未闭合回路**：
+
+  读完 A，你以为懂了 → 读到 B，发现 A 和 B 是同一件事 → 
+  「原来我一直只看到了表面」→ 这个震动会驱使你继续找 C
+
+这是抖音永远做不到的：它每一刷都是独立的一次性刺激，
+没有累积，没有结构，所以只能靠不断加大剂量。
+而认知的「同一件事」一旦被看见，**你无法假装没看见**。
+
+## 两个机制
+
+### 1. 洞察链（Insight Chain）
+系统在用户学过的文章之间，主动发现「其实是同一个底层原理」。
+用户自己没意识到，系统替他看见——这是最强的 Aha 时刻。
+
+关键：必须是**真实的结构共性**，不能是「都跟学习有关」这种废话。
+判据：能说出「如果抽掉表层，它们的骨架是同一条」。
+
+### 2. 问题队列（Open Loops）
+每一层深度解读都会留下一个「他答不上来的问题」。
+这些问题被收集起来，形成「你有 N 个还没想通的问题」。
+
+Zeigarnik 效应在小尺度上是「一个钩子」，
+在时间尺度上是「一堆积压的未完成」——后者驱动力强得多。
+"""
+import json
+import re
+from typing import Dict, List
+
+
+# ============ 洞察链 ============
+
+def build_chain_prompt(learned: List[Dict]) -> str:
+    """在学过的文章之间找「同一个底层原理」
+
+    要求模型给出的是结构共性，不是主题相似。
+    """
+    lines = []
+    for i, it in enumerate(learned[:8]):
+        topic = it.get("topic") or it.get("article") or ""
+        skill = it.get("skill") or ""
+        tags = "、".join(it.get("tags") or []) if it.get("tags") else ""
+        one = it.get("one_line") or ""
+        seg = f"{i+1}. 《{topic}》"
+        if skill:
+            seg += f" → 提炼出「{skill}」"
+        if tags:
+            seg += f"（领域：{tags}）"
+        if one:
+            seg += f"\n   他的总结：{one}"
+        lines.append(seg)
+
+    return f"""这个读者学过这些文章：
+
+{chr(10).join(lines)}
+
+请找出其中**两篇之间最非显然的结构共性**——不是主题像，而是抽掉表层后骨架是同一条。
+
+【严格要求】
+- 不能是「都和学习有关」「都要坚持」这类废话
+- 要说出那条共通的**结构**，以及它为什么成立
+- 要指出「看见这条共性后，他对两篇的理解各自都升级了」
+
+只输出 JSON，不要任何解释文字：
+{{"a":"标题A","b":"标题B","shared_structure":"35字内，像定理不像口号",
+"why_it_holds":"70字内，要有因果链","upgrade":"70字内","next_question":"25字内"}}"""
+
+
+def build_gap_prompt(learned: List[Dict]) -> str:
+    """发现用户的「认知缺口」——他不知道但应该知道的
+
+    缺口引力：空白的比已填的更吸引人（完形心理）。
+    """
+    topics = [it.get("topic") or it.get("article") or "" for it in learned[:8]]
+    skills = [it.get("skill") for it in learned if it.get("skill")][:8]
+    return f"""这个读者学过：{'、'.join(t for t in topics if t)}
+掌握的技能：{'、'.join(s for s in skills if s) or '（还很少）'}
+
+请指出 3 个他**以为自己懂了但其实缺一块**的地方。要求：
+- 每个缺口都紧贴他学过的东西（不能是凭空的大话题）
+- 说清「他现在会怎么想」和「补上这块之后会怎么想」的区别
+
+只输出 JSON，不要任何解释文字。每条控制在字数内——写超了会被截断：
+{{"gaps":[{{"topic":"12字内","why_needed":"30字内","current_view":"25字内","after":"25字内"}}]}}"""
+
+
+# ============ 问题队列 ============
+
+def parse_questions(text: str) -> List[str]:
+    """从深度解读的 hook 里抽出「可追踪的未完成」
+
+    注意：钩子不一定是疑问句。实测模型常写成
+    「下一层要推翻的，正是我们对『蠢』这个词的信任。」
+    这也是一个未闭合回路——没有问号，但有「还没到」的张力。
+
+    所以判据是「有未完短语」，不是「有问号」。
+    """
+    if not text:
+        return []
+    t = text.strip()
+
+    out = []
+    # 1. 优先抽真正的问句
+    for q in re.findall(r'[^。！？\n]{6,80}[？?]', t):
+        out.append(q.strip())
+
+    # 2. 没有问号但有「未完成标记」——改写成可追踪的问句
+    if not out:
+        UNRESOLVED = ("要推翻", "下一层", "还没", "接下来", "但真正", "问题是", "却")
+        if any(m in t for m in UNRESOLVED) and len(t) >= 8:
+            frag = t.strip().rstrip('。.')
+            for lead in ("下一层要推翻的，正是", "下一层要动到的，可能不是",
+                         "下一层要推翻的，是", "但下一层会让你怀疑：",
+                         "下一层会推翻", "下一层要推翻", "下一层会动到",
+                         "下一层", "要推翻的", "会推翻"):
+                frag = frag.replace(lead, "")
+            frag = frag.strip('，,。 ：:')
+            # 残句补主语（「会推翻X」→「X 会不会被推翻」）
+            if frag.startswith(("会", "要", "将", "可能")):
+                frag = frag.lstrip("会要将可能")
+                frag = frag.strip('，,。 ')
+                if len(frag) >= 6:
+                    frag = frag + " 会不会被推翻？"
+                    out.append(frag[:90])
+            elif len(frag) >= 6:
+                out.append(f"真的是这样吗？——{frag}"[:90])
+    return out[:2]
+
+
+def queue_add(queue: List[Dict], question: str, source: str, layer: int = 1) -> List[Dict]:
+    """把问题加入队列（去重 + 上限）"""
+    q = (question or "").strip()
+    if len(q) < 6:
+        return queue
+    # 去重：去掉标点后比较，避免「一样的问法不同标点」重复
+    def norm(x):
+        return re.sub(r'[^\w\u4e00-\u9fa5]', '', x or '')
+    nq = norm(q)
+    for it in queue:
+        if norm(it.get("q", "")) == nq:
+            return queue
+    import time
+    queue.append({"q": q, "from": source, "layer": layer, "at": int(time.time()),
+                  "solved": False})
+    return queue[-30:]
+
+
+def queue_stats(queue: List[Dict]) -> Dict:
+    """未解之问的统计——这是 Ziegarnik 张力的量化"""
+    open_q = [x for x in queue if not x.get("solved")]
+    return {
+        "total": len(queue),
+        "open": len(open_q),
+        "solved": len(queue) - len(open_q),
+        "items": open_q[-6:],
+    }
+
+
+# ============ 容错解析 ============
+
+def salvage_json(text: str) -> Dict:
+    """同 ladder_salvage 的思路：模型不给 JSON 也要能抽出东西"""
+    if not text or not text.strip():
+        return {}
+    t = text.strip()
+    # 直接解析
+    for pat in (r'```(?:json)?\s*(\{.*?\})\s*```', r'(\{.*\})'):
+        m = re.search(pat, t, re.S)
+        if not m:
+            continue
+        try:
+            d = json.loads(m.group(1))
+            if isinstance(d, dict) and d:
+                return d
+        except (json.JSONDecodeError, TypeError):
+            continue
+    # 截断修复：从后往前砍到「最后一个完整的对象」再补齐
+    start = t.find("{")
+    if start >= 0:
+        body = t[start:]
+        # 先按「最后一个 } 结束的完整对象」切开（截断常在数组中间）
+        for cut in range(len(body), 0, -1):
+            if body[cut - 1] != "}":
+                continue
+            frag = body[:cut]
+            # 逐个尝试补全组合：截断点可能缺引号/缺括号/都缺
+            # 按「先补引号，再按需补 ] 和 }」的顺序，试到能解析为止
+            cands = [frag]
+            if frag.count('"') % 2 == 1:
+                cands.append(frag + '"')
+            for base in list(cands):
+                for extra in ("]", "]}", "}]}", "]]}", "]}}", "}}"):
+                    cands.append(base + extra)
+            for c in cands:
+                try:
+                    d = json.loads(c)
+                    if isinstance(d, dict) and d.get("gaps"):
+                        return d
+                except (json.JSONDecodeError, TypeError):
+                    continue
+    return {}
+
+
+def validate_chain(d: Dict) -> Dict:
+    """校验洞察链：没有「结构」就等于没有洞察，必须诚实标空"""
+    if not isinstance(d, dict):
+        return {}
+    shared = str(d.get("shared_structure") or "").strip()
+    if not shared or len(shared) < 8:
+        return {}
+    # 过滤掉「都是学习方法」这种废话
+    EMPTY_PHRASES = ("都是有关系", "都很重要", "都需要坚持", "都跟学习有关", "都是知识")
+    if any(p in shared for p in EMPTY_PHRASES):
+        return {}
+    return {
+        "found": True,
+        "a": str(d.get("a") or "").strip()[:60],
+        "b": str(d.get("b") or "").strip()[:60],
+        "shared_structure": shared[:80],
+        "why_it_holds": str(d.get("why_it_holds") or "").strip()[:160],
+        "upgrade": str(d.get("upgrade") or "").strip()[:160],
+        "next_question": str(d.get("next_question") or "").strip()[:60],
+    }

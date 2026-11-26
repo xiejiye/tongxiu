@@ -136,14 +136,82 @@ def test_api():
     check("延伸方向有返回", len(items) >= 1, f"{len(items)} 条")
 
 
+def test_insight():
+    """洞察链 / 认知缺口 / 问题队列"""
+    import insight as I
+
+    # --- 钩子解析：陈述句也算未完成 ---
+    q1 = I.parse_questions("下一层要推翻的，正是我们对“蠢”这个词的信任。")
+    check("陈述式钩子也能追踪", len(q1) >= 1, str(q1)[:60])
+    q2 = I.parse_questions("可如果“讲得顺”也只是一种熟练表演呢？")
+    check("疑问式钩子正常提取", len(q2) >= 1 and "？" in q2[0], str(q2)[:50])
+    check("纯陈述不硬凑", len(I.parse_questions("这是一句完整的话，没有未完。")) == 0)
+
+    # --- 队列去重与上限 ---
+    q = []
+    q = I.queue_add(q, "这是第一个未想通的问题？", "A", 1)
+    q = I.queue_add(q, "这是第一个未想通的问题", "A", 1)   # 只差标点，应去重
+    check("队列去重（忽略标点）", len(q) == 1, f"len={len(q)}")
+    q = I.queue_add(q, "太短", "A", 1)
+    check("过短的问题不入队", len(q) == 1)
+    for i in range(40):
+        q = I.queue_add(q, f"这是第{i}个足够长的问题内容？", "B", 2)
+    check("队列有上限", len(q) <= 30, f"len={len(q)}")
+
+    st = I.queue_stats(q)
+    check("队列统计正确", st["open"] == len(q) and st["solved"] == 0)
+
+    # --- 洞察链校验：废话要被拦下 ---
+    check("空结构被拒", not I.validate_chain({"shared_structure": ""}))
+    check("废话结构被拒", not I.validate_chain({"shared_structure": "都跟学习有关"}))
+    ok = I.validate_chain({"shared_structure": "失效模式决定系统设计",
+                           "a": "A", "b": "B", "why_it_holds": "因为失效时崩溃"})
+    check("真结构通过校验", bool(ok) and ok.get("found"))
+
+    # --- 容错解析 ---
+    md = "```json" + chr(10) + '{"shared_structure":"结构X","a":"A"}' + chr(10) + "```"
+    d = I.salvage_json(md)
+    check("洞察链也容错 markdown", d.get("shared_structure") == "结构X")
+
+
+def test_insight_api():
+    H = {"X-Client-Id": "insight-test"}
+    httpx.post(f"{BASE}/api/demo/seed", json={}, headers=H, timeout=60)
+
+    # 洞察链：两篇不相关的文章应能抽出真结构
+    c = httpx.post(f"{BASE}/api/insight/chain", json={}, headers=H, timeout=300).json()
+    ok = c.get("ok") and len(c.get("shared_structure") or "") >= 8
+    check("洞察链找出真结构", ok,
+          f"{c.get('a','')[:16]} × {c.get('b','')[:16]} → {(c.get('shared_structure') or '')[:40]}")
+    if ok:
+        check("洞察链解释了为什么成立", len(c.get("why_it_holds") or "") >= 10)
+
+    # 认知缺口
+    g = httpx.post(f"{BASE}/api/insight/gaps", json={}, headers=H, timeout=300).json()
+    gaps = g.get("gaps") or []
+    check("认知缺口有产出", len(gaps) >= 1, f"{len(gaps)} 个缺口")
+    if gaps:
+        check("缺口有前后对比", bool(gaps[0].get("current_view") or gaps[0].get("after")),
+              gaps[0].get("topic", ""))
+
+    # 问题队列
+    q = httpx.get(f"{BASE}/api/insight/queue", headers=H, timeout=30).json()
+    check("问题队列接口可用", q.get("ok") is True and "open" in q)
+
+
 if __name__ == "__main__":
     try:
         test_logic()
         test_salvage()
+        test_insight()
         try:
             test_api()
         except Exception as ex:
             check("API 测试", False, f"{type(ex).__name__}: {str(ex)[:60]}")
+        try:
+            test_insight_api()
+        except Exception as ex:
+            check("洞察链 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
     except Exception as e:
         print(f"脚本异常: {type(e).__name__}: {e}")
 

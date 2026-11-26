@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>我独自修炼系统 · 你收藏了 47 篇，学会了几篇？</title>
+<title>认知修炼系统 · 你收藏了 47 篇，读懂了几层？</title>
 <style>
 :root{
   --bg:#080b14;--bg2:#0c1120;
@@ -496,7 +496,48 @@ body{
 .ext-card .ov{font-size:11px;color:var(--amber);line-height:1.5}
 .ext-card .ov::before{content:"会推翻："}
 
-/* 记忆曲线面板 */
+/* ===== 洞察链：两件事其实是同一件 ===== */
+.chain-pair{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px;
+  padding:11px 13px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.chain-t{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.4}
+.chain-x{color:var(--p1);font-weight:800;font-size:15px}
+.chain-structure{font-size:16px;font-weight:650;line-height:1.65;color:var(--text);
+  padding:14px 16px;border-radius:11px;margin-bottom:13px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 16%,transparent),color-mix(in srgb,var(--p2) 9%,transparent));
+  border:1px solid color-mix(in srgb,var(--p1) 32%,transparent)}
+
+/* ===== 认知缺口 ===== */
+.gap-list{display:flex;flex-direction:column;gap:11px}
+.gap-card{padding:13px 14px;border-radius:11px;background:var(--panel);border:1px solid var(--line)}
+.gap-card b{display:block;font-size:13.5px;margin-bottom:5px;color:var(--amber)}
+.gap-why{font-size:11.5px;color:var(--dim);line-height:1.6;margin-bottom:9px}
+.gap-cmp{display:flex;align-items:stretch;gap:8px}
+.gap-now,.gap-after{flex:1;padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.55}
+.gap-now{background:color-mix(in srgb,var(--red) 8%,transparent);border-left:2px solid var(--red);color:var(--dim)}
+.gap-after{background:color-mix(in srgb,var(--green) 9%,transparent);border-left:2px solid var(--green);color:var(--text)}
+.gap-now span,.gap-after span{display:block;font-size:9.5px;letter-spacing:1px;margin-bottom:3px;opacity:.75}
+.gap-arrow{display:flex;align-items:center;color:var(--faint);font-size:14px}
+
+/* ===== 未想通的问题 ===== */
+.loop-count{display:flex;align-items:baseline;gap:6px;margin-bottom:9px}
+.loop-count b{font-size:26px;font-weight:800;color:var(--amber);line-height:1;font-variant-numeric:tabular-nums}
+.loop-count span{font-size:11.5px;color:var(--dim)}
+.loop-list{display:flex;flex-direction:column;gap:5px}
+.loop-item{display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border-radius:8px;
+  background:var(--panel);border:1px solid transparent;cursor:pointer;transition:.2s}
+.loop-item:hover{border-color:color-mix(in srgb,var(--amber) 35%,transparent);
+  background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.loop-item.solving{opacity:.6}
+.loop-item.done{background:color-mix(in srgb,var(--green) 10%,transparent);border-color:var(--green)}
+.loop-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);flex-shrink:0;margin-top:6px;animation:loopPulse 2s ease-in-out infinite}
+.loop-item.done .loop-dot{background:var(--green);animation:none}
+@keyframes loopPulse{0%,100%{opacity:.35}50%{opacity:1;transform:scale(1.25)}}
+.loop-q{font-size:11.5px;line-height:1.55;color:var(--dim)}
+.loop-item:hover .loop-q{color:var(--text)}
+
+.insight-entry{display:flex;flex-direction:column;gap:8px}
+
+/* 记忆曲线面板 *//* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
 .mem-avg{text-align:center;flex-shrink:0}
@@ -723,7 +764,7 @@ body{
   <div class="gcard" style="max-width:min(420px,90vw)">
     <div class="gcard-inner" style="text-align:left">
       <div class="gcard-ribbon">30 秒上手</div>
-      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到修炼系统</div>
+      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到认知修炼系统</div>
       <div class="gcard-sub" id="guideSub" style="text-align:left">把知乎收藏夹，变成你的技能树</div>
       <div class="gcard-rows" id="guideRows"></div>
       <div style="display:flex;gap:10px">
@@ -737,7 +778,7 @@ body{
 <!-- Splash -->
 <div class="splash" id="splash">
   <img src="/assets/kanshan/kanshan_guide.png" alt="" class="splash-fox">
-  <div class="splash-logo">修炼系统</div>
+  <div class="splash-logo">认知修炼</div>
   <div class="splash-slogan">收藏了 47 篇，学会 0 篇</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
 </div>
@@ -826,7 +867,7 @@ body{
       <div class="brand">
         <div class="brand-mark" id="brandMark">修</div>
         <div>
-          <div class="brand-name">修炼系统</div>
+          <div class="brand-name">认知修炼</div>
           <div class="brand-sub">SOLO CULTIVATION · 知乎黑客松 S3</div>
         </div>
       </div>
@@ -883,6 +924,23 @@ body{
           <div class="d" id="lvDesc">再点亮 <b style="color:var(--amber)" id="xpRemain">40</b> 经验，解锁「请先生讲一篇新文」</div>
         </div>
       </div>
+    </div>
+    <div class="side-sec">
+      <h3>洞察链</h3>
+      <div class="insight-entry">
+        <button class="mm-btn" id="btnChain">
+          <span class="mm-ico">⟡</span>
+          <span><b>两件事其实是同一件</b><i>在你学过的文章里找结构</i></span>
+        </button>
+        <button class="mm-btn" id="btnGaps">
+          <span class="mm-ico">◈</span>
+          <span><b>你以为懂了的盲区</b><i>不是没学过，是缺一块</i></span>
+        </button>
+      </div>
+    </div>
+    <div class="side-sec">
+      <h3>未想通的问题</h3>
+      <div id="loopPanel"><div class="empty-hint">每读一层，这里会攒下<br>你还没想通的问题</div></div>
     </div>
     <div class="side-sec">
       <h3>认知阶梯</h3>
@@ -1325,7 +1383,7 @@ function updateXP(gain){
     if(leveled){
       // 升级送会员
       showCardOverlay('恭喜升到 Lv.'+level, [
-        '<b>会员权益</b>30 天「修炼系统会员」已到账',
+        '<b>会员权益</b>30 天「认知修炼会员」已到账',
         '<b>新能力</b>解锁「请先生讲一篇新文」',
         '<b>新皮肤</b>8 款皮肤池随机掉落中',
       ], true, null, ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700));
@@ -1709,7 +1767,7 @@ function syncLevel(d){
 function showLevelUp(newLevel){
   showCardOverlay(`恭喜升到 Lv.${newLevel}`, [
     '<b>解锁</b>新的技能树容量 + 更高稀有度掉落概率',
-    '<b>会员</b>30 天「修炼系统会员」已到账',
+    '<b>会员</b>30 天「认知修炼会员」已到账',
     '<b>皮肤池</b>8 款皮肤继续随机掉落中',
   ], true, null, ()=>aiSay(`🎉 Lv.${newLevel}！越往上升，越容易掉传世级皮肤。`, 700));
 }
@@ -1975,6 +2033,8 @@ async function openDepth(layer) {
     if (dNext) dNext.onclick = () => openDepth(Math.min(4, (d.layer || 1) + 1));
     const dExt = document.getElementById('dExt');
     if (dExt) dExt.onclick = () => openExtensions((d.layer || 1) + 1);
+    // 新钩子可能进了队列，刷新侧栏计数
+    try { loadOpenLoops(); } catch(e) {}
   } catch (e) {
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">第 ${layer} 层</div>
@@ -2023,6 +2083,129 @@ async function openExtensions(toLayer) {
       <div class="depth-insight">没找到合适的（${esc(String(e.message || e))}）。<br>换个角度再试。</div>
     </div>`;
   }
+}
+
+// ============ 洞察链 / 认知缺口 / 问题队列 ============
+
+// 洞察链：找出「其实是同一个原理」——最爽的一刻
+async function showInsightChain() {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = 'INSIGHT · 你可能没意识到';
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">⟳ 正在你学过的文章之间找结构…</div>
+    <div class="depth-insight" style="color:var(--dim)">不找主题相似。找抽掉表层后骨架相同的那条。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/insight/chain', {method:'POST', body:{}});
+    if (!d.ok) throw new Error(d.error || '没找到');
+
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">⟡ 你学过的两件事，其实是同一件事</div>
+      <div class="chain-pair">
+        <span class="chain-t">${esc(d.a)}</span>
+        <span class="chain-x">×</span>
+        <span class="chain-t">${esc(d.b)}</span>
+      </div>
+      <div class="chain-structure">${esc(d.shared_structure)}</div>
+      <div class="depth-insight" style="font-size:13px;color:var(--dim)">${esc(d.why_it_holds)}</div>
+      <div class="depth-oneline">${esc(d.upgrade)}</div>
+      ${d.next_question ? `<div class="depth-hook">${esc(d.next_question)}</div>` : ''}
+    </div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">洞察链</div>
+      <div class="depth-insight">${esc(String(e.message || e))}<br><br>
+        <span style="color:var(--faint);font-size:12px">读满 2 篇才能发现跨文章的联系——先去读一篇。</span></div>
+    </div>`;
+  }
+}
+
+// 认知缺口：他以为自己懂了但缺一块
+async function showInsightGaps() {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = 'GAP · 你以为懂了的';
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">⟳ 正在找你的盲区…</div>
+    <div class="depth-insight" style="color:var(--dim)">找到的是「你以为懂了但缺一块」，不是「你还没学过」。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/insight/gaps', {method:'POST', body:{}});
+    const gaps = d.gaps || [];
+    if (!gaps.length) throw new Error('这次没找到扎实的缺口');
+
+    let html = '<div class="depth-card"><div class="depth-layer">⟡ 三处你以为懂了的地方</div><div class="gap-list">';
+    gaps.forEach(g => {
+      html += `<div class="gap-card">
+        <b>${esc(g.topic)}</b>
+        ${g.why_needed ? `<div class="gap-why">${esc(g.why_needed)}</div>` : ''}
+        <div class="gap-cmp">
+          <div class="gap-now"><span>你现在</span>${esc(g.current_view)}</div>
+          <div class="gap-arrow">→</div>
+          <div class="gap-after"><span>补上后</span>${esc(g.after)}</div>
+        </div>
+      </div>`;
+    });
+    html += '</div></div>';
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">认知缺口</div>
+      <div class="depth-insight">${esc(String(e.message || e))}</div>
+    </div>`;
+  }
+}
+
+// 问题队列：积压的未完成——Zeigarnik 的时间尺度版
+async function loadOpenLoops() {
+  try {
+    const d = await api('/api/insight/queue');
+    const box = document.getElementById('loopPanel');
+    if (!box) return;
+    const open = d.open || 0;
+    if (!open) {
+      box.innerHTML = '<div class="empty-hint">每读一层，这里会攒下<br>你还没想通的问题</div>';
+      return;
+    }
+    let html = `<div class="loop-count"><b>${open}</b><span>个还没想通</span></div><div class="loop-list">`;
+    (d.items || []).slice(-4).reverse().forEach(it => {
+      html += `<div class="loop-item" data-q="${esc(it.q)}">
+        <span class="loop-dot"></span>
+        <span class="loop-q">${esc(it.q)}</span>
+      </div>`;
+    });
+    html += '</div>';
+    html += `<button class="ladder-go" id="loopThink" style="margin-top:9px;font-size:12px;padding:7px 0">去想通一个</button>`;
+    box.innerHTML = html;
+
+    const btn = document.getElementById('loopThink');
+    if (btn) btn.onclick = () => openDepth(2);
+    box.querySelectorAll('.loop-item').forEach(el => {
+      el.onclick = async () => {
+        const q = el.dataset.q;
+        if (!q) return;
+        el.classList.add('solving');
+        try {
+          await api('/api/insight/queue/solve', {method:'POST', body:{question:q}});
+          el.classList.add('done');
+          setTimeout(loadOpenLoops, 500);
+        } catch (e) { el.classList.remove('solving'); }
+      };
+    });
+  } catch (e) {}
 }
 
 async function showKnowledgeMap(){
@@ -2134,6 +2317,15 @@ function bindMindmapEntry(){
   const btnM = document.getElementById('mmBtnMap');
   if(btnM) btnM.onclick = ()=> showKnowledgeMap();
 
+  // 洞察链 / 认知缺口
+  const bc = document.getElementById('btnChain');
+  if(bc) bc.onclick = ()=> showInsightChain();
+  const bg = document.getElementById('btnGaps');
+  if(bg) bg.onclick = ()=> showInsightGaps();
+
+  // 未想通的问题（首屏加载）
+  loadOpenLoops();
+
   btnT.onclick = async ()=>{
     if(!CUR_TOPIC){
       aiSay('先去「从知乎热榜学」拆一个话题，我再帮你画立场地图。',500);
@@ -2159,7 +2351,7 @@ function bindMindmapEntry(){
 
 // ============ 新手引导 ============
 const GUIDE_STEPS = [
-  {t:'这里不生产答案', s:'修炼系统不是又一个 AI 问答——它把你收藏的文章变成「你的理解」，让 AI 验证你真的学会了。'},
+  {t:'这里不生产答案', s:'认知修炼系统不是又一个 AI 问答——它把你收藏的文章拆成四层，验证你真的读到了第几层。'},
   {t:'三种人格，三种教法', s:'先生用问题逼你想清楚；同伴和你一起拆文章；恋人把知识绑在你们之间。同一篇文，三种学法——这是学习动机问题，不是内容问题。'},
   {t:'三档验证 + 学过有据', s:'AI 讲完后考你三关：一句话反问 / 找出误区 / 用自己的话复述。答错会引用原文反驳，还给你推荐补救文章。'},
   {t:'学会 ≠ 永远记得', s:'每项技能都有记忆曲线。7 天后你还剩 80%、30 天后 55%——系统按遗忘规律提醒你复习，复习间隔会自动拉长。'},
@@ -2602,7 +2794,7 @@ async function main(){
     '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
     '305 天过去了，你学会了几篇？</span>', 700);
   const body2 = await aiSay(
-    '我是你的<b class="hl-p">修炼系统</b>。<br>' +
+    '我是你的<b class="hl-p">认知修炼系统</b>。<br>' +
     '挑一篇收藏，我讲给你听，然后考你——<br>' +
     '学会的，变成你技能树上的一片叶子。<br>' +
     '<span style="font-size:12px;color:var(--dim)">讲不通的，我指出来；学会的，还能写成回答发回知乎。</span>', 600);
