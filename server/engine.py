@@ -275,6 +275,12 @@ def _norm_quote(result: Dict, article, default: int = 3) -> Dict:
     return result
 
 
+def _re_has_content_shim(a: str) -> bool:
+    """2 字是否算有内容（「好的」「1个」不算，「讲懂」也算勉强）"""
+    import re as _r
+    return bool(_r.search(r'[一-龥]', a)) and a not in ("好的", "是的", "对啊", "嗯嗯", "不知道")
+
+
 def answer_quality(answer: str) -> Dict:
     """判定学生回答是否有实质内容（纯程序兜底，不依赖模型）
 
@@ -283,8 +289,10 @@ def answer_quality(answer: str) -> Dict:
     """
     a = (answer or "").strip()
     n = len(a)
-    # 1. 太短
-    if n < 4:
+    # 1. 太短（阈值 2：单字/空拦；3 字以上放行让模型判）
+    if n < 2:
+        return {"ok": False, "reason": "too_short", "hint": "再展开一点——一句话也行，但要有内容"}
+    if n == 2 and not _re_has_content_shim(a):
         return {"ok": False, "reason": "too_short", "hint": "再展开一点——一句话也行，但要有内容"}
     # 2. 全是重复字符 / 乱码（辅音串、无元音结构）
     import re as _re
