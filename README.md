@@ -112,6 +112,9 @@ api.zhihu   web_search   zhida-*   hy4free→…→glm
 - **会话隔离**：`_SessionProxy` + `ContextVar`，按 `X-Client-Id` 分区。40 并发实测 0 失败、数据互不可见
 - **持久化**：SQLite 单文件（WAL + busy_timeout），`_EAGER` 字段一变就落盘。杀进程重启后数据完整恢复
 - **并发安全**：会话写锁（`RLock`）保护 xp/卡片/知识地图的读改写。5 并发实测 xp 精确无丢失
+- **防刷闸门**：`answer_quality()` 纯程序判定（太短/重复/乱码/键盘序列/纯标点）。
+  这套校验在模型之前执行——因为模型会把 `asdfghjkl` 判成通过。
+  被拦下的回答**不写卡片、不给经验、不入知识地图**。
 - **容错**：kanshan 挂了 → 级联免费层 → 免费层 5 模型 failover → 熔断 → 有意义的本地兜底
 - **成本**：免费层优先 + 1 小时缓存，初赛零成本运行（实时账本在产品内可查）
 
@@ -164,9 +167,10 @@ python work/e2e_test.py            # 29 项，评委视角全链路（顺利路�
 python work/oauth_flow_test.py     #  7 项，OAuth 全链路（mock HTTP，不需真凭证）
 python work/failpath_test.py       # 12 项，失败路径（断网/畸形数据/冷启动）
 python work/judge_walkthrough.py   # 21 项，评委 5 分钟真实操作路径
+python work/judge_qa_test.py       # 10 项，评委刁钻问题（每题须用真实数据回答）
 ```
 
-> 四套测试共 **69 项**。
+> 五套测试共 **79 项**。
 >
 > `judge_walkthrough.py` 是最贴近真实评审的一份：它从零打开网址，
 > 逐步走完「引导 → 收藏夹 → 选文章 → 切人格 → 技术面板 → 演示填数 →
