@@ -159,9 +159,13 @@ TX_PAID_DAILY_LIMIT=30
 ## 测试
 
 ```bash
-python work/e2e_test.py          # 24 项，评委视角全链路
+python work/e2e_test.py          # 28 项，评委视角全链路（顺利路径）
 python work/oauth_flow_test.py   # 7 项，OAuth 全链路（mock HTTP，不需真凭证）
+python work/failpath_test.py     # 8 项，失败路径（断网/畸形数据/null 响应）
 ```
+
+> 三套测试共 **43 项**。`failpath_test.py` 必须用浏览器（Playwright）跑——
+> 因为要验证的是「失败时用户看到什么」，HTTP 层测不出来。
 
 覆盖：健康检查 / 热榜 / 缓存 / 收藏 / 选文章 / 三档出题判卷 / 拆解 / 立场追问 / 导图 /
 回写知乎 / 补救文章 / OAuth 链路 / 会话隔离 / 技能动态提炼 / 知识地图 / 间隔重复 /
