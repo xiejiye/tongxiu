@@ -494,6 +494,13 @@ body{
   flex-shrink:0;letter-spacing:.5px;background:rgba(251,191,36,.16);color:var(--amber)}
 .honest-caveat{font-size:10.5px;line-height:1.55;color:var(--faint)}
 
+.wait-bar{height:2px;border-radius:1px;background:rgba(255,255,255,.06);
+  overflow:hidden;margin-top:14px}
+.wait-bar i{display:block;height:100%;width:40%;border-radius:1px;
+  background:linear-gradient(90deg,transparent,var(--p1),transparent);
+  animation:waitSlide 1.6s ease-in-out infinite}
+@keyframes waitSlide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+
 /* 延伸方向卡 */
 .ext-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
 .ext-card{padding:12px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:all .25s}
@@ -2216,9 +2223,22 @@ async function openDepth(layer) {
 
   ribbon.textContent = `DEEPER · 第 ${layer} 层 ${LADDER_LAYERS[layer].name}`;
   body.innerHTML = `<div class="depth-card">
-    <div class="depth-layer">第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…</div>
+    <div class="depth-layer" id="depthStage">第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…</div>
     <div class="depth-insight" style="color:var(--dim)">AI 正在拆解这一层，通常 10-40 秒。</div>
+    <div class="wait-bar"><i></i></div>
   </div>`;
+  const _ds = [
+    `第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…`,
+    '⟳ 正在找你上一层漏掉了什么…',
+    '⟳ 正在组织这一层的结构…',
+  ];
+  let _di = 0;
+  const _dt = setInterval(()=>{
+    _di++;
+    const el_ = document.getElementById('depthStage');
+    if(!el_ || _di >= _ds.length){ clearInterval(_dt); return; }
+    el_.textContent = _ds[_di];
+  }, 8000);
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2315,11 +2335,27 @@ async function showInsightChain() {
 
   ribbon.textContent = 'INSIGHT · 你可能没意识到';
   body.innerHTML = `<div class="depth-card">
-    <div class="depth-layer">⟳ 正在你学过的文章之间找结构…</div>
+    <div class="depth-layer" id="chainStage">⟳ 正在你学过的文章之间找结构…</div>
     <div class="depth-insight" style="color:var(--dim)">不找主题相似。找抽掉表层后骨架相同的那条。</div>
+    <div class="wait-bar"><i></i></div>
   </div>`;
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  // 等待反馈：超过 6 秒就换文案，让用户知道还在动（50s 的等待没有反馈会让人以为卡死）
+  const _stages = [
+    '⟳ 正在你学过的文章之间找结构…',
+    '⟳ 正在比对两篇的骨架…',
+    '⟳ 正在验证这条结构站不站得住…',
+    '⟳ 快好了，这条比较难找…',
+  ];
+  let _si = 0;
+  const _timer = setInterval(()=>{
+    _si++;
+    const el_ = document.getElementById('chainStage');
+    if(!el_ || _si >= _stages.length){ clearInterval(_timer); return; }
+    el_.textContent = _stages[_si];
+  }, 7000);
 
   try {
     const d = await api('/api/insight/chain', {method:'POST', body:{}});
@@ -2355,11 +2391,21 @@ async function showInsightGaps() {
 
   ribbon.textContent = 'GAP · 你以为懂了的';
   body.innerHTML = `<div class="depth-card">
-    <div class="depth-layer">⟳ 正在找你的盲区…</div>
+    <div class="depth-layer" id="gapStage">⟳ 正在找你的盲区…</div>
     <div class="depth-insight" style="color:var(--dim)">找到的是「你以为懂了但缺一块」，不是「你还没学过」。</div>
+    <div class="wait-bar"><i></i></div>
   </div>`;
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  const _gs = ['⟳ 正在找你的盲区…', '⟳ 正在比对你以为的和实际的…', '⟳ 正在确认这不是你已经知道的…'];
+  let _gi = 0;
+  const _gt = setInterval(()=>{
+    _gi++;
+    const el_ = document.getElementById('gapStage');
+    if(!el_ || _gi >= _gs.length){ clearInterval(_gt); return; }
+    el_.textContent = _gs[_gi];
+  }, 8000);
 
   try {
     const d = await api('/api/insight/gaps', {method:'POST', body:{}});

@@ -260,20 +260,31 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                 # ★ 看山挂了不能直接放弃——级联到免费链（用户不该为账号问题买单）
                 text = await _free_chain_call(messages, max_tokens)
         else:
-            # 付费模型：只试一次
+            # 付费模型：先试一次，失败就级联到免费链
+            # 为什么不直接 raise：用户不该为「付费模型抽风」看到「连不上模型」
             if model != FREE_MODEL:
-                async with httpx.AsyncClient(timeout=180) as client:
-                    r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
-                        "model": model, "messages": messages,
-                        "stream": False, "max_tokens": max_tokens,
-                    })
-                    if r.status_code != 200:
-                        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
-                    d = r.json()
-                    text = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+                try:
+                    async with httpx.AsyncClient(timeout=180) as client:
+                        r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                            "model": model, "messages": messages,
+                            "stream": False, "max_tokens": max_tokens,
+                        })
+                        if r.status_code != 200:
+                            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
+                        d = r.json()
+                        text = (d.get("choices", [{}])[0]
+                                .get("message", {}).get("content", "") or "").strip()
+                        if text:
+                            with _lock:
+                                _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
+                                _stats["paid"] += 1
+                        else:
+                            raise RuntimeError("paid empty content")
+                except Exception as _pe:
+                    # 级联：付费挂了用免费顶上，总比给用户看兜底强
                     with _lock:
-                        _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
-                        _stats["paid"] += 1
+                        _stats["last_fallback_model"] = f"paid->free ({str(_pe)[:40]})"
+                    text = await _free_chain_call(messages, max_tokens)
             else:
                 # 免费层：沿 failover 链依次尝试（一个挂了换下一个）
                 chain = FREE_CHAIN or [FREE_MODEL]

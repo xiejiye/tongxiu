@@ -593,9 +593,19 @@ async def insight_chain(learned: List[Dict], backend: str = "auto") -> Dict:
         {"role": "system", "content": "你擅长看见不同领域背后同一条结构。你不说废话。"},
         {"role": "user", "content": prompt},
     ]
+    # ★ 洞察链是最有认知价值的功能，值得用好模型（快 + 准）
+    _req = backend
+    if backend in ("auto", None):
+        try:
+            import budget as _bd
+            if _bd._paid_quota_ok():
+                _req = "paid"
+        except Exception:
+            pass
+
     text = ""
     for _try in range(2):
-        text = await _budget_call(messages, task="insight_chain", requested=backend)
+        text = await _budget_call(messages, task="insight_chain", requested=_req)
         if text and len(text.strip()) > 60:
             d = _ins.salvage_json(text)
             if d.get("shared_structure"):
@@ -615,9 +625,17 @@ async def insight_gaps(learned: List[Dict], backend: str = "auto") -> Dict:
         {"role": "user", "content": prompt},
     ]
     # 重试：缺口是「有就很有价值，没有就整块功能空白」，值得多试一次
+    _req = backend
+    if backend in ("auto", None):
+        try:
+            import budget as _bd
+            if _bd._paid_quota_ok():
+                _req = "paid"
+        except Exception:
+            pass
     d = {}
     for _try in range(3):
-        text = await _budget_call(messages, task="insight_gaps", requested=backend)
+        text = await _budget_call(messages, task="insight_gaps", requested=_req)
         d = _ins.salvage_json(text)
         if d.get("gaps"):
             break
