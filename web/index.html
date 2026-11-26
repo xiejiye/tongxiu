@@ -228,7 +228,7 @@ body{
   <div class="rays"></div>
   <div class="gcard">
     <div class="gcard-inner">
-      <div class="gcard-ribbon">SKILL CARD</div>
+      <div class="gcard-ribbon" id="gcardRibbon">SKILL CARD</div>
       <div class="gcard-title" id="gcardTitle">费曼学习法</div>
       <div class="gcard-sub">已掌握 · 技能树点亮 1 个节点</div>
       <div class="gcard-rows" id="gcardRows"></div>
@@ -318,12 +318,46 @@ body{
 
 <script>
 // ============ 图标 ============
-const ICONS = {
-  teacher: `<svg viewBox="0 0 24 24" fill="none"><path d="M4 9.5 12 5l8 4.5L12 14 4 9.5Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 12v4c0 1.2 2.2 2.5 5 2.5s5-1.3 5-2.5v-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="9.5" r="1" fill="#fff"/></svg>`,
-  buddy: `<svg viewBox="0 0 24 24" fill="none"><path d="M4 16.5 12 12l8 4.5" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 16.5V12m16 4.5V12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M7 17.5v3h10v-3" stroke="#fff" stroke-width="1.8"/></svg>`,
-  lover: `<svg viewBox="0 0 24 24" fill="none"><path d="M20 14.5A8 8 0 0 1 6.5 9.2 6.5 6.5 0 1 0 20 14.5Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 5.5c1.5-1.8 4.5-.8 4.5 1.5 0 3-3.5 5-7 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+// 三只赛博可爱吉祥物（kawaii chibi，奶龙/大肥鱼风格）
+const MASCOTS = {
+  // 奶团 · 先生的圆滚滚学究龙
+  teacher: `<svg viewBox="0 0 64 64">
+    <circle cx="32" cy="33" r="27" fill="#5b8cff"/>
+    <path d="M12 33c0-13 9-22 20-22s20 9 20 22c0 9-4 15-10 17-2-3-6-5-10-5s-8 2-10 5c-6-2-10-8-10-17Z" fill="#ffe9b0"/>
+    <circle cx="24" cy="32" r="3.2" fill="#222"/><circle cx="40" cy="32" r="3.2" fill="#222"/>
+    <circle cx="25.2" cy="30.8" r="1" fill="#fff"/><circle cx="41.2" cy="30.8" r="1" fill="#fff"/>
+    <ellipse cx="24" cy="41" rx="4" ry="2.6" fill="#ff9d9d" opacity=".8"/><ellipse cx="40" cy="41" rx="4" ry="2.6" fill="#ff9d9d" opacity=".8"/>
+    <path d="M28 37c2 2 6 2 8 0" stroke="#222" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <circle cx="32" cy="28" r="13" fill="none" stroke="#3b3b8f" stroke-width="2.4"/>
+    <path d="M32 15v5" stroke="#3b3b8f" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M18 42l-3 9M46 42l3 9" stroke="#5b8cff" stroke-width="3" stroke-linecap="round"/>
+  </svg>`,
+  // 肥鱼 · 同伴的圆滚滚小鱼
+  buddy: `<svg viewBox="0 0 64 64">
+    <circle cx="32" cy="33" r="27" fill="#34d399"/>
+    <path d="M13 32c0-11 8-19 19-19s19 8 19 19c0 9-4 15-10 16h-9c-10 0-19-7-19-16Z" fill="#b8f0d8"/>
+    <circle cx="25" cy="31" r="3.2" fill="#222"/><circle cx="41" cy="31" r="3.2" fill="#222"/>
+    <circle cx="26.2" cy="29.8" r="1" fill="#fff"/><circle cx="42.2" cy="29.8" r="1" fill="#fff"/>
+    <path d="M29 38c2 2 6 2 8 0" stroke="#222" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M49 21l5 5-5 5M15 26l-6-6 6-6" stroke="#2f9e78" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 43h36" stroke="#2f9e78" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+    <circle cx="28" cy="44" r="1.5" fill="#2f9e78" opacity=".5"/><circle cx="33" cy="44" r="1.5" fill="#2f9e78" opacity=".5"/><circle cx="38" cy="44" r="1.5" fill="#2f9e78" opacity=".5"/>
+  </svg>`,
+  // 月见 · 恋人的粉发温柔系少年
+  lover: `<svg viewBox="0 0 64 64">
+    <circle cx="32" cy="33" r="27" fill="#f472b6"/>
+    <path d="M14 30c0-11 8-19 18-19s18 8 18 19c0 8-4 14-9 16h-18c-5-2-9-8-9-16Z" fill="#ffe4ef"/>
+    <path d="M16 26c4-9 8-13 16-13s12 4 16 13c-3 3-8 5-16 5s-13-2-16-5Z" fill="#ff9ecb"/>
+    <circle cx="25" cy="33" r="3.2" fill="#222"/><circle cx="39" cy="33" r="3.2" fill="#222"/>
+    <circle cx="26.2" cy="31.8" r="1.1" fill="#fff"/><circle cx="40.2" cy="31.8" r="1.1" fill="#fff"/>
+    <ellipse cx="24" cy="41" rx="4" ry="2.6" fill="#ff9d9d" opacity=".9"/><ellipse cx="40" cy="41" rx="4" ry="2.6" fill="#ff9d9d" opacity=".9"/>
+    <path d="M30 39c2 1.6 5 1.6 7 0" stroke="#222" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <path d="M18 52c3-2 8-3 12-2 4-1 9 0 12 2" stroke="#ff9ecb" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M50 20c3 2 3 6 1 8-2 1-5 0-6-2-1-3 2-7 5-6Z" fill="#ff5ea8"/>
+  </svg>`,
   doc: `<svg viewBox="0 0 24 24" fill="none"><path d="M7 3h7l4 4v14H7V3Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v4h4M10 12h5M10 16h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 };
+const ICONS = MASCOTS;
 const P_STYLE = {
   '先生': {icon: ICONS.teacher, tail: '答不上来我才高兴，答上来我更高兴。'},
   '同伴': {icon: ICONS.buddy, tail: '这篇我也没全懂，咱俩一起啃。'},
@@ -461,11 +495,20 @@ function lightNode(name){
 function updateXP(gain){
   if(gain>0){
     xp+=gain;
-    while(xp>=160){xp-=160;level++;}
+    let leveled=false;
+    while(xp>=160){xp-=160;level++;leveled=true;}
     const arc=document.getElementById('lvArc');
     if(arc) arc.style.strokeDashoffset = 176-(xp/160*176);
     $('#lvl').textContent=level;
     $('#xpRemain').textContent=160-xp;
+    if(leveled){
+      // 升级送会员
+      showCardOverlay('恭喜升到 Lv.'+level, [
+        '<b>会员权益</b>30 天「同修会员」已到账',
+        '<b>新能力</b>解锁「请先生讲一篇新文」',
+        '<b>新皮肤</b>「夜航」「糖纸」可随时切换',
+      ], ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700), true);
+    }
   }
 }
 function addCard(title, rows){
@@ -483,7 +526,8 @@ function addCard(title, rows){
 }
 
 // ============ 抽卡 ============
-function showCardOverlay(title, rows, onClose){
+function showCardOverlay(title, rows, onClose, isLevelUp=false){
+  $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : 'SKILL CARD';
   $('#gcardTitle').textContent = title;
   $('#gcardRows').innerHTML = rows.map(r=>`<div class="gcard-row">${r}</div>`).join('');
   const ov=$('#overlay');
