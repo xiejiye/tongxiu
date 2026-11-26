@@ -373,48 +373,6 @@ async def oauth_status():
 
 
 
-# ============ 知乎 OAuth（收藏夹真实数据） ============
-from oauth_zhihu import (oauth_configured, build_authorize_url, exchange_code,
-                         get_user_info, get_favorites, mock_login)
-
-@app.get("/api/oauth/status")
-async def oauth_status():
-    return {"configured": oauth_configured(),
-            "login_url": build_authorize_url() if oauth_configured() else None}
-
-
-@app.get("/api/oauth/login")
-async def oauth_login(mock: bool = False):
-    """入口：有凭证跳知乎授权页；无凭证或 mock=1 直接演示登录"""
-    if not oauth_configured() or mock:
-        session = mock_login()
-        return {"mock": True, **session}
-    return {"mock": False, "url": build_authorize_url()}
-
-
-@app.get("/api/oauth/callback")
-async def oauth_callback(authorization_code: str = "", code: str = ""):
-    """知乎回调：拿 authorization_code 换 token 再读收藏夹"""
-    real_code = authorization_code or code
-    if not real_code:
-        return {"error": "no code"}
-    try:
-        token_data = await exchange_code(real_code)
-        access_token = token_data.get("access_token", "")
-        user = await get_user_info(access_token)
-        favs = await get_favorites(access_token)
-        return {"mock": False, "user": user, "favorites": favs}
-    except Exception as e:
-        return {"error": str(e)[:200]}
-
-
-@app.get("/api/oauth/favorites")
-async def oauth_favorites():
-    """读取当前会话收藏夹（演示模式返回 Mock 数据）"""
-    return {"favorites": MOCK_FAVORITES if True else []}
-
-
-
 # ================= 知乎 OAuth 与收藏夹 =================
 import zhihu_auth
 
