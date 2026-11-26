@@ -194,6 +194,8 @@ body{
 .lover-card img{width:100%;display:block;aspect-ratio:2/3;object-fit:cover}
 .lover-name{padding:10px 14px;font-size:13.5px;font-weight:700;background:var(--pgrad);color:#fff}
 .lover-name span{font-weight:400;font-size:11px;opacity:.85}
+.lover-card.chibi img{aspect-ratio:1/1}
+.lover-card.chibi{max-width:240px}
 
 /* 移动端 tab */
 .mtabs{display:none;padding:6px 16px calc(6px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(24px);border-top:1px solid var(--line);gap:6px}
@@ -552,15 +554,15 @@ async function setPersona(p){
   const psm=document.getElementById('personasM');
   if(psm) psm.innerHTML='';
   try{ await api('/api/persona',{method:'POST',body:JSON.stringify({persona:p})}); }catch(e){}
-  if(p==='恋人'){
-    // 乙游男主立绘入场
-    const b = await aiSay('他来了。<br><span style="font-size:12.5px;color:var(--dim)">「今晚的月色很好，刚好可以一起读点什么。」</span>',600);
-    const card = el('div','lover-card');
-    card.innerHTML = `<img src="/assets/lover.png" alt="恋人立绘"><div class="lover-name">月见 <span>· 你的专属恋人</span></div>`;
-    b.appendChild(card);
-  } else {
-    aiSay(`你切换到了「${p}」人格。<br><span style="font-size:12.5px;color:var(--dim)">${P_STYLE[p].tail}</span>`,450);
-  }
+  const charInfo = {
+    '先生': {img:'/assets/teacher.png', name:'奶团', tag:'· 学究龙 · 答不上来我才高兴', intro:'奶团登场。<br><span style="font-size:12.5px;color:var(--dim)">「嗯，这个问题嘛……你先说说你的理解？」</span>'},
+    '同伴': {img:'/assets/buddy.png', name:'肥鱼', tag:'· 学习搭子 · 咱俩一起啃', intro:'肥鱼来啦！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃～」</span>'},
+    '恋人': {img:'/assets/lover.png', name:'月见', tag:'· 你的专属恋人', intro:'他来了。<br><span style="font-size:12.5px;color:var(--dim)">「今晚的月色很好，刚好可以一起读点什么。」</span>'},
+  }[p];
+  const b = await aiSay(charInfo.intro, 550);
+  const card = el('div','lover-card'+(p==='恋人'?'':' chibi'));
+  card.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}"><div class="lover-name">${charInfo.name} <span>${charInfo.tag}</span></div>`;
+  b.appendChild(card);
 }
 function setSkin(k){
   if(!skinUnlocked[k]){
