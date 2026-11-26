@@ -1,0 +1,10 @@
+<svg width="186" height="79" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 158">
+  <rect x="1" y="1" width="370" height="156" rx="22" fill="#fff" stroke="#D8E3F2" stroke-width="2"/>
+  <rect x="24" y="31" width="64" height="64" rx="18" fill="#EEF5FF"/>
+  <g transform="translate(40 47)">
+    <path d="M17 30C10 30 5 25 5 18c0-6 4-10 9-15 0 6 4 7 5 11 2-2 3-5 3-8 5 4 8 9 8 14 0 6-5 10-13 10Z" fill="#2878F0"/>
+    <path d="M17 28c-3 0-5-2-5-5 0-3 2-5 5-8 0 3 3 4 3 7 1-1 2-2 2-4 2 2 3 4 3 6 0 2-3 4-8 4Z" fill="#A9CCFF"/>
+  </g>
+  <text x="108" y="61" fill="#18181B" font-family="PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif" font-size="24" font-weight="600">知乎热榜</text>
+  <text x="108" y="91" fill="#7A8090" font-family="PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif" font-size="18">实时热门话题</text>
+</svg>

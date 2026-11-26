@@ -27,6 +27,80 @@ class ModelError(Exception):
     pass
 
 
+# ---------- 看山工作台（xiaohuanxiong）后端 ----------
+import base64 as _b64
+
+
+def _kanshan_token() -> str:
+    """从 ~/.box-agent-kanshan/config/auth.json 读 access_token，过期则刷新"""
+    import pathlib
+    p = pathlib.Path.home() / ".box-agent-kanshan" / "config" / "auth.json"
+    if not p.exists():
+        raise ModelError("auth.json 不存在，请先登录看山工作台")
+    d = json.loads(p.read_text(encoding="utf-8"))
+    tok = d.get("access_token", "")
+    # 检查过期（JWT exp）
+    try:
+        payload = json.loads(_b64.urlsafe_b64decode(tok.split(".")[1] + "=" * (-len(tok.split(".")[1]) % 4)))
+        exp = payload.get("exp", 0)
+        if time.time() > exp - 300:  # 提前 5 分钟刷新
+            rt = d.get("refresh_token", "")
+            if rt:
+                r = httpx.post("https://xiaohuanxiong.com/api/web/auth/v1/refresh",
+                               json={"refresh_token": rt}, timeout=30)
+                if r.status_code == 200:
+                    nd = r.json().get("data", {})
+                    if nd.get("access_token"):
+                        d["access_token"] = nd["access_token"]
+                        if nd.get("refresh_token"):
+                            d["refresh_token"] = nd["refresh_token"]
+                        p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+                        tok = nd["access_token"]
+    except Exception:
+        pass
+    if not tok:
+        raise ModelError("access_token 为空")
+    return tok
+
+
+async def _kanshan_chat(messages, stream, model="zh-hackathon-model-2"):
+    """看山工作台上游：100 万上下文黑客松模型"""
+    token = await asyncio.to_thread(_kanshan_token)
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    body = {"model": model, "messages": messages, "stream": stream}
+    async with httpx.AsyncClient(timeout=600) as client:
+        if stream:
+            async with client.stream("POST",
+                                     "https://xiaohuanxiong.com/api/web/llm/v2/chat/completions",
+                                     headers=headers, json=body) as resp:
+                if resp.status_code != 200:
+                    text = (await resp.aread())[:400]
+                    raise ModelError(f"kanshan HTTP {resp.status_code}: {text}")
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                    if delta.get("content"):
+                        yield delta["content"]
+        else:
+            resp = await client.post(
+                "https://xiaohuanxiong.com/api/web/llm/v2/chat/completions",
+                headers=headers, json=body)
+            if resp.status_code != 200:
+                raise ModelError(f"kanshan HTTP {resp.status_code}: {resp.text[:400]}")
+            data = resp.json()
+            choice = (data.get("choices") or [{}])[0]
+            msg = choice.get("message") or {}
+            yield msg.get("content") or ""
+
+
 def _zhida_payload(messages: List[Dict], model: str, stream: bool) -> Dict:
     return {
         "model": model,
@@ -146,15 +220,20 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
     统一流式入口。backend: auto|zhida|openai|mock
     auto 按顺序尝试 zhida -> openai -> mock
     """
-    order = {"auto": ["zhida", "openai", "mock"],
+    order = {"auto": ["kanshan", "openai", "zhida", "mock"],
+             "kanshan": ["kanshan", "mock"],
              "zhida": ["zhida", "mock"],
              "openai": ["openai", "mock"],
-             "mock": ["mock"]}.get(backend, ["zhida", "openai", "mock"])
+             "mock": ["mock"]}.get(backend, ["kanshan", "openai", "zhida", "mock"])
 
     last_err = None
     for b in order:
         try:
-            if b == "zhida":
+            if b == "kanshan":
+                async for piece in _kanshan_chat(messages, True, "zh-hackathon-model-2"):
+                    yield piece
+                return
+            elif b == "zhida":
                 async for piece in _zhida_chat(messages, model, True):
                     yield piece
                 return

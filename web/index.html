@@ -664,8 +664,7 @@ async function send(){
     }catch(e){
       d = {blind_spot:'你讲了「讲」和「回头重学」，但漏了第三步「简化」——去掉术语，用比喻重新组织。',quote_para:3,quote:'如果你不能向一个孩子解释清楚，说明你自己也没懂。',summary:'你抓住了「教是最好的学」这个核心。'};
     }
-    await aiSay(`${esc(d.summary||'')}`,650);
-    await aiSay(`<b>我指一个盲区：</b>${esc(d.blind_spot||'')}`,900);
+    await aiSay(`${esc(d.blind_spot||d.reply||'')}`,1000);
     const b = await aiSay('',50);
     quoteInto(b, d.quote_para||3, d.quote||'');
     const fb = await aiSay('<b class="hl">验证完成！</b>你读完了一篇收藏 187 天的文章，通过了全部三档验证。',700);

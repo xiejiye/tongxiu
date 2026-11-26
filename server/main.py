@@ -140,6 +140,9 @@ async def api_ask_heavy(persona: str = "先生", backend: str = "auto"):
 @app.post("/api/judge/heavy")
 async def api_judge_heavy(req: HeavyAnswerReq):
     r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend)
+    reply_text = r.get("reply", "")
+    r.setdefault("blind_spot", reply_text)
+    r.setdefault("summary", "")
     SESSION["xp"] += 40
     SESSION["cards"].append({
         "title": f"{SESSION['article'].title} · 已掌握",
