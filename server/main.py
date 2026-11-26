@@ -148,17 +148,31 @@ async def zhihu_hot():
 
 @app.post("/api/mindmap")
 async def gen_mindmap(body: Dict):
-    """从当前文章生成思维导图（知识图谱结构），用真实模型"""
-    from models import chat_once
+    """思维导图：支持收藏文章 / 热榜话题 / 任意文本三种来源"""
     a = SESSION["article"]
-    prompt = f"""把下面这篇文章的结构提取成思维导图 JSON。要求：
+    mode = body.get("mode", "article")
+    title = body.get("title") or a.title
+    content = body.get("content") or a.content
+
+    if mode == "topic":
+        # 热榜话题：拆成立场地图（不是文章结构）
+        prompt = f"""把下面这个知乎热议话题拆成「立场地图」JSON。要求：
+1. 根节点是话题本身
+2. 一级分支是 3-4 个不同立场/视角（不要只写正反两方，要有中间派、利益相关方等）
+3. 每个立场下有 1-3 个支撑论点（具体理由，不要空话）
+4. 只输出 JSON，格式：{{"root":"话题","children":[{{"name":"立场名","children":["论点1","论点2"]}}]}}
+话题：{title}
+背景信息：
+{content[:2500]}"""
+    else:
+        prompt = f"""把下面这篇文章的结构提取成思维导图 JSON。要求：
 1. 根节点是文章标题
 2. 一级分支 3-5 个（核心论点/步骤）
-3. 每个一级分支下有 1-3 个二级节点（关键细节）
+3. 每个一级分支下有 1-3 个二级节点（关键细节，要具体不要空泛）
 4. 只输出 JSON，格式：{{"root":"标题","children":[{{"name":"分支1","children":["细节1","细节2"]}}]}}
-文章标题：{a.title}
+文章标题：{title}
 文章内容：
-{a.content}"""
+{content}"""
     text = await budget.call([
         {"role":"user","content":prompt},
     ], task="mindmap", requested=body.get("backend","auto"))
@@ -171,16 +185,27 @@ async def gen_mindmap(body: Dict):
         try: mm = _j.loads(text[st:en+1]) if st!=-1 and en>st else None
         except Exception: mm = None
     if not mm:
-        mm = {
-            "root": a.title,
-            "children": [
-                {"name":"第一步","children":["选一个概念"]},
-                {"name":"第二步","children":["卡壳就回看"]},
-                {"name":"第三步","children":["简化术语"]},
-                {"name":"核心观点","children":["教是最好的学"]},
-            ],
-        }
-    return {"mindmap": mm, "article": a.title}
+        if mode == "topic":
+            mm = {"root": title, "children": [
+                {"name":"支持方","children":["成本更低","效率更高"]},
+                {"name":"反对方","children":["风险被低估","长期代价高"]},
+                {"name":"中间派","children":["看场景","看执行细节"]},
+            ]}
+        else:
+            mm = {
+                "root": title,
+                "children": [
+                    {"name":"第一步","children":["选一个概念"]},
+                    {"name":"第二步","children":["卡壳就回看"]},
+                    {"name":"第三步","children":["简化术语"]},
+                    {"name":"核心观点","children":["教是最好的学"]},
+                ],
+            }
+    # 校验结构，防止模型给出畸形数据
+    if not isinstance(mm, dict) or "root" not in mm:
+        mm = {"root": title, "children": []}
+    mm["children"] = [c for c in (mm.get("children") or []) if isinstance(c, dict)][:6]
+    return {"mindmap": mm, "article": title, "mode": mode}
 
 
 @app.get("/api/ask/light")
