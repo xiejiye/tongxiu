@@ -252,7 +252,9 @@ body{
 .skin-popover.show{display:grid}
 .skin-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:var(--r-sm);background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;transition:all .2s;font-size:11px;color:var(--dim)}
 .skin-item:hover{transform:translateY(-2px);border-color:var(--p1)}
-.skin-item.locked{opacity:.4;cursor:not-allowed}
+.skin-item.locked{cursor:not-allowed;position:relative}
+.skin-item.locked .skin-swatch{opacity:.55;filter:grayscale(.3)}
+.skin-item.locked::after{content:"🔒";position:absolute;top:6px;right:8px;font-size:10px;opacity:.8}
 .skin-item.on{border-color:var(--p1);box-shadow:0 0 0 1px var(--p1)}
 .skin-swatch{width:26px;height:26px;border-radius:8px}
 .skin-swatch[data-c="书斋"]{background:linear-gradient(135deg,#7c8cff,#a78bfa)}
@@ -392,7 +394,7 @@ body{
         <div class="brand-mark" id="brandMark">修</div>
         <div>
           <div class="brand-name">修炼系统</div>
-          <div class="brand-sub">TONGXIU · 知乎黑客松 S3</div>
+          <div class="brand-sub">SOLO CULTIVATION · 知乎黑客松 S3</div>
         </div>
       </div>
       <div class="personas" id="personas">
@@ -881,7 +883,7 @@ function renderSkinPop(){
   SKIN_POOL.forEach(sk=>{
     const unlocked = !!skinUnlocked[sk.k];
     const it = el('div','skin-item'+(unlocked?'':' locked')+(skin===sk.k?' on':''));
-    it.innerHTML = `<div class="skin-swatch" data-c="${sk.k}"></div><span>${sk.name}</span>${unlocked?'':'<span style="font-size:9px;color:var(--faint)">未解锁</span>'}`;
+    it.innerHTML = `<div class="skin-swatch" data-c="${sk.k}"></div><span>${sk.name}</span>${unlocked?'':'<span style="font-size:9px;color:var(--amber)">待掉落</span>'}`;
     it.onclick = ()=>{
       if(!unlocked){ aiSay(`「${sk.name}」还未解锁——每完成一篇验证，随机掉落一款皮肤。`,450); return; }
       setSkin(sk.k);
