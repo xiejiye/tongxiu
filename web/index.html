@@ -11,14 +11,14 @@
   --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.16);
   --text:#eef1f8;--dim:#8a93ad;--faint:#5b6480;
   --glow1:rgba(93,120,255,.20);--glow2:rgba(34,211,238,.12);
-  --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,#7c8cff,#a78bfa);
+  --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
   --r-lg:20px;--r-md:14px;--r-sm:10px;
 }
-:root[data-persona="同伴"]{--p1:#34d399;--p2:#22d3ee;--pgrad:linear-gradient(135deg,#34d399,#22d3ee);--glow1:rgba(52,211,153,.16);--glow2:rgba(34,211,238,.12)}
-:root[data-persona="恋人"]{--p1:#f472b6;--p2:#c084fc;--pgrad:linear-gradient(135deg,#f472b6,#c084fc);--glow1:rgba(244,114,182,.17);--glow2:rgba(192,132,252,.14)}
-:root[data-skin="夜航"]{--bg:#06110e;--bg2:#0a1a15;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.08);--glow1:rgba(45,212,170,.14);--glow2:rgba(56,189,248,.11)}
-:root[data-skin="糖纸"]{--bg:#120a15;--bg2:#1b0f20;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--glow1:rgba(244,114,182,.15);--glow2:rgba(192,132,252,.13)}
+:root[data-persona="同伴"]{--p1:#34d399;--p2:#22d3ee;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));--glow1:rgba(52,211,153,.16);--glow2:rgba(34,211,238,.12)}
+:root[data-persona="恋人"]{--p1:#f472b6;--p2:#c084fc;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));--glow1:rgba(244,114,182,.17);--glow2:rgba(192,132,252,.14)}
+:root[data-skin="夜航"]{--bg:#06110e;--bg2:#0a1a15;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.08);--glow1:rgba(45,212,170,.14);--glow2:rgba(56,189,248,.11);--p1:#2dd4aa;--p2:#38bdf8;--amber:#7dd3fc}
+:root[data-skin="糖纸"]{--bg:#120a15;--bg2:#1b0f20;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--glow1:rgba(244,114,182,.15);--glow2:rgba(192,132,252,.13);--p1:#f472b6;--p2:#c084fc;--amber:#fda4d0}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%}
 body{
@@ -27,6 +27,7 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 /* 氛围光 */
+.skin-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .8s ease;filter:blur(1px) saturate(1.15);mix-blend-mode:screen}
 .aura{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .aura::before,.aura::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(60px);transition:background 1s}
 .aura::before{background:var(--glow1);top:-30vmax;left:-20vmax;animation:drift1 26s ease-in-out infinite alternate}
@@ -252,17 +253,25 @@ body{
 .mm-leaf::before{content:"";position:absolute;left:6px;top:11px;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
 
 /* 皮肤主题（8 款） */
-:root[data-skin="机甲"]{--bg:#0a0d18;--bg2:#0e1220;--panel:rgba(60,80,180,.07);--panel-strong:rgba(70,95,210,.14);--line:rgba(90,130,255,.2);--glow1:rgba(34,211,238,.18);--glow2:rgba(167,139,250,.14)}
-:root[data-skin="晨雾"]{--bg:#12141a;--bg2:#181b23;--panel:rgba(255,255,255,.05);--panel-strong:rgba(255,255,255,.08);--line:rgba(255,255,255,.1);--glow1:rgba(200,205,220,.14);--glow2:rgba(160,170,200,.1)}
-:root[data-skin="熔岩"]{--bg:#170a0a;--bg2:#1f0e0e;--panel:rgba(255,120,60,.06);--panel-strong:rgba(255,110,50,.12);--line:rgba(255,130,70,.2);--glow1:rgba(255,90,30,.2);--glow2:rgba(200,50,20,.14)}
-:root[data-skin="极光"]{--bg:#06120f;--bg2:#0a1c16;--panel:rgba(52,211,153,.06);--panel-strong:rgba(52,211,153,.12);--line:rgba(52,211,153,.2);--glow1:rgba(52,211,153,.22);--glow2:rgba(34,211,238,.16)}
-:root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14)}
+:root[data-skin="机甲"]{--bg:#0a0d18;--bg2:#0e1220;--panel:rgba(60,80,180,.07);--panel-strong:rgba(70,95,210,.14);--line:rgba(90,130,255,.2);--glow1:rgba(34,211,238,.18);--glow2:rgba(167,139,250,.14);--p1:#22d3ee;--p2:#a78bfa;--amber:#67e8f9}
+:root[data-skin="晨雾"]{--bg:#12141a;--bg2:#181b23;--panel:rgba(255,255,255,.05);--panel-strong:rgba(255,255,255,.08);--line:rgba(255,255,255,.1);--glow1:rgba(200,205,220,.14);--glow2:rgba(160,170,200,.1);--p1:#a8b3c8;--p2:#8b95ad;--amber:#cbd5e1}
+:root[data-skin="熔岩"]{--bg:#170a0a;--bg2:#1f0e0e;--panel:rgba(255,120,60,.06);--panel-strong:rgba(255,110,50,.12);--line:rgba(255,130,70,.2);--glow1:rgba(255,90,30,.2);--glow2:rgba(200,50,20,.14);--p1:#ff6a2b;--p2:#ffb03a;--amber:#ffb03a}
+:root[data-skin="极光"]{--bg:#06120f;--bg2:#0a1c16;--panel:rgba(52,211,153,.06);--panel-strong:rgba(52,211,153,.12);--line:rgba(52,211,153,.2);--glow1:rgba(52,211,153,.22);--glow2:rgba(34,211,238,.16);--p1:#34d399;--p2:#22d3ee;--amber:#6ee7b7}
+:root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
 
 /* 皮肤选择器：点击弹出网格 */
 .skin-popover{position:fixed;top:64px;right:16px;z-index:50;display:none;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px;background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .skin-popover.show{display:grid}
 .skin-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:var(--r-sm);background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;transition:all .2s;font-size:11px;color:var(--dim)}
 .skin-item:hover{transform:translateY(-2px);border-color:var(--p1)}
+.skin-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;border-radius:10px;border:1px solid transparent;transition:.18s;cursor:pointer}
+.skin-item:hover{border-color:var(--line);background:rgba(255,255,255,.04)}
+.skin-item.on{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 14%,transparent)}
+.skin-nm{font-size:11px;font-weight:600}
+.skin-tier{font-size:9px;font-weight:700;letter-spacing:.5px;opacity:.9}
+.skin-lock{font-size:9px;color:var(--faint)}
+/* 传世级：金色描边呼吸 */
+.skin-item[style*="#fbbf24"].on{box-shadow:0 0 16px rgba(251,191,36,.5)}
 .skin-item.locked{cursor:not-allowed;position:relative}
 .skin-item.locked .skin-swatch{opacity:.55;filter:grayscale(.3)}
 .skin-item.locked::after{content:"🔒";position:absolute;top:6px;right:8px;font-size:10px;opacity:.8}
@@ -345,6 +354,7 @@ body{
 </style>
 </head>
 <body>
+<div class="skin-bg" id="skinBg"></div>
 <div class="aura"></div>
 
 <!-- 新手引导 -->
@@ -551,16 +561,44 @@ function AI_AVATAR(){
   return persona==='先生' ? '/assets/teacher.png' : '/assets/buddy.png';
 }
 // 皮肤池：8 款全风格，完成验证随机掉落
+// 皮肤池：4 档稀有度，权重越低越难获得（越华丽越稀有）
+const SKIN_TIERS = {
+  common:    {label:'素色', color:'#94a3b8', weight:30},
+  fine:      {label:'雅致', color:'#5b8cff', weight:14},
+  exquisite: {label:'华彩', color:'#a78bfa', weight:5},
+  legendary: {label:'传世', color:'#fbbf24', weight:1},
+};
 const SKIN_POOL = [
-  {k:'书斋', name:'书斋', desc:'墨蓝学究风'},
-  {k:'夜航', name:'夜航', desc:'深海萤火风'},
-  {k:'糖纸', name:'糖纸', desc:'粉紫甜梦风'},
-  {k:'机甲', name:'机甲', desc:'赛博霓虹风'},
-  {k:'晨雾', name:'晨雾', desc:'奶灰极简风'},
-  {k:'熔岩', name:'熔岩', desc:'暗红燃尽风'},
-  {k:'极光', name:'极光', desc:'青绿极光风'},
-  {k:'鎏金', name:'鎏金', desc:'黑金奢华风'},
+  {k:'晨雾', name:'晨雾', desc:'奶灰极简风', tier:'common'},
+  {k:'书斋', name:'书斋', desc:'墨蓝学究风', tier:'common'},
+  {k:'夜航', name:'夜航', desc:'深海萤火风', tier:'fine'},
+  {k:'糖纸', name:'糖纸', desc:'粉紫甜梦风', tier:'fine'},
+  {k:'极光', name:'极光', desc:'青绿极光流彩', tier:'exquisite', bg:'/assets/skins/jiguang.png'},
+  {k:'机甲', name:'机甲', desc:'赛博霓虹脉冲', tier:'exquisite', bg:'/assets/skins/jijia.png'},
+  {k:'熔岩', name:'熔岩', desc:'暗红岩浆涌动', tier:'legendary', bg:'/assets/skins/rongyan.png'},
+  {k:'鎏金', name:'鎏金', desc:'黑金流沙奢华', tier:'legendary', bg:'/assets/skins/liujin.png'},
 ];
+
+// 加权随机掉落：等级越高，高档皮肤权重越大（体现"修炼越深，机缘越好"）
+function rollSkinDrop(){
+  const locked = SKIN_POOL.filter(x=>!skinUnlocked[x.k]);
+  if(!locked.length) return null;
+  // 等级加成：每级让稀有皮肤权重 +12%
+  const lvBonus = 1 + Math.max(0, (level-3)) * 0.12;
+  const weights = locked.map(x=>{
+    let w = SKIN_TIERS[x.tier].weight;
+    if(x.tier==='legendary') w *= lvBonus;
+    else if(x.tier==='exquisite') w *= Math.sqrt(lvBonus);
+    return w;
+  });
+  const total = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random()*total;
+  for(let i=0;i<locked.length;i++){
+    r -= weights[i];
+    if(r<=0) return locked[i];
+  }
+  return locked[locked.length-1];
+}
 let skinUnlocked = {};
 function skinById(k){ return SKIN_POOL.find(x=>x.k===k); }
 const NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
@@ -677,7 +715,7 @@ function treeSVG(){
     nodes+=`<g class="node-core">
       ${isLit?`<circle class="pulse-ring" cx="${x}" cy="${y}" r="12" fill="none" stroke="var(--green)" stroke-width="2"/>`:''}
       ${isLit?`<circle cx="${x}" cy="${y}" r="${(n==='费曼学习法'?10:7)+7}" fill="var(--green)" opacity=".12"/>`:''}
-      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${isLit?(n==='费曼学习法'?13:10):(n==='费曼学习法'?10:7)}" stroke-width="${isLit?2:1.5}" ${!isLit&&n==='费曼学习法'?'stroke="var(--p1)" stroke-dasharray="3 2"':''} opacity="${isLit?1:(n==='费曼学习法'?0.9:0.55)}" ${isLit?'style="animation:nodeGrow .5s cubic-bezier(.175,.885,.32,1.275)"':''}/>
+      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${isLit?(n==='费曼学习法'?13:10):(n==='费曼学习法'?10:7)}" stroke-width="${isLit?2:1}" ${!isLit?'stroke="rgba(255,255,255,.18)"':''} opacity="${isLit?1:(n==='费曼学习法'?0.9:0.55)}" ${isLit?'style="animation:nodeGrow .5s cubic-bezier(.175,.885,.32,1.275)"':''}/>
       <text class="node-lbl${isLit?' lit':''}" x="${x}" y="${y+26}" text-anchor="middle" ${isLit?'style="font-weight:700"':''}>${n}</text>
     </g>`;
   }
@@ -915,12 +953,24 @@ async function setPersona(p){
 function renderSkinPop(){
   const pop = document.getElementById('skinPop');
   pop.innerHTML = '';
-  SKIN_POOL.forEach(sk=>{
+  // 按稀有度从低到高排序，越稀有越靠后（视觉上形成梯度）
+  const order = {common:0, fine:1, exquisite:2, legendary:3};
+  const sorted = [...SKIN_POOL].sort((a,b)=>order[a.tier]-order[b.tier]);
+  sorted.forEach(sk=>{
     const unlocked = !!skinUnlocked[sk.k];
+    const T = SKIN_TIERS[sk.tier];
     const it = el('div','skin-item'+(unlocked?'':' locked')+(skin===sk.k?' on':''));
-    it.innerHTML = `<div class="skin-swatch" data-c="${sk.k}"></div><span>${sk.name}</span>${unlocked?'':'<span style="font-size:9px;color:var(--amber)">待掉落</span>'}`;
+    it.style.setProperty('--tier', T.color);
+    it.innerHTML = `
+      <div class="skin-swatch" data-c="${sk.k}"></div>
+      <span class="skin-nm">${sk.name}</span>
+      <span class="skin-tier" style="color:${T.color}">${T.label}</span>
+      ${unlocked?'':'<span class="skin-lock">待掉落</span>'}`;
     it.onclick = ()=>{
-      if(!unlocked){ aiSay(`「${sk.name}」还未解锁——每完成一篇验证，随机掉落一款皮肤。`,450); return; }
+      if(!unlocked){
+        aiSay(`「${sk.name}」· ${T.label}还没解锁。完成验证随机掉落——越华丽的越难出。`,450);
+        return;
+      }
       setSkin(sk.k);
       renderSkinPop();
       toggleSkinPop();
@@ -942,6 +992,11 @@ function setSkin(k){
   }
   skin=k;
   document.documentElement.dataset.skin=k;
+  const bgLayer = document.getElementById('skinBg');
+  if(bgLayer){
+    if(sk.bg){ bgLayer.style.backgroundImage = 'url("'+sk.bg+'")'; bgLayer.style.opacity = '0.22'; }
+    else { bgLayer.style.backgroundImage = 'none'; bgLayer.style.opacity = '0'; }
+  }
   document.querySelectorAll('.skin-dot').forEach(d=>d.classList.toggle('on',d.dataset.k===k));
   saveState();
 }
@@ -1397,11 +1452,13 @@ async function send(){
     ], false, previewRare, ()=>{
       lightNode(d.tree_name || '费曼学习法');
       // 每完成一篇验证：随机掉落一款未解锁皮肤
-      const locked = SKIN_POOL.filter(x=>!skinUnlocked[x.k]);
-      if(locked.length){
-        const drop = locked[Math.floor(Math.random()*locked.length)];
+      const drop = rollSkinDrop();
+      if(drop){
         skinUnlocked[drop.k] = true;
-        aiSay(`🎨 随机掉落新皮肤「${drop.name}」（${drop.desc}）！右上角圆点切换。`,800);
+        const T = SKIN_TIERS[drop.tier];
+        const rareWord = drop.tier==='legendary' ? '✨ 传世级皮肤！' : drop.tier==='exquisite' ? '🌟 华彩皮肤！' : '🎨 新皮肤';
+        aiSay(`${rareWord}「${drop.name}」· ${T.label}（${drop.desc}）已解锁，右上角圆点切换。`,800);
+        renderSkinPop();
       }
       addCard((d.tree_name||'费曼学习法'), [
         '<b>原文锚点</b>：第'+(d.quote_para||3)+'段「'+esc((d.quote||'').slice(0,36))+'…」',
