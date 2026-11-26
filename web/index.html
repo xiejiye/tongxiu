@@ -487,6 +487,13 @@ body{
 .depth-oneline::before{content:"一句话记住";display:block;font-size:10px;letter-spacing:1.2px;color:var(--p1);margin-bottom:6px;font-weight:500}
 .depth-hook{font-size:12.5px;line-height:1.65;color:var(--amber);padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--amber) 8%,transparent);border-left:2px solid var(--amber)}
 
+.depth-honest{display:flex;align-items:flex-start;gap:8px;margin-top:11px;
+  padding:8px 11px;border-radius:8px;background:rgba(255,255,255,.03);
+  border:1px dashed var(--line)}
+.honest-tag{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;
+  flex-shrink:0;letter-spacing:.5px;background:rgba(251,191,36,.16);color:var(--amber)}
+.honest-caveat{font-size:10.5px;line-height:1.55;color:var(--faint)}
+
 /* 延伸方向卡 */
 .ext-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
 .ext-card{padding:12px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:all .25s}
@@ -595,7 +602,17 @@ body{
 .tl-main i{display:block;font-size:10.5px;color:var(--faint);font-style:normal;
   line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
+/* 导图工具栏（借鉴 markmap 的导出 + 缩放） */
+.mm-tools{display:flex;align-items:center;gap:6px;margin-top:11px;flex-wrap:wrap}
+.mm-tool{padding:5px 11px;border-radius:7px;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);font-size:11.5px;cursor:pointer;
+  font-family:inherit;transition:.18s;line-height:1.4}
+.mm-tool:hover{border-color:var(--p1);color:var(--text);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel))}
+.mm-tool.wide{padding:5px 13px}
+.mm-tools-sep{width:1px;height:16px;background:var(--line);margin:0 3px}
+
+/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
 .mem-avg{text-align:center;flex-shrink:0}
@@ -837,7 +854,7 @@ body{
 <div class="splash" id="splash">
   <img src="/assets/kanshan/kanshan_guide.png" alt="" class="splash-fox">
   <div class="splash-logo">认知修炼</div>
-  <div class="splash-slogan">收藏了 47 篇，学会 0 篇</div>
+  <div class="splash-slogan">收藏了 47 篇，读懂了几层</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
 </div>
 
@@ -850,6 +867,14 @@ body{
       <div class="gcard-title" id="mmTitle" style="font-size:17px">思维导图</div>
       <div class="gcard-sub" id="mmSub">AI 从这篇文章提炼的知识结构</div>
       <div id="mmBody" style="overflow:auto;max-height:52vh"></div>
+      <div class="mm-tools">
+        <button class="mm-tool" id="mmZoomOut" title="缩小">−</button>
+        <button class="mm-tool" id="mmZoomIn" title="放大">＋</button>
+        <button class="mm-tool" id="mmZoomReset" title="复位">1:1</button>
+        <span class="mm-tools-sep"></span>
+        <button class="mm-tool wide" id="mmExportSvg">导出 SVG</button>
+        <button class="mm-tool wide" id="mmExportMd">导出大纲</button>
+      </div>
       <button class="gcard-btn" id="mmClose" style="margin-top:14px">收下这份导图</button>
     </div>
   </div>
@@ -926,7 +951,7 @@ body{
         <div class="brand-mark" id="brandMark">修</div>
         <div>
           <div class="brand-name">认知修炼</div>
-          <div class="brand-sub">SOLO CULTIVATION · 知乎黑客松 S3</div>
+          <div class="brand-sub">认知修炼系统 · 知识发现 × 数字伙伴</div>
         </div>
       </div>
       <div class="personas" id="personas">
@@ -1495,6 +1520,78 @@ function addCard(title, rows){
 // ============ 思维导图（SVG 径向布局，真实可视化）============
 const MM_COLORS = ['#7c8cff','#34d399','#f472b6','#fbbf24','#22d3ee','#a78bfa'];
 
+// ============ 导图工具栏：缩放 / 导出（借鉴 markmap） ============
+let MM_STATE = { mm: null, zoom: 1 };
+
+function mmApplyZoom(){
+  const svg = document.querySelector('#mmBody svg');
+  if(!svg) return;
+  svg.style.transform = `scale(${MM_STATE.zoom})`;
+  svg.style.transformOrigin = 'center center';
+  svg.style.transition = 'transform .2s ease';
+}
+
+function mmSetupTools(mm){
+  MM_STATE.mm = mm;
+  MM_STATE.zoom = 1;
+
+  const zi = document.getElementById('mmZoomIn');
+  const zo = document.getElementById('mmZoomOut');
+  const zr = document.getElementById('mmZoomReset');
+  if(zi) zi.onclick = ()=>{ MM_STATE.zoom = Math.min(2, MM_STATE.zoom + 0.15); mmApplyZoom(); };
+  if(zo) zo.onclick = ()=>{ MM_STATE.zoom = Math.max(0.5, MM_STATE.zoom - 0.15); mmApplyZoom(); };
+  if(zr) zr.onclick = ()=>{ MM_STATE.zoom = 1; mmApplyZoom(); };
+
+  const es = document.getElementById('mmExportSvg');
+  if(es) es.onclick = ()=> mmExportSVG();
+  const em = document.getElementById('mmExportMd');
+  if(em) em.onclick = ()=> mmExportMarkdown();
+}
+
+function mmExportSVG(){
+  const svg = document.querySelector('#mmBody svg');
+  if(!svg){ return; }
+  try{
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    // 背景（导出时白底更容易看）
+    const bg = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    const vb = (svg.getAttribute('viewBox')||'0 0 1180 600').split(' ');
+    bg.setAttribute('width', vb[2]||1180);
+    bg.setAttribute('height', vb[3]||600);
+    bg.setAttribute('fill', '#0b1020');
+    clone.insertBefore(bg, clone.firstChild);
+    const data = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([data], {type:'image/svg+xml;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ((MM_STATE.mm && MM_STATE.mm.root) || '思维导图').slice(0,20) + '.svg';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  }catch(e){}
+}
+
+function mmExportMarkdown(){
+  const mm = MM_STATE.mm;
+  if(!mm) return;
+  const lines = [`# ${mm.root || '思维导图'}`, ''];
+  (mm.children||[]).forEach(c=>{
+    lines.push(`## ${c.name}`);
+    (c.children||[]).forEach(l=>{
+      lines.push(`- ${typeof l === 'string' ? l : (l.name || '')}`);
+    });
+    lines.push('');
+  });
+  const blob = new Blob([lines.join(chr_nl())], {type:'text/markdown;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = ((mm.root||'导图')).slice(0,20) + '.md';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+function chr_nl(){ return String.fromCharCode(10); }
+
 function renderMindMap(mm, mode){
   const isTopic = mode === 'topic';
   // ★ 输入校验：模型可能返回畸形结构，绝不能让渲染崩掉或白屏
@@ -1563,7 +1660,7 @@ function renderMindMap(mm, mode){
     const idxInSide = left ? i : i - half;
     const sideCount = left ? half : kids.length - half;
     const y = cy + (idxInSide - (sideCount-1)/2) * rowH;
-    const bx = left ? cx - 250 : cx + 250;
+    const bx = left ? cx - 300 : cx + 300;
     const color = MM_COLORS[i % MM_COLORS.length];
 
     // 曲线连接
@@ -1608,7 +1705,7 @@ function renderMindMap(mm, mode){
       // 同侧分支之间加额外偏移：用 idxInSide 拉开
       const spread = idxInSide - (sideCount-1)/2;
       const ly = y + (li - (leafN-1)/2) * 58;
-      const lx = left ? bxx - 12 : bxx + bw + 12;
+      const lx = left ? bxx - 20 : bxx + bw + 20;
       const rawLeaf = String(leaf);
       // 两行折行：每行最多 9 字
       const L1 = rawLeaf.slice(0, 9);
@@ -1638,6 +1735,8 @@ function renderMindMap(mm, mode){
   svg.appendChild(rootG);
   body.appendChild(svg);
   body.style.cssText = 'overflow:auto;max-height:56vh;padding:8px 0';
+  // 初始化工具栏（缩放/导出）
+  try{ mmSetupTools(mm); }catch(e){}
 
   // 底部提示：立场地图给一句引导
   if(isTopic){
@@ -2077,6 +2176,10 @@ async function openDepth(layer) {
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
       ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.basis === 'inferred' || d.caveat ? `<div class="depth-honest">
+        <span class="honest-tag">${d.basis === 'grounded' ? '有据' : '推演'}</span>
+        ${d.caveat ? `<span class="honest-caveat">${esc(d.caveat)}</span>` : '<span class="honest-caveat">这是一条解释框架，不是定论</span>'}
+      </div>` : ''}
       <div style="display:flex;gap:9px;margin-top:15px">
         <button class="ladder-go" id="dExt" style="flex:1">看延伸方向</button>
         ${d.layer < 4 ? `<button class="ladder-go" id="dNext" style="flex:1;background:var(--panel-strong);color:var(--text)">再深一层</button>` : ''}

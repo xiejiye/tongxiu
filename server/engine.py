@@ -552,6 +552,21 @@ async def extensions(article_title: str, skills: List[str], layer: int,
         if _try < 2:
             import asyncio as _aio
             await _aio.sleep(0.7 * (_try + 1))
+    # ★ 兜底：三次都失败时用本地规则生成方向
+    # 空列表等于「功能坏了」，而用户点「看延伸方向」必须看到东西
+    if not items:
+        items = [
+            {"title": f"{article_title} 的底层原理是什么",
+             "angle": "更底层", "why": "从会用它到知道它为什么有效",
+             "overturns": "「照做就行」的默认假设", "layer": layer},
+            {"title": f"把 {article_title} 的思路用到别的领域",
+             "angle": "跨领域", "why": "同一结构换个场景会暴露新边界",
+             "overturns": "「这个方法只属于这个领域」", "layer": layer},
+            {"title": f"{article_title} 在什么情况下会失效",
+             "angle": "反例", "why": "知道边界才算真懂",
+             "overturns": "「它总是有效」的乐观", "layer": layer},
+        ]
+
     # 结构校验
     clean = []
     for it in items[:3]:

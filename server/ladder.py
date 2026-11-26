@@ -127,7 +127,13 @@ def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None
     if prior_knowledge:
         prior = f"\n\n这个读者已经知道：{'、'.join(prior_knowledge[:5])}"
 
-    return f"""你要为话题「{topic}」写第 {layer} 层解读：{lay['name']}——{lay['desc']}。{prior}
+    _hon = HONESTY_RULES.get(layer, ("", ""))
+    _hon_txt = ""
+    if _hon[0]:
+        _hon_txt = (chr(10) + chr(10) + "【诚实性硬要求】" + chr(10)
+                    + "· " + _hon[0] + chr(10) + "· " + _hon[1])
+
+    return f"""你要为话题「{topic}」写第 {layer} 层解读：{lay['name']}——{lay['desc']}。{prior}{_hon_txt}
 
 【硬性要求】
 1. 开头必须指出「只看到上一层的人，会漏掉什么」——这是认知失调的触发器
@@ -144,7 +150,22 @@ def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None
 "insight":"这一层的核心结构（150-250字，要能当一句话记住）",
 "evidence":"一个具体例子或反例（60-100字）",
 "hook":"下一层的悬念（一句话，不能剧透）",
-"one_line":"把这一层浓缩成一句能复述的话"}}"""
+"one_line":"把这一层浓缩成一句能复述的话",
+"confidence":"high|medium|low —— 这条结构有多少实证支撑？",
+"basis":"grounded|inferred —— grounded=有具体研究/案例/数据支撑；inferred=这是推演，未被验证",
+"caveat":"这条结构可能在什么情况下不成立（20字内，没有就说'未评估'）"}}"""
+
+
+# ★ 诚实性约束：越深的层越容易变成武断断言
+HONESTY_RULES = {
+    3: ("这一层涉及跨系统结构，允许推演，但必须标出边界。",
+        "禁止把推演说成定论。如果这条结构只在某些条件下成立，必须写进 caveat。"),
+    4: ("这一层要推翻旧认知，是最容易变成武断断言的地方。",
+        "硬性要求：① 必须明确这是「一种解释框架」而非真理；"
+        "② basis 只能是 inferred（范式级洞察几乎不可能有直接实证）；"
+        "③ caveat 必须写出反例或适用边界，不能写「未评估」；"
+        "④ 不许使用「本质是」「真相是」「无非是」这类断言句式。"),
+}
 
 
 def validate_depth_result(d: Dict) -> Dict:
@@ -165,6 +186,38 @@ def validate_depth_result(d: Dict) -> Dict:
     if not out["hook"]:
         out["hook"] = ("再往上一层，你会发现这条结构本身也有前提；"
                        "那个前提才是它什么时候会失效的答案。")
+
+    # ★ 诚实性：范式层几乎不可能有直接实证，不许它冒充定论
+    lv = d.get("layer")
+    try:
+        lv = int(lv)
+    except (TypeError, ValueError):
+        lv = 1
+    out["confidence"] = (d.get("confidence") or "").strip().lower()
+    out["basis"] = (d.get("basis") or "").strip().lower()
+    out["caveat"] = (d.get("caveat") or "").strip()
+
+    if lv >= 4:
+        # L4 强制：这是解释框架，不是真理
+        if out["basis"] != "inferred":
+            out["basis"] = "inferred"
+        if out["confidence"] == "high":
+            out["confidence"] = "medium"
+        if not out["caveat"] or out["caveat"] in ("未评估", "无"):
+            out["caveat"] = "这是推演框架，未被直接验证；具体到个人可能不成立"
+    if not out["basis"]:
+        out["basis"] = "inferred"
+    if not out["confidence"]:
+        out["confidence"] = "medium"
+
+    # 断言句式过滤：把「本质是」类的绝对化表述降级
+    ABSOLUTE = ("本质是", "真相是", "无非是", "说到底就是", "其实就是个")
+    if any(a in out["insight"] for a in ABSOLUTE):
+        out["insight"] = out["insight"].replace("本质是", "可以理解为")
+        out["insight"] = out["insight"].replace("真相是", "一种解释是")
+        out["insight"] = out["insight"].replace("无非是", "可以看成")
+        out["insight"] = out["insight"].replace("说到底就是", "在这个框架下是")
+        out["insight"] = out["insight"].replace("其实就是个", "可以看作")
     return out
 
 
