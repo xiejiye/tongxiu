@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-同修 · 知乎 OAuth 与用户数据层
+修炼系统 · 知乎 OAuth 与用户数据层
 - 完整实现 Authorization Code Flow（配置模板，凭证到位即用）
 - Mock 演示账号兜底：预置真实感收藏夹数据，评委无需登录即可体验
 """

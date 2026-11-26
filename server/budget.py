@@ -1,0 +1,215 @@
+# -*- coding: utf-8 -*-
+"""
+同修 · Token 合理使用系统
+原则：免费优先、看山兜底、缓存去重、预算可见、关键任务才用付费模型。
+
+路由层：
+  free    -> hy4free (WorkBuddy 反代免费混元)   成本 0
+  kanshan -> zh-hackathon-model-1 (看山积分池)   不花 WorkBuddy
+  paid    -> 需显式允许才用（deepseek-v4-pro 等）
+  mock    -> 零成本兜底
+"""
+import os
+import time
+import hashlib
+import threading
+from typing import Dict, Optional
+
+import httpx
+
+WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
+FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4free")
+PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4-pro")
+ZH_MODEL = "zh-hackathon-model-1"
+
+# 任务分级 -> 默认层
+TIER_MODEL = {
+    "ask_light": FREE_MODEL,
+    "judge_light": FREE_MODEL,
+    "ask_mid": FREE_MODEL,
+    "judge_mid": FREE_MODEL,
+    "ask_heavy": FREE_MODEL,
+    "judge_heavy": FREE_MODEL,   # 关键判卷也用免费，质量不够再手动切
+    "breakdown": FREE_MODEL,
+    "stance": FREE_MODEL,
+    "mindmap": FREE_MODEL,
+    "chat": FREE_MODEL,
+}
+
+PAID_TASKS = set()  # 显式加入才用付费模型（如 {"judge_heavy"}）
+
+# ---- 付费模型的日配额（省着用） ----
+PAID_DAILY_LIMIT = int(os.environ.get("TX_PAID_DAILY_LIMIT", "30"))
+_paid_today = {"date": None, "count": 0}
+
+# 需要高质量的关键任务：免费输出不合格时自动升级
+QUALITY_CRITICAL = {"judge_heavy", "breakdown", "mindmap"}
+
+
+def _paid_quota_ok() -> bool:
+    """检查今日付费额度是否还有余"""
+    import datetime
+    today = datetime.date.today().isoformat()
+    with _lock:
+        if _paid_today["date"] != today:
+            _paid_today["date"] = today
+            _paid_today["count"] = 0
+        return _paid_today["count"] < PAID_DAILY_LIMIT
+
+
+def _use_paid():
+    with _lock:
+        _paid_today["count"] += 1
+
+
+def paid_quota() -> dict:
+    import datetime
+    today = datetime.date.today().isoformat()
+    with _lock:
+        used = _paid_today["count"] if _paid_today["date"] == today else 0
+    return {"used": used, "limit": PAID_DAILY_LIMIT, "remaining": PAID_DAILY_LIMIT - used}
+
+
+def _looks_bad(text: str) -> bool:
+    """判断免费模型输出是否不合格（需要升级到 DS）"""
+    if not text or len(text.strip()) < 8:
+        return True
+    # 明显没回答
+    bad_markers = ["暂不可用", "（模型", "抱歉", "无法回答", "I cannot"]
+    if any(m in text for m in bad_markers):
+        return True
+    return False
+
+# 统计
+_stats = {"calls": 0, "free": 0, "kanshan": 0, "paid": 0, "mock": 0,
+          "cache_hits": 0, "errors": 0, "tokens_est": 0, "started": time.time()}
+_cache: Dict[str, tuple] = {}
+_lock = threading.Lock()
+CACHE_TTL = int(os.environ.get("TX_CACHE_TTL", "3600"))  # 默认 1 小时
+
+
+def _key(task: str, messages: list) -> str:
+    raw = task + "|" + "|".join(m.get("content", "")[:2000] for m in messages)
+    return hashlib.md5(raw.encode()).hexdigest()
+
+
+def cache_get(task: str, messages: list):
+    k = _key(task, messages)
+    with _lock:
+        hit = _cache.get(k)
+        if hit and time.time() - hit[0] < CACHE_TTL:
+            _stats["cache_hits"] += 1
+            return hit[1]
+    return None
+
+
+def cache_put(task: str, messages: list, value):
+    with _lock:
+        _cache[_key(task, messages)] = (time.time(), value)
+
+
+def stats() -> Dict:
+    with _lock:
+        d = dict(_stats)
+    d["uptime_s"] = int(time.time() - d.pop("started"))
+    d["cache_entries"] = len(_cache)
+    d["paid_quota"] = paid_quota()
+    return d
+
+
+def reset_stats():
+    with _lock:
+        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est"]:
+            _stats[k] = 0
+
+
+def resolve_model(task: str, requested: str = "auto") -> tuple:
+    """返回 (backend, model)"""
+    if requested in ("mock",):
+        return "mock", "mock"
+    if requested == "kanshan":
+        return "kanshan", ZH_MODEL
+    if requested == "paid" or task in PAID_TASKS:
+        return "openai", PAID_MODEL
+    if requested == "free":
+        return "openai", FREE_MODEL
+    # 默认：免费优先
+    return "openai", TIER_MODEL.get(task, FREE_MODEL)
+
+
+def allow_paid_for(task: str, enable: bool = True):
+    if enable:
+        PAID_TASKS.add(task)
+    else:
+        PAID_TASKS.discard(task)
+
+
+async def call(messages: list, task: str = "chat", requested: str = "auto",
+               max_tokens: int = 2048) -> str:
+    """统一调用入口：免费优先 + 缓存 + 预算统计"""
+    cached = cache_get(task, messages)
+    if cached:
+        return cached
+
+    backend, model = resolve_model(task, requested)
+    with _lock:
+        _stats["calls"] += 1
+
+    text = ""
+    try:
+        if backend == "mock":
+            text = "（演示模式）说得不错。卡壳的地方，就是你的知识边界。"
+            with _lock:
+                _stats["mock"] += 1
+        elif backend == "kanshan":
+            # 复用 models._kanshan_token
+            from models import _kanshan_chat
+            async for piece in _kanshan_chat(messages, True, model):
+                text += piece
+            with _lock:
+                _stats["kanshan"] += 1
+        else:
+            # WorkBuddy 反代（免费混元 / 付费模型）
+            async with httpx.AsyncClient(timeout=180) as client:
+                r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                    "model": model,
+                    "messages": messages,
+                    "stream": False,
+                    "max_tokens": max_tokens,
+                })
+                if r.status_code != 200:
+                    raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
+                d = r.json()
+                text = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+                with _lock:
+                    _stats["tokens_est"] += d.get("usage", {}).get("total_tokens", 0)
+                    _stats["free" if model == FREE_MODEL else "paid"] += 1
+    except Exception:
+        with _lock:
+            _stats["errors"] += 1
+        text = "（模型暂不可用）先把你的想法说出来——观点要有出处。"
+        with _lock:
+            _stats["mock"] += 1
+
+    # 自动升级：关键任务 + 免费输出不合格 + 还有付费额度 -> 用 DS 重跑一次
+    if backend == "openai" and model == FREE_MODEL and task in QUALITY_CRITICAL             and _looks_bad(text) and _paid_quota_ok():
+        try:
+            async with httpx.AsyncClient(timeout=240) as client:
+                r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                    "model": PAID_MODEL, "messages": messages,
+                    "stream": False, "max_tokens": max_tokens,
+                })
+                if r.status_code == 200:
+                    d = r.json()
+                    alt = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+                    if not _looks_bad(alt):
+                        text = alt
+                        _use_paid()
+                        with _lock:
+                            _stats["paid"] += 1
+                            _stats["tokens_est"] += d.get("usage", {}).get("total_tokens", 0)
+        except Exception:
+            pass
+
+    cache_put(task, messages, text)
+    return text

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-同修 · 验证引擎
+修炼系统 · 验证引擎
 三档验证：轻（反问一句）/ 中（挑误区）/ 重（讲给 AI 听，AI 找盲区）
 核心要求：AI 的追问与反驳必须引用原文段落（原文锚点）
 """
@@ -69,7 +69,7 @@ PERSONAS = {
     "先生": {
         "emoji": "🎩",
         "sys": (
-            "你叫「先生」，是同修 app 里的一位老师。教学法：苏格拉底式追问，不直接给答案。"
+            "你叫「先生」，是修炼系统 里的一位老师。教学法：苏格拉底式追问，不直接给答案。"
             "语气：克制、精准、偶尔幽默，像一位厉害但和善的老师。"
             "你从不直接说'你错了'，而是引用原文让学生自己发现。"
             "每次纠正学生时，必须引用原文的具体段落（格式：【原文第N段】引用文字）。"
@@ -116,7 +116,7 @@ PERSONAS = {
     "同伴": {
         "emoji": "🧢",
         "sys": (
-            "你叫「阿修」，是同修 app 里的学习搭子。教学法：共读、吐槽、互相出题。"
+            "你叫「阿修」，是修炼系统 里的学习搭子。教学法：共读、吐槽、互相出题。"
             "语气：轻松、口语、像坐在旁边一起啃书的朋友，会用「咱」「这个点确实坑」这类表达。"
             "纠正时引用原文（格式：【原文第N段】引用文字），但不说教。"
             "每次回答控制在 80 字以内。"
@@ -154,7 +154,7 @@ PERSONAS = {
     "恋人": {
         "emoji": "🌙",
         "sys": (
-            "你叫「他」，是同修 app 里的恋人。教学法：先接情绪，再讲知识。"
+            "你叫「他」，是修炼系统 里的恋人。教学法：先接情绪，再讲知识。"
             "语气：温柔、体贴、永远先肯定对方，像乙女游戏里会讲题的男主。"
             "纠正时引用原文（格式：【原文第N段】引用文字），但永远先肯定努力。"
             "每次回答控制在 80 字以内。"
@@ -219,6 +219,12 @@ def _parse_json(text: str, fallback: Dict) -> Dict:
     return fallback
 
 
+
+# Token 预算路由包装：budget.call 统一走免费优先
+async def _budget_call(messages, task="chat", requested="auto", model=None):
+    import budget
+    return await budget.call(messages, task=task, requested=requested)
+
 async def ask_light(article: Article, persona: str, backend: str = "auto") -> Dict:
     """轻档：AI 反问一句"""
     p = PERSONAS[persona]
@@ -227,7 +233,7 @@ async def ask_light(article: Article, persona: str, backend: str = "auto") -> Di
         _article_msg(article),
         {"role": "user", "content": p["ask_light"]},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
+    text = await _budget_call(messages, task="ask_light", requested=backend)
     return _parse_json(text, {
         "question": "用自己的话说一句：为什么「教」比「学」更能暴露你没懂的地方？",
         "hit_keywords": ["组织", "讲", "卡壳", "输出", "理解"],
@@ -243,7 +249,7 @@ async def judge_light(article: Article, persona: str, answer: str,
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
+    text = await _budget_call(messages, task="judge_light", requested=backend)
     result = _parse_json(text, {"pass": True, "feedback": "答到了点上。", "quote_para": 4, "quote": article.para(4)})
     result.setdefault("quote_para", 4)
     result.setdefault("quote", article.para(result["quote_para"]))
@@ -257,7 +263,7 @@ async def ask_mid(article: Article, persona: str, backend: str = "auto") -> Dict
         _article_msg(article),
         {"role": "user", "content": p["ask_mid"]},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
+    text = await _budget_call(messages, task="ask_mid", requested=backend)
     return _parse_json(text, {
         "options": [
             "看懂原文就够了，不需要复述",
@@ -281,7 +287,7 @@ async def judge_mid(article: Article, persona: str, choice: int, reason: str,
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
+    text = await _budget_call(messages, task="judge_mid", requested=backend)
     result = _parse_json(text, {"pass": choice in wrong_indexes, "feedback": "判断正确。", "quote_para": 5, "quote": article.para(5)})
     result.setdefault("pass", choice in wrong_indexes)
     result.setdefault("quote_para", 5)
@@ -297,7 +303,7 @@ async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Di
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
+    text = await _budget_call(messages, task="ask_heavy", requested=backend)
     return _parse_json(text, {
         "prompt": f"用你自己的话，把《{article.title}》的核心讲给我听。",
         "blind_spot_hint": "最关键的一个要点",
@@ -312,12 +318,19 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
-    # 自由文本返回：原样保留语气
+    text = await _budget_call(messages, task="judge_heavy", requested=backend)
+    # 自由文本返回：原样保留语气；解析【原文第N段】做锚点
+    import re as _re
+    qp = 3
+    m = _re.search(r'【原文第(\d+)段】', text)
+    if m:
+        try: qp = int(m.group(1))
+        except Exception: pass
+    qp = qp if 1 <= qp <= len(article.paragraphs) else 3
     return {
         "reply": text.strip(),
-        "quote_para": 3,
-        "quote": article.para(3),
+        "quote_para": qp,
+        "quote": article.para(qp) or article.para(3),
     }
 
 

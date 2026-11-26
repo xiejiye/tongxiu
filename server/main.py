@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""同修 · FastAPI 服务"""
+"""修炼系统 · FastAPI 服务"""
 import asyncio
 from typing import Dict, List, Optional
 
@@ -14,7 +14,7 @@ from engine import (DEMO_ARTICLE, DEMO_ARTICLE_2, CATEGORY_TAGS,
                     judge_mid, ask_heavy, judge_heavy)
 from models import chat_stream
 
-app = FastAPI(title="同修", version="0.1.0")
+app = FastAPI(title="修炼系统", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -159,9 +159,9 @@ async def gen_mindmap(body: Dict):
 文章标题：{a.title}
 文章内容：
 {a.content}"""
-    text = await chat_once([
+    text = await budget.call([
         {"role":"user","content":prompt},
-    ], backend=body.get("backend","kanshan"))
+    ], task="mindmap", requested=body.get("backend","auto"))
     # 解析 JSON（容错）
     import json as _j, re as _re
     try:
@@ -293,7 +293,7 @@ async def breakdown(body: Dict):
 输出 JSON：{{"background":"...","stances":[{{"name":"立场名","summary":"一句话","source":"来源站点"}}],"question":"选择立场的问题"}}
 """
     try:
-        text = await chat_once([{"role": "user", "content": prompt}], backend=body.get("backend", "kanshan"))
+        text = await budget.call([{"role": "user", "content": prompt}], task="breakdown", requested=body.get("backend", "auto"))
         import re as _re, json as _j
         st, en = text.find("{"), text.rfind("}")
         breakdown = _j.loads(text[st:en+1]) if st != -1 and en > st else None
@@ -345,9 +345,7 @@ async def stance_judge(body: Dict):
 你的任务：继续苏格拉底式追问。不要重复之前的问题，往更深处挖——他到底是在讲「事实」还是在讲「感受」？他说的每句话有没有依据？逼他引用具体来源或承认这是价值观选择。
 用 80 字以内，直接说人话。"""
     try:
-        reply = await chat_once([{"role": "user", "content": prompt}],
-                                model="zh-hackathon-model-1",
-                                backend=body.get("backend", "kanshan"))
+        reply = await budget.call([{"role": "user", "content": prompt}], task="stance", requested=body.get("backend", "auto"))
     except Exception:
         reply = "你的立场没问题。不过注意：观点要有出处——上面那些真实来源里，有没有一条能支撑你这句话？"
     return {"reply": reply.strip(), "round": round_no}
@@ -495,6 +493,27 @@ async def zhihu_pick_article(body: Dict):
     SESSION["article_meta"] = {"days_ago": days, "read_pct": pct}
     return {"ok": True, "title": art.title, "paragraphs": len(art.paragraphs)}
 
+
+
+
+# ============ Token 预算管理 ============
+import budget
+
+@app.get("/api/budget/stats")
+async def budget_stats():
+    return budget.stats()
+
+@app.post("/api/budget/reset")
+async def budget_reset():
+    budget.reset_stats()
+    return {"ok": True}
+
+@app.post("/api/budget/paid")
+async def budget_paid(body: Dict):
+    task = body.get("task", "")
+    enable = body.get("enable", True)
+    budget.allow_paid_for(task, enable)
+    return {"ok": True, "paid_tasks": sorted(budget.PAID_TASKS)}
 
 
 # 静态前端（若存在 web/）

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-同修 · 模型抽象层
+修炼系统 · 模型抽象层
 三后端：知乎直答 API / OpenAI 兼容（本地中继或任意 key）/ Mock 兜底
 """
 import os
@@ -18,7 +18,7 @@ ZHIDA_BASE = "https://developer.zhihu.com/v1/chat/completions"
 # OpenAI 兼容后端（默认指向看山工作台的本地中继，若中继不在则走其他 base_url）
 OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:8787/v1")
 OPENAI_KEY = os.environ.get("TX_OPENAI_KEY", "")
-OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "deepseek-v4-pro")
+OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "hy4free")
 
 MOCK_FALLBACK = os.environ.get("TX_MOCK_FALLBACK", "1") == "1"
 
@@ -166,6 +166,7 @@ async def _openai_chat(messages: List[Dict], stream: bool, model: Optional[str] 
         "model": m,
         "messages": messages,
         "stream": stream,
+        "max_tokens": int(os.environ.get("TX_OPENAI_MAX_TOKENS", "2048")),
     }
     async with httpx.AsyncClient(timeout=180) as client:
         if stream:
@@ -239,7 +240,9 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
                     yield piece
                 return
             elif b == "openai":
-                async for piece in _openai_chat(messages, True, model):
+                # 看山专属模型名(zh-*)在 WorkBuddy 反代上不存在，统一映射到免费混元
+                om = model if not model.startswith("zh-") else OPENAI_MODEL
+                async for piece in _openai_chat(messages, True, om):
                     yield piece
                 return
             elif b == "mock":

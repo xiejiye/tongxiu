@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-同修 · 知乎 OAuth 接入（收藏夹真实数据）
+修炼系统 · 知乎 OAuth 接入（收藏夹真实数据）
 按官方 hackathon-oauth.md + oauth.md + user-api.md 实现。
 App ID/Key 从赛事页面获取（12.05 提交开启后）；未配置时走 Mock 收藏夹。
 """

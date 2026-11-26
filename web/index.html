@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>同修 · 收藏夹是坟场，技能树是资产</title>
+<title>修炼系统 · 收藏夹是坟场，技能树是资产</title>
 <style>
 :root{
   --bg:#080b14;--bg2:#0c1120;
@@ -182,9 +182,12 @@ body{
 .lv-info .t{font-size:13px;font-weight:650}
 .lv-info .d{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.5}
 /* 技能卡列表 */
-.skillcard{padding:13px 15px;border-radius:var(--r-md);background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 10%,transparent),color-mix(in srgb,var(--p2) 6%,transparent));border:1px solid color-mix(in srgb,var(--p1) 24%,transparent)}
+.skillcard{position:relative;padding:15px 15px 13px;border-radius:var(--r-md);background:linear-gradient(160deg,color-mix(in srgb,var(--p1) 8%,transparent),var(--panel));border:1px solid var(--line);transition:all .3s}
+.skillcard:hover{transform:translateY(-2px)}
+.card-rare{position:absolute;top:-8px;right:12px;font-size:10px;font-weight:700;padding:2px 10px;border-radius:999px;color:#fff;letter-spacing:1px}
+.card-stars{font-size:13px;letter-spacing:2px;margin-bottom:6px}
 .skillcard .t{font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px}
-.skillcard .t .badge-mini{font-size:9.5px;padding:2px 7px;border-radius:999px;background:var(--pgrad);color:#fff}
+.skillcard .t .badge-mini{font-size:9.5px;padding:2px 7px;border-radius:999px;color:#fff}
 .skillcard .row{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:5px}
 .skillcard .row b{color:var(--green)}
 .empty-hint{font-size:12px;color:var(--faint);text-align:center;padding:18px 0;border:1px dashed var(--line);border-radius:var(--r-md)}
@@ -236,6 +239,30 @@ body{
 .mm-head .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .mm-leaf{font-size:12px;color:var(--dim);padding:4px 0 4px 16px;position:relative;line-height:1.5}
 .mm-leaf::before{content:"";position:absolute;left:6px;top:11px;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+
+/* 皮肤主题（8 款） */
+:root[data-skin="机甲"]{--bg:#0a0d18;--bg2:#0e1220;--panel:rgba(60,80,180,.07);--panel-strong:rgba(70,95,210,.14);--line:rgba(90,130,255,.2);--glow1:rgba(34,211,238,.18);--glow2:rgba(167,139,250,.14)}
+:root[data-skin="晨雾"]{--bg:#12141a;--bg2:#181b23;--panel:rgba(255,255,255,.05);--panel-strong:rgba(255,255,255,.08);--line:rgba(255,255,255,.1);--glow1:rgba(200,205,220,.14);--glow2:rgba(160,170,200,.1)}
+:root[data-skin="熔岩"]{--bg:#170a0a;--bg2:#1f0e0e;--panel:rgba(255,120,60,.06);--panel-strong:rgba(255,110,50,.12);--line:rgba(255,130,70,.2);--glow1:rgba(255,90,30,.2);--glow2:rgba(200,50,20,.14)}
+:root[data-skin="极光"]{--bg:#06120f;--bg2:#0a1c16;--panel:rgba(52,211,153,.06);--panel-strong:rgba(52,211,153,.12);--line:rgba(52,211,153,.2);--glow1:rgba(52,211,153,.22);--glow2:rgba(34,211,238,.16)}
+:root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14)}
+
+/* 皮肤选择器：点击弹出网格 */
+.skin-popover{position:fixed;top:64px;right:16px;z-index:50;display:none;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px;background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.skin-popover.show{display:grid}
+.skin-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:var(--r-sm);background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;transition:all .2s;font-size:11px;color:var(--dim)}
+.skin-item:hover{transform:translateY(-2px);border-color:var(--p1)}
+.skin-item.locked{opacity:.4;cursor:not-allowed}
+.skin-item.on{border-color:var(--p1);box-shadow:0 0 0 1px var(--p1)}
+.skin-swatch{width:26px;height:26px;border-radius:8px}
+.skin-swatch[data-c="书斋"]{background:linear-gradient(135deg,#7c8cff,#a78bfa)}
+.skin-swatch[data-c="夜航"]{background:linear-gradient(135deg,#34d399,#22d3ee)}
+.skin-swatch[data-c="糖纸"]{background:linear-gradient(135deg,#f472b6,#c084fc)}
+.skin-swatch[data-c="机甲"]{background:linear-gradient(135deg,#22d3ee,#7c3aed)}
+.skin-swatch[data-c="晨雾"]{background:linear-gradient(135deg,#c8cddc,#a0aac8)}
+.skin-swatch[data-c="熔岩"]{background:linear-gradient(135deg,#ff5a1e,#c83214)}
+.skin-swatch[data-c="极光"]{background:linear-gradient(135deg,#34d399,#22d3ee)}
+.skin-swatch[data-c="鎏金"]{background:linear-gradient(135deg,#fbbf24,#8a6414)}
 
 /* 恋人性别选择 */
 .gender-pick{display:flex;gap:10px;margin-top:8px;max-width:340px}
@@ -310,7 +337,7 @@ body{
   <div class="gcard" style="max-width:min(420px,90vw)">
     <div class="gcard-inner" style="text-align:left">
       <div class="gcard-ribbon">30 秒上手</div>
-      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到同修</div>
+      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到修炼系统</div>
       <div class="gcard-sub" id="guideSub" style="text-align:left">把知乎收藏夹，变成你的技能树</div>
       <div class="gcard-rows" id="guideRows"></div>
       <div style="display:flex;gap:10px">
@@ -323,7 +350,7 @@ body{
 
 <!-- Splash -->
 <div class="splash" id="splash">
-  <div class="splash-logo">同修</div>
+  <div class="splash-logo">修炼系统</div>
   <div class="splash-slogan">收藏夹是坟场 · 技能树是资产</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
 </div>
@@ -364,7 +391,7 @@ body{
       <div class="brand">
         <div class="brand-mark" id="brandMark">修</div>
         <div>
-          <div class="brand-name">同修</div>
+          <div class="brand-name">修炼系统</div>
           <div class="brand-sub">TONGXIU · 知乎黑客松 S3</div>
         </div>
       </div>
@@ -374,11 +401,13 @@ body{
         <button class="persona" data-p="恋人">恋人</button>
       </div>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
-      <div class="skins" title="切换皮肤">
+      <div class="skins" title="切换皮肤" onclick="toggleSkinPop()" style="cursor:pointer">
         <span class="skin-dot on" data-k="书斋"></span>
         <span class="skin-dot" data-k="夜航"></span>
         <span class="skin-dot" data-k="糖纸"></span>
+        <span style="font-size:10px;color:var(--faint);margin-left:2px">+5</span>
       </div>
+      <div class="skin-popover" id="skinPop"></div>
     </div>
     <div class="msgs" id="msgs"></div>
     <div class="interrupt" id="interrupt" onclick="doInterrupt()">
@@ -421,6 +450,10 @@ body{
       <h3>技能树</h3>
       <div class="tree-wrap" id="treeWrap"></div>
       <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
+    </div>
+    <div class="side-sec">
+      <h3>学习轨迹</h3>
+      <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
     </div>
     <div class="side-sec">
       <h3>技能卡</h3>
@@ -501,7 +534,19 @@ function AI_AVATAR(){
   if(persona==='恋人') return (loverGender==='girl') ? '/assets/lover_girl.png' : '/assets/lover_boy.png';
   return persona==='先生' ? '/assets/teacher.png' : '/assets/buddy.png';
 }
-let skinUnlocked = {'书斋':true, '夜航':false, '糖纸':false};
+// 皮肤池：8 款全风格，完成验证随机掉落
+const SKIN_POOL = [
+  {k:'书斋', name:'书斋', desc:'墨蓝学究风'},
+  {k:'夜航', name:'夜航', desc:'深海萤火风'},
+  {k:'糖纸', name:'糖纸', desc:'粉紫甜梦风'},
+  {k:'机甲', name:'机甲', desc:'赛博霓虹风'},
+  {k:'晨雾', name:'晨雾', desc:'奶灰极简风'},
+  {k:'熔岩', name:'熔岩', desc:'暗红燃尽风'},
+  {k:'极光', name:'极光', desc:'青绿极光风'},
+  {k:'鎏金', name:'鎏金', desc:'黑金奢华风'},
+];
+let skinUnlocked = {};
+function skinById(k){ return SKIN_POOL.find(x=>x.k===k); }
 const NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
 const $ = s => document.querySelector(s);
 const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
@@ -676,25 +721,53 @@ function updateXP(gain){
     if(leveled){
       // 升级送会员
       showCardOverlay('恭喜升到 Lv.'+level, [
-        '<b>会员权益</b>30 天「同修会员」已到账',
+        '<b>会员权益</b>30 天「修炼系统会员」已到账',
         '<b>新能力</b>解锁「请先生讲一篇新文」',
         '<b>新皮肤</b>「夜航」「糖纸」可随时切换',
       ], ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700), true);
     }
   }
 }
+const RARITIES = [
+  {name:'凡品', color:'#8b94b5', glow:'rgba(139,148,181,.4)', stars:1},
+  {name:'精修', color:'#4ade80', glow:'rgba(74,222,128,.5)', stars:2},
+  {name:'罕见', color:'#5b8cff', glow:'rgba(91,140,255,.55)', stars:3},
+  {name:'史诗', color:'#a78bfa', glow:'rgba(167,139,250,.6)', stars:4},
+  {name:'传说', color:'#fbbf24', glow:'rgba(251,191,36,.7)', stars:5},
+];
+function cardRarity(){
+  // 稀有度按已持有卡数递增概率：第一张必凡品，之后逐步解锁高稀有
+  const n = document.querySelectorAll('.skillcard').length;
+  const r = Math.random();
+  if(n===0) return 0;
+  if(n===1) return r<0.7?0:1;
+  if(n===2) return r<0.5?1:(r<0.8?0:2);
+  if(n===3) return r<0.35?2:(r<0.65?1:(r<0.9?0:3));
+  return r<0.2?4:(r<0.45?3:(r<0.7?2:1));
+}
+function starRow(rare){
+  const full='★'.repeat(rare+1), empty='☆'.repeat(4-rare);
+  return `<div class="card-stars" style="color:${RARITIES[rare].color}">${full}${empty}</div>`;
+}
 function addCard(title, rows){
-  const mk = rows => {
+  const rare = cardRarity();
+  const R = RARITIES[rare];
+  const mk = () => {
     const c = el('div','skillcard');
-    c.innerHTML = `<div class="t">${esc(title)}<span class="badge-mini">已掌握</span></div>`+
-      rows.map(r=>`<div class="row">${r}</div>`).join('');
+    c.style.borderColor = R.color;
+    c.style.boxShadow = `0 0 20px ${R.glow}`;
+    c.innerHTML = `
+      <div class="card-rare" style="background:${R.color};box-shadow:0 0 12px ${R.glow}">${R.name}</div>
+      ${starRow(rare)}
+      <div class="t">${esc(title)}<span class="badge-mini" style="background:${R.color}">已掌握</span></div>
+      ${rows.map(r=>`<div class="row">${r}</div>`).join('')}`;
     return c;
   };
   const holder=$('#cards');
   if(holder.querySelector('.empty-hint')) holder.innerHTML='';
-  holder.appendChild(mk(rows));
+  holder.appendChild(mk());
   const mh=$('#cardsM');
-  if(mh){ if(mh.querySelector('.empty-hint')) mh.innerHTML=''; mh.appendChild(mk(rows)); }
+  if(mh){ if(mh.querySelector('.empty-hint')) mh.innerHTML=''; mh.appendChild(mk()); }
 }
 
 // ============ 思维导图 ============
@@ -724,13 +797,18 @@ const MM_COLORS = ['#7c8cff','#34d399','#f472b6','#fbbf24','#22d3ee'];
 
 // ============ 新手引导 ============
 const GUIDE_STEPS = [
-  {t:'这里不生产答案', s:'同修不是又一个 AI 问答——它把你收藏的文章变成「你的理解」，让 AI 验证你真的学会了。'},
+  {t:'这里不生产答案', s:'修炼系统不是又一个 AI 问答——它把你收藏的文章变成「你的理解」，让 AI 验证你真的学会了。'},
   {t:'三档验证', s:'AI 讲完后会考你：① 一句话答反问 ② 找出误区 ③ 用自己的话复述。答错会引用原文反驳。'},
   {t:'验证通过 → 技能卡', s:'每通过一篇文章，获得一张技能卡（原文锚点 + 你的理解 + AI 指出的盲区），点亮技能树节点。'},
   {t:'三种人格', s:'先生（苏格拉底式追问）/ 同伴（搭子共读）/ 恋人（乙游式陪伴+语音）。随时切换，同一篇文三种讲法。'},
   {t:'从哪开始', s:'打开后先选「从收藏夹学」或「从知乎热榜学」，然后跟着 AI 走完一遍，你就全懂了。'},
 ];
 let guideIdx = 0;
+function initSkins(){
+  if(Object.keys(skinUnlocked).length===0){
+    skinUnlocked['书斋'] = true;
+  }
+}
 function showGuide(){
   if(localStorage.getItem('tx_guided')) return;
   const step = GUIDE_STEPS[guideIdx];
@@ -797,9 +875,32 @@ async function setPersona(p){
   card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}"><div class="lover-name">${charInfo.name} <span>${charInfo.tag}</span></div>`;
   b2.appendChild(card2);
 }
+function renderSkinPop(){
+  const pop = document.getElementById('skinPop');
+  pop.innerHTML = '';
+  SKIN_POOL.forEach(sk=>{
+    const unlocked = !!skinUnlocked[sk.k];
+    const it = el('div','skin-item'+(unlocked?'':' locked')+(skin===sk.k?' on':''));
+    it.innerHTML = `<div class="skin-swatch" data-c="${sk.k}"></div><span>${sk.name}</span>${unlocked?'':'<span style="font-size:9px;color:var(--faint)">未解锁</span>'}`;
+    it.onclick = ()=>{
+      if(!unlocked){ aiSay(`「${sk.name}」还未解锁——每完成一篇验证，随机掉落一款皮肤。`,450); return; }
+      setSkin(sk.k);
+      renderSkinPop();
+      toggleSkinPop();
+    };
+    pop.appendChild(it);
+  });
+}
+function toggleSkinPop(){
+  const pop = document.getElementById('skinPop');
+  renderSkinPop();
+  pop.classList.toggle('show');
+}
 function setSkin(k){
+  const sk = skinById(k);
+  if(!sk) return;
   if(!skinUnlocked[k]){
-    aiSay(`「${k}」皮肤还未解锁——完成一篇验证就能解锁新皮肤。`,450);
+    aiSay(`「${sk.name}」还未解锁——完成一篇验证就能随机解锁新皮肤。`,450);
     return;
   }
   skin=k;
@@ -905,11 +1006,13 @@ INP_KEY_BOUND = false;
 function bindEnter(){
   if(!window.INP_KEY_BOUND){
     window.INP_KEY_BOUND = true;
-    INP.addEventListener('keydown', e=>{ if(e.key==='Enter' && !INP.disabled){ e.preventDefault(); send(); } });
+    const input = document.getElementById('inp');
+    input.addEventListener('keydown', e=>{ if(e.key==='Enter' && !input.disabled){ e.preventDefault(); send(); } });
   }
 }
 async function main(){
   bindEnter();
+  initSkins();
   // 恢复持久化状态
   const saved = loadState();
   if(saved){
@@ -1252,10 +1355,12 @@ async function send(){
       '<b>AI 指出的盲区</b>'+esc((d.blind_spot||'').length>56?(d.blind_spot||'').slice(0,56)+'…':(d.blind_spot||'')),
     ], ()=>{
       lightNode(d.tree_name || '费曼学习法');
-      // 每完成一篇验证解锁一个皮肤
-      const lockOrder=['夜航','糖纸'];
-      for(const k of lockOrder){
-        if(!skinUnlocked[k]){ skinUnlocked[k]=true; aiSay(`🎨 解锁了新皮肤「${k}」！右上角圆点可以切换。`,700); break; }
+      // 每完成一篇验证：随机掉落一款未解锁皮肤
+      const locked = SKIN_POOL.filter(x=>!skinUnlocked[x.k]);
+      if(locked.length){
+        const drop = locked[Math.floor(Math.random()*locked.length)];
+        skinUnlocked[drop.k] = true;
+        aiSay(`🎨 随机掉落新皮肤「${drop.name}」（${drop.desc}）！右上角圆点切换。`,800);
       }
       addCard((d.tree_name||'费曼学习法'), [
         '<b>原文锚点</b>：第'+(d.quote_para||3)+'段「'+esc((d.quote||'').slice(0,36))+'…」',

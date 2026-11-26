@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""同修 · 评委视角端到端测试（真实模型全链路）"""
+"""修炼系统 · 评委视角端到端测试（真实模型全链路）"""
 import httpx
 import time
 import json
@@ -126,7 +126,7 @@ def test_personas():
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("同修 · 评委视角 E2E 测试")
+    print("修炼系统 · 评委视角 E2E 测试")
     print("=" * 60)
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
