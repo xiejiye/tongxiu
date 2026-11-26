@@ -1176,6 +1176,24 @@ const MM_COLORS = ['#7c8cff','#34d399','#f472b6','#fbbf24','#22d3ee','#a78bfa'];
 
 function renderMindMap(mm, mode){
   const isTopic = mode === 'topic';
+  // ★ 输入校验：模型可能返回畸形结构，绝不能让渲染崩掉或白屏
+  if(!mm || typeof mm !== 'object' || Array.isArray(mm)){
+    mm = {root: '导图生成异常', children: []};
+  }
+  if(!Array.isArray(mm.children)) mm.children = [];
+  mm.children = mm.children.filter(c => c && typeof c === 'object' && c.name);
+  if(!mm.children.length){
+    $('#mmTitle').textContent = mm.root || '思维导图';
+    $('#mmSub').textContent = '这次没提炼出可用结构';
+    const body = $('#mmBody');
+    body.innerHTML = `<div style="padding:40px 30px;text-align:center">
+      <div style="font-size:30px;margin-bottom:12px">🌫️</div>
+      <div style="font-size:12.5px;color:var(--dim);line-height:1.8">
+        这次 AI 没提炼出可用的结构。<br>再点一次「生成导图」试试，或者换一篇文章。</div></div>`;
+    $('#mmOverlay').classList.add('show');
+    $('#mmClose').onclick = ()=>$('#mmOverlay').classList.remove('show');
+    return;
+  }
   $('#mmTitle').textContent = mm.root || '思维导图';
   $('#mmSub').textContent = isTopic
     ? 'AI 把这个话题拆成了 3-4 个不同立场，每边都有自己的道理'
@@ -1566,12 +1584,15 @@ async function renderMemory(){
     holder.innerHTML = '<div class="empty-hint">记忆数据加载失败</div>';
     return;
   }
-  if(!st || !st.total){
+  if(!st || typeof st !== 'object') st = {};
+  if(!st.total || typeof st.total !== 'number'){
     holder.innerHTML = '<div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div>';
     return;
   }
 
-  const dist = st.distribution || {};
+  const dist = (st.distribution && typeof st.distribution === 'object') ? st.distribution : {};
+  if(typeof st.avg_retrievability !== 'number') st.avg_retrievability = 0;
+  if(typeof st.due !== 'number') st.due = 0;
   const bars = [
     ['fresh','记得很牢','#34d399'],
     ['ok','还记着','#5b8cff'],
@@ -1659,6 +1680,9 @@ async function showKnowledgeMap(){
     body.innerHTML = '<div style="padding:40px;text-align:center;color:var(--faint)">知识地图加载失败</div>';
     return;
   }
+  if(!d || typeof d !== 'object') d = {};
+  if(!Array.isArray(d.clusters)) d.clusters = [];
+  if(!Array.isArray(d.hubs)) d.hubs = [];
   if(!d.total_skills){
     body.innerHTML = `<div style="padding:44px 30px;text-align:center">
       <div style="font-size:34px;margin-bottom:14px">🗺️</div>
@@ -2138,7 +2162,7 @@ async function main(){
 async function startFavFlow(meta){
   src.style.display='none';
   // 拉收藏夹：优先真实（OAuth 已接通时），否则演示数据
-  let favs=[], favMode='mock';
+  let favs=[], favMode='mock', loadErr='';
   try{
     const st = await api('/api/zhihu/favorites-status');
     if(st.mode === 'real' && st.count > 0){
@@ -2146,24 +2170,57 @@ async function startFavFlow(meta){
       favs = s.favorites||[];
       favMode = 'real';
     }
-  }catch(e){}
+  }catch(e){ loadErr = '收藏夹状态查询失败：' + (e.message||''); }
   if(!favs.length){
     try{
       const s = await api('/api/zhihu/mock-session',{method:'POST'});
       favs = s.favorites||[];
-    }catch(e){}
+    }catch(e){ loadErr = '收藏夹加载失败：' + (e.message||''); }
   }
+
+  // ★ 加载失败时给明确提示 + 重试按钮，绝不假装有数据
+  if(!favs.length){
+    // 区分「网络断了」和「收藏夹真的是空的」——别误导用户
+    const isNetwork = /->|abort|Failed|NetworkError|fetch/i.test(loadErr || '');
+    const bx = await aiSay(isNetwork
+      ? '⚠️ <b>连不上服务器</b>。<br>检查一下网络，或者稍等几秒——你的修炼进度不会丢，都存在服务器上。'
+      : '收藏夹是空的。先去知乎收藏几篇，回来我再带你读。', 700);
+    const bar = el('div','opts');
+    const btnRetry = el('button','opt','<span class="num">↻</span><span>重新加载收藏夹</span>');
+    btnRetry.onclick = ()=>{ btnRetry.disabled = true; startFavFlow(meta); };
+    bar.appendChild(btnRetry);
+    const btnDemo = el('button','opt','<span class="num">✨</span><span>先用演示数据体验（5 篇预置收藏）</span>');
+    btnDemo.onclick = async ()=>{
+      btnDemo.disabled = true;
+      try{
+        const s = await api('/api/zhihu/mock-session',{method:'POST'});
+        const f2 = s.favorites||[];
+        if(f2.length){ renderFavList(f2, 'mock'); }
+        else { await aiSay('演示数据也没拉到，请稍后重试。',500); btnDemo.disabled=false; }
+      }catch(e){ await aiSay('还是连不上。你的进度都保存在服务器，网络恢复后自动同步。',600); btnDemo.disabled=false; }
+    };
+    bar.appendChild(btnDemo);
+    bx.appendChild(bar);
+    return;
+  }
+
   const srcLabel = favMode==='real' ? '你的知乎收藏夹（已授权）' : '你的收藏夹（演示数据）';
-  const b0 = await aiSay(srcLabel+'——<b class="hl-p">'+(favs.length||5)+' 篇「以后再看」</b>。挑一篇，我现在就带你读完：',700);
+  const b0 = await aiSay(srcLabel+'——<b class="hl-p">'+favs.length+' 篇「以后再看」</b>。挑一篇，我现在就带你读完：',700);
+  renderFavList(favs, favMode, b0);
+}
+
+// 渲染收藏夹列表（独立成函数，失败重试时可复用）
+function renderFavList(favs, mode, targetBubble){
+  const b = targetBubble || null;
   const list = el('div','opts');
-  const items = favs.length? favs : [];
-  items.forEach((f,i)=>{
+  (favs||[]).forEach((f,i)=>{
     const o = el('button','opt');
-    o.innerHTML = `<span class="num">${i+1}</span><span><b>《${esc(f.title||'')}》</b><br><span style="font-size:11px;color:var(--dim)">${esc(f.type||'文章')} · ${f.days_ago!=null?f.days_ago+' 天前收藏':''} · 已读 ${f.read_pct!=null?f.read_pct+'%':''}</span></span>`;
+    o.innerHTML = `<span class="num">${i+1}</span><span><b>《${esc(f.title||'')}》</b><br><span style="font-size:11px;color:var(--dim)">${esc(f.type||'文章')}${f.days_ago!=null?' · '+f.days_ago+' 天前收藏':''}${f.read_pct!=null?' · 已读 '+f.read_pct+'%':''}</span></span>`;
     o.onclick = ()=>pickFavorite(f);
     list.appendChild(o);
   });
-  b0.appendChild(list);
+  if(b) b.appendChild(list);
+  else aiSay('这是你的收藏夹——挑一篇开始：',400).then(x=>x.appendChild(list));
 }
 async function pickFavorite(f){
   try{
