@@ -503,8 +503,14 @@ body{
 
 /* 延伸方向卡 */
 .ext-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
-.ext-card{padding:12px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:all .25s}
-.ext-card:hover{border-color:color-mix(in srgb,var(--p1) 40%,transparent);transform:translateX(2px)}
+.ext-head{font-size:11.5px;color:var(--faint);margin-bottom:11px;letter-spacing:.3px}
+.ext-card{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:11px;
+  background:var(--panel);border:1px solid var(--line);cursor:pointer;
+  font-family:inherit;color:var(--fg);transition:all .25s}
+.ext-card:hover{border-color:color-mix(in srgb,var(--p1) 45%,transparent);
+  transform:translateX(2px);background:color-mix(in srgb,var(--p1) 7%,var(--panel))}
+.ext-go{margin-top:9px;font-size:11px;color:var(--p1);font-weight:600;opacity:.85}
+.ext-card:hover .ext-go{opacity:1}
 .ext-card b{display:block;font-size:13px;margin-bottom:5px;line-height:1.45}
 .ext-card .why{font-size:11.5px;color:var(--dim);line-height:1.6;margin-bottom:6px}
 .ext-card .ov{font-size:11px;color:var(--amber);line-height:1.5}
@@ -2305,22 +2311,99 @@ async function openExtensions(toLayer) {
     const items = (d.items || []);
     if (!items.length) throw new Error('这次没找到合适的方向');
 
-    let html = '<div class="ext-list">';
+    let html = `<div class="ext-head">这三个方向，点哪个我就带你往下读</div>
+      <div class="ext-list">`;
     items.forEach((it, i) => {
       const angleTag = ['换个视角','跨领域','再深一层'][i] || '延伸';
-      html += `<div class="ext-card">
+      html += `<button class="ext-card" data-i="${i}" data-title="${esc(it.title || '')}">
         <b>${esc(it.title || '')}</b>
         <div class="why"><span style="color:var(--p1)">${angleTag}</span>${it.why ? ' · ' + esc(it.why) : ''}</div>
         ${it.overturns ? `<div class="ov">${esc(it.overturns)}</div>` : ''}
-      </div>`;
+        <div class="ext-go">点这里，直接读这一层的解读 →</div>
+      </button>`;
     });
     html += '</div>';
     body.innerHTML = html;
+
+    // ★ 点击即生成「高维解读」——延伸方向不能只是标题，要能真的读下去
+    body.querySelectorAll('.ext-card').forEach(card => {
+      card.onclick = () => {
+        const t = card.dataset.title;
+        const lv = Math.min(4, (toLayer || 2) + 0);
+        if (t) openDepthForTopic(t, lv);
+      };
+    });
   } catch (e) {
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">延伸方向</div>
       <div class="depth-insight">没找到合适的（${esc(String(e.message || e))}）。<br>换个角度再试。</div>
     </div>`;
+  }
+}
+
+// 为「延伸方向」的任意主题生成高维解读
+async function openDepthForTopic(topic, layer) {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = `DEEPER · ${topic}`;
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer" id="depthStage">⟳ 正在读「${esc(topic)}」…</div>
+    <div class="depth-insight" style="color:var(--dim)">这是你刚选的那一层。往下挖。</div>
+    <div class="wait-bar"><i></i></div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  const _ds = [
+    `⟳ 正在读「${topic}」…`,
+    '⟳ 正在找你原来漏掉了什么…',
+    '⟳ 正在组织这一层的结构…',
+  ];
+  let _di = 0;
+  const _dt = setInterval(()=>{
+    _di++;
+    const el_ = document.getElementById('depthStage');
+    if(!el_ || _di >= _ds.length){ clearInterval(_dt); return; }
+    el_.textContent = _ds[_di];
+  }, 8000);
+
+  try {
+    // ★ 长标题会让模型处理变慢（实测 81s）。先压到核心概念再问，快很多
+    const shortTopic = (topic.length > 26) ? topic.slice(0, 26) : topic;
+    const d = await api('/api/ladder/depth', {method:'POST', body:{topic: shortTopic, layer}});
+    if (!d.ok) throw new Error(d.error || '生成失败');
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">${esc(topic)} · 第 ${d.layer} 层 ${esc(d.layer_name || '')}</div>
+      <div class="depth-upset">${esc(d.upset)}</div>
+      <div class="depth-insight">${esc(d.insight)}</div>
+      ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
+      ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
+      ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.basis === 'inferred' || d.caveat ? `<div class="depth-honest">
+        <span class="honest-tag">${d.basis === 'grounded' ? '有据' : '推演'}</span>
+        <span class="honest-caveat">${esc(d.caveat || '这是一条解释框架，不是定论')}</span>
+      </div>` : ''}
+      <div style="display:flex;gap:9px;margin-top:15px">
+        <button class="ladder-go" id="dtExt" style="flex:1">继续延伸</button>
+        ${d.layer < 4 ? `<button class="ladder-go" id="dtNext" style="flex:1;background:var(--panel-strong);color:var(--text)">再深一层</button>` : ''}
+      </div>
+    </div>`;
+    const nx = document.getElementById('dtNext');
+    if (nx) nx.onclick = () => openDepthForTopic(topic, Math.min(4, (d.layer||1)+1));
+    const ex = document.getElementById('dtExt');
+    if (ex) ex.onclick = () => openExtensions((d.layer||1)+1);
+    try { loadOpenLoops(); } catch(e) {}
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">${esc(topic)}</div>
+      <div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(String(e.message||e))}</span></div>
+      <button class="ladder-go" id="dtRetry" style="margin-top:14px">重试</button>
+    </div>`;
+    const r = document.getElementById('dtRetry');
+    if (r) r.onclick = () => openDepthForTopic(topic, layer);
   }
 }
 

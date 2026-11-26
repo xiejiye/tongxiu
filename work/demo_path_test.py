@@ -116,7 +116,9 @@ def main():
                 depth = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if depth and "正在往下挖" not in depth and "正在拆解" not in depth:
+            if depth and ("漏掉" in depth or "失调" in depth):
+                break
+            if depth and "⟳" not in depth and "正在" not in depth and len(depth) > 150:
                 break
         cost = time.time() - t0
         ok = ("漏掉" in depth or "失调" in depth) and len(depth) > 150
@@ -136,7 +138,10 @@ def main():
                 chain = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if chain and "正在你学过的文章之间找结构" not in chain:
+            # 等待态会渐进换文案（正在比对骨架/正在验证），不能只排一个词
+            if chain and "其实是同一件事" in chain:
+                break
+            if chain and "⟳" not in chain and "正在" not in chain and len(chain) > 60:
                 break
         cost = time.time() - t0
         ok = "其实是同一件事" in chain or "同一件" in chain
@@ -154,13 +159,60 @@ def main():
                 gaps = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if gaps and "正在找你的盲区" not in gaps:
+            if gaps and "你现在" in gaps and "补上后" in gaps:
+                break
+            if gaps and "⟳" not in gaps and "正在" not in gaps and len(gaps) > 60:
                 break
         cost = time.time() - t0
         ok = "你现在" in gaps and "补上后" in gaps
         step("认知缺口有前后对比", ok, cost, gaps.replace(chr(10), " ")[:80])
         pg.evaluate("document.getElementById('depthClose').click()")
         pg.wait_for_timeout(800)
+
+        # ---------- 6.5 延伸方向 → 点进去读高维解读 ----------
+        t0 = time.time()
+        pg.evaluate("openExtensions(3)")
+        ext_ok = False
+        ext_detail = ""
+        for _ in range(25):
+            pg.wait_for_timeout(2000)
+            try:
+                n = pg.locator(".ext-card").count()
+            except Exception:
+                continue
+            if n:
+                ext_ok = True
+                ext_detail = pg.locator(".ext-card").first.inner_text()[:60].replace(chr(10), " ")
+                break
+        step("延伸方向有 3 个角度", ext_ok, time.time() - t0, ext_detail)
+
+        if ext_ok:
+            # 点第一个，看能不能真的生成高维解读
+            t0 = time.time()
+            pg.locator(".ext-card").first.click()
+            deep = ""
+            for _ in range(40):
+                pg.wait_for_timeout(2000)
+                try:
+                    deep = pg.locator("#depthBody").inner_text()
+                except Exception:
+                    continue
+                # 判定：正文完整（含洞察 + 足够长）就停
+                if deep and "漏掉" in deep and len(deep) > 150:
+                    break
+            # 稳定后再读一次：避免读到渲染中的半成品
+            pg.wait_for_timeout(600)
+            try:
+                deep = pg.locator("#depthBody").inner_text()
+            except Exception:
+                pass
+            cost = time.time() - t0
+            ok = ("漏掉" in deep) and len(deep) > 150
+            step("点延伸能读到高维解读", ok, cost, deep.replace(chr(10), " ")[:70])
+            if cost > 45:
+                issue(f"延伸解读 {cost:.0f}s，超过 45s")
+            pg.evaluate("document.getElementById('depthClose').click()")
+            pg.wait_for_timeout(800)
 
         # ---------- 7. 成长轨迹 ----------
         t0 = time.time()
@@ -190,7 +242,9 @@ def main():
                 badges = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if badges and "正在核对你的思维方式" not in badges:
+            if badges and ("思维方式" in badges or "差一点" in badges):
+                break
+            if badges and "⟳" not in badges and "正在" not in badges and len(badges) > 40:
                 break
         cost = time.time() - t0
         ok = "思维方式" in badges or "差一点" in badges

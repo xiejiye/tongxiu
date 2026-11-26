@@ -238,9 +238,11 @@ def _parse_json(text: str, fallback: Dict) -> Dict:
 
 
 # Token 预算路由包装：budget.call 统一走免费优先
-async def _budget_call(messages, task="chat", requested="auto", model=None):
+async def _budget_call(messages, task="chat", requested="auto", model=None,
+                       max_tokens=2048):
     import budget
-    return await budget.call(messages, task=task, requested=requested)
+    return await budget.call(messages, task=task, requested=requested,
+                             max_tokens=max_tokens)
 
 async def ask_light(article: Article, persona: str, backend: str = "auto") -> Dict:
     """轻档：AI 反问一句"""
@@ -491,15 +493,21 @@ async def depth_read(topic: str, layer: int, prior: List[str] = None,
     text = ""
     _best = {}
     for _try in range(3):
-        _t = await _budget_call(messages, task="depth_read", requested=_req)
+        # 深度解读要输出 5 个字段，2048 会被截断（实测 insight 断在半句）
+        _t = await _budget_call(messages, task="depth_read", requested=_req,
+                                max_tokens=3072)
         if _t and len(_t.strip()) > 40:
             _d = _parse_json(_t, {})
             if not (isinstance(_d, dict) and _d.get("insight")):
                 _d = ladder_salvage.salvage_depth(_t)
-            if _d.get("insight"):
+            # 完整性判据：insight 是核心，但 one_line 缺失说明输出被截断
+            # （实测 2048 token 时 insight 断在半句、one_line 为空）
+            if _d.get("insight") and len(_d.get("insight", "")) >= 60:
                 text = _t
                 _best = _d
-                break
+                # 有 one_line 才算完整，否则再试一次
+                if _d.get("one_line"):
+                    break
             if not _best.get("insight"):
                 _best = _d
                 text = _t
@@ -532,11 +540,21 @@ async def extensions(article_title: str, skills: List[str], layer: int,
         {"role": "user", "content": prompt},
     ]
     import insight as _ins
+    # 延伸方向也是高认知价值功能，值得用好模型（快 + 准）
+    _req = backend
+    if backend in ("auto", None):
+        try:
+            import budget as _bd
+            if _bd._paid_quota_ok():
+                _req = "paid"
+        except Exception:
+            pass
+
     # 重试：延伸方向是「会不会点下一步」的关键，空了整块功能就废
     text = ""
     items = []
     for _try in range(3):
-        text = await _budget_call(messages, task="extensions", requested=backend)
+        text = await _budget_call(messages, task="extensions", requested=_req)
         d = _ins.salvage_json(text)          # 带截断修复，比只抓编号列表强
         items = d.get("items") or []
         if items:
@@ -605,7 +623,7 @@ async def insight_chain(learned: List[Dict], backend: str = "auto") -> Dict:
 
     text = ""
     for _try in range(2):
-        text = await _budget_call(messages, task="insight_chain", requested=_req)
+        text = await _budget_call(messages, task="insight_chain", requested=_req, max_tokens=2048)
         if text and len(text.strip()) > 60:
             d = _ins.salvage_json(text)
             if d.get("shared_structure"):
