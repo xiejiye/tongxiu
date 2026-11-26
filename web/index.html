@@ -457,7 +457,7 @@ body{
           <div class="num"><b id="lvl">3</b><span>LV</span></div>
         </div>
         <div class="lv-info">
-          <div class="t">修行者 · 第 3 阶</div>
+          <div class="t">修行者 · 第 <span id="lvlTier">3</span> 阶</div>
           <div class="d" id="lvDesc">再点亮 <b style="color:var(--amber)" id="xpRemain">40</b> 经验，解锁「请先生讲一篇新文」</div>
         </div>
       </div>
@@ -717,6 +717,8 @@ function loadState(){
     const d = JSON.parse(localStorage.getItem('tx_state')||'null');
     if(!d) return;
     xp = d.xp||120; level = d.level||3;
+    // 进位（防止存档里 xp 溢出）
+    while(xp>=160){ xp-=160; level++; }
     if(d.skin) skin=d.skin;
     if(d.persona) persona=d.persona;
     if(d.loverGender) loverGender=d.loverGender;
@@ -732,9 +734,11 @@ function updateXP(gain){
     let leveled=false;
     while(xp>=160){xp-=160;level++;leveled=true;}
     const arc=document.getElementById('lvArc');
-    if(arc) arc.style.strokeDashoffset = 176-(xp/160*176);
+    if(arc) arc.style.strokeDashoffset = 176-(Math.min(xp,160)/160*176);
     $('#lvl').textContent=level;
-    $('#xpRemain').textContent=160-xp;
+    const tierEl2=document.getElementById('lvlTier');
+    if(tierEl2) tierEl2.textContent=level;
+    $('#xpRemain').textContent=Math.max(0,160-xp);
     saveState();
     if(leveled){
       // 升级送会员
@@ -1057,9 +1061,12 @@ async function main(){
       document.getElementById('cards').innerHTML = saved.cards;
     }
     const arc=document.getElementById('lvArc');
-    if(arc) arc.style.strokeDashoffset = 176-(xp/160*176);
+    if(arc) arc.style.strokeDashoffset = 176-(Math.min(xp,160)/160*176);
     $('#lvl').textContent=level;
-    $('#xpRemain').textContent=160-xp;
+    const tierEl=document.getElementById('lvlTier');
+    if(tierEl) tierEl.textContent=level;
+    const remain=Math.max(0,160-xp);
+    $('#xpRemain').textContent=remain;
   }
   // 侧栏 & 移动页初始化
   renderTrees();
