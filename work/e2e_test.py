@@ -113,6 +113,42 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("经验满自动升级")
+def test_level_up():
+    """后端必须真正升级（曾发现 level 永远停在 3 的 bug）"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-lv-{int(_t.time())}"}
+    lv0 = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()["level"]
+    levels = []
+    for i in range(5):
+        d = httpx.post(f"{BASE}/api/judge/heavy",
+                       json={"persona": "先生", "answer": f"第{i+1}次回答",
+                             "backend": "kanshan"}, headers=H, timeout=200).json()
+        levels.append(d.get("level"))
+        assert "xp_to_next" in d, "缺 xp_to_next 字段"
+    lv_final = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()["level"]
+    assert lv_final > lv0, f"学 5 篇后等级没升: {lv0} -> {lv_final}"
+    # 等级必须单调不降
+    assert all(levels[i] <= levels[i+1] for i in range(len(levels)-1)),         f"等级倒退: {levels}"
+    return f"Lv{lv0} → Lv{lv_final}（轨迹 {levels}）"
+
+
+@t("重复学习不污染数据")
+def test_repeat_dedup():
+    """反复学同一篇：技能/记忆卡不能重复堆积"""
+    import time as _t
+    H = {"X-Client-Id": f"e2e-dedup-{int(_t.time())}"}
+    for i in range(3):
+        httpx.post(f"{BASE}/api/judge/heavy",
+                   json={"persona": "先生", "answer": f"第{i+1}次", "backend": "kanshan"},
+                   headers=H, timeout=200)
+    km = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
+    st = httpx.get(f"{BASE}/api/review/stats", headers=H, timeout=30).json()
+    assert km["total_skills"] == 1, f"学3次同一篇应得1个技能，实际 {km['total_skills']}"
+    assert st["total"] == 1, f"记忆卡应去重为1张，实际 {st['total']}"
+    return f"3次学习 → {km['total_skills']}技能/{st['total']}记忆卡"
+
+
 @t("演示模式·一键填数")
 def test_demo_seed():
     """现场演示必须在 3 秒内准备好可展示状态"""
@@ -393,6 +429,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_level_up", "test_repeat_dedup",
                  "test_demo_seed", "test_faq",
                  "test_export", "test_system_status", "test_failover_chain",
                  "test_persistence", "test_spaced_repetition", "test_knowledge_map",

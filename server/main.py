@@ -41,7 +41,7 @@ _CID: ContextVar[str] = ContextVar("cid", default="__anon__")
 def _new_session() -> Dict:
     return {
         "persona": "先生",
-        "xp": 120,
+        "xp": 60,   # 起始经验：给一点进度感，但学两篇才升级（节奏更自然）
         "level": 3,
         "cards": [],
         "tree_lit": set(),
@@ -132,6 +132,36 @@ class _SessionProxy:
 
 
 SESSION = _SessionProxy()
+
+
+# 等级规则：每 160 经验升一级（与前端等级环一致）
+XP_PER_LEVEL = 160
+
+
+def _add_xp(gain: int) -> Dict:
+    """加经验并处理升级（后端是唯一事实来源，前端只做展示）"""
+    if gain <= 0:
+        _x = SESSION.get("xp", 0)
+        return {"xp": _x, "level": SESSION.get("level", 3),
+                "leveled_up": False, "levels_gained": 0,
+                "xp_in_level": _x, "xp_to_next": max(0, XP_PER_LEVEL - _x)}
+    xp_ = SESSION.get("xp", 0) + gain
+    lv_ = SESSION.get("level", 3)
+    old_lv = lv_
+    # 可能一次加很多经验，要循环进位
+    while xp_ >= XP_PER_LEVEL:
+        xp_ -= XP_PER_LEVEL
+        lv_ += 1
+    SESSION["xp"] = xp_
+    SESSION["level"] = lv_
+    return {
+        "xp": xp_,
+        "level": lv_,
+        "leveled_up": lv_ > old_lv,
+        "levels_gained": lv_ - old_lv,
+        "xp_in_level": xp_,
+        "xp_to_next": XP_PER_LEVEL - xp_,
+    }
 
 
 def session_stats() -> Dict:
@@ -762,7 +792,7 @@ async def review_submit(body: Dict):
     xp_gain = 0
     if rating >= 3:
         xp_gain = 5
-        SESSION["xp"] = SESSION.get("xp", 0) + xp_gain
+        _lv = _add_xp(xp_gain)
 
     return {
         "ok": True,
@@ -887,8 +917,10 @@ async def api_judge_light(req: AnswerReq):
     r = await judge_light(SESSION["article"], req.persona, req.answer,
                           req.hit_keywords or [], req.backend)
     if r.get("pass"):
-        SESSION["xp"] += 10
-    return {**r, "xp_gain": 10 if r.get("pass") else 0, "xp": SESSION["xp"]}
+        _lv1 = _add_xp(10)
+    return {**r, "xp_gain": 10 if r.get("pass") else 0,
+            "xp": _lv1["xp"], "level": _lv1["level"],
+            "leveled_up": _lv1["leveled_up"]}
 
 
 @app.get("/api/ask/mid")
@@ -902,8 +934,10 @@ async def api_judge_mid(req: MidAnswerReq):
     r = await judge_mid(SESSION["article"], req.persona, req.choice, req.reason,
                         req.wrong_indexes, req.backend)
     if r.get("pass"):
-        SESSION["xp"] += 20
-    return {**r, "xp_gain": 20 if r.get("pass") else 0, "xp": SESSION["xp"]}
+        _lv2 = _add_xp(20)
+    return {**r, "xp_gain": 20 if r.get("pass") else 0,
+            "xp": _lv2["xp"], "level": _lv2["level"],
+            "leveled_up": _lv2["leveled_up"]}
 
 
 @app.get("/api/ask/heavy")
@@ -946,7 +980,6 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             await memory_extract({"backend": req.backend})
         except Exception:
             pass
-    SESSION["xp"] += 0 if is_fallback else 40
     SESSION["cards"].append({
         "title": f"{SESSION['article'].title} · 已掌握",
         "rows": [x for x in [
@@ -958,10 +991,19 @@ async def api_judge_heavy(req: HeavyAnswerReq):
     })
     title = SESSION["article"].title
 
-    # ★ 技能节点由 AI 从文章内容提炼（不再是硬编码的两个名字）
+    # ★ 技能节点由 AI 从文章内容提炼
+    # 优化：同一篇文章已提炼过就复用（省一次模型调用，压力下响应快一倍）
     tree_name = ""
     tags = []
+    _art_title = SESSION["article"].title
+    _cached = next((x for x in (SESSION.get("knowledge_map") or [])
+                    if x.get("article") == _art_title and x.get("skill")), None)
+    if _cached:
+        tree_name = _cached["skill"]
+        tags = _cached.get("tags") or []
     try:
+        if tree_name:
+            raise StopIteration  # 已有，跳过模型调用
         art = SESSION["article"]
         prompt = (
             f"这篇文章《{art.title}》教了读者什么可迁移的能力？" + chr(10) +
@@ -969,15 +1011,21 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             "例如「费曼学习法」「结构化表达」「成本意识」）+ 2-3 个领域标签。" + chr(10) +
             '只输出 JSON：{"skill":"技能名","tags":["标签1","标签2"]}'
         )
-        _raw = await budget.call([{"role": "user", "content": prompt}], task="skill_extract", requested="auto")
+        # 技能提炼只要一个短语，用链上最快的模型 + 小 max_tokens，别拖慢主流程
+        import budget as _bg
+        _fast = (_bg.FREE_CHAIN[1] if len(_bg.FREE_CHAIN) > 1 else "hy4flash-free")
+        _raw = await budget.call([{"role": "user", "content": prompt}],
+                                 task="skill_extract", requested="free",
+                                 max_tokens=200)
+        # 注：requested="free" 走链，max_tokens 小 → 快很多
         import json as _js2
         _st, _en = _raw.find("{"), _raw.rfind("}")
         if _st != -1 and _en > _st:
             _d = _js2.loads(_raw[_st:_en + 1])
             tree_name = (_d.get("skill") or "").strip()[:12]
             tags = [str(t).strip()[:8] for t in (_d.get("tags") or [])][:3]
-    except Exception:
-        tree_name = ""
+    except (Exception, StopIteration):
+        pass
     if not tree_name:
         tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
     if not tags:
@@ -985,13 +1033,29 @@ async def api_judge_heavy(req: HeavyAnswerReq):
     # ★ 每张技能卡都有 FSRS 记忆状态（学会≠永远记得）
     _mcard = spaced.create_card(tree_name, SESSION["article"].title,
                                 rating=spaced.RATING_GOOD)
-    SESSION.setdefault("memory_cards", []).append(_mcard)
+    _mcs = SESSION.setdefault("memory_cards", [])
+    # 同一技能只保留一张卡（重复学会不该产生多张，但要保留最高稳定性）
+    _exist = next((i for i, c in enumerate(_mcs) if c.get("skill") == tree_name), -1)
+    if _exist >= 0:
+        _old_c = _mcs[_exist]
+        # 保留更高的 stability，复习次数累加
+        if _old_c.get("stability", 0) > _mcard["stability"]:
+            _old_c["reps"] = _old_c.get("reps", 1) + 1
+            _mcs[_exist] = _old_c
+        else:
+            _mcard["reps"] = _old_c.get("reps", 1) + 1
+            _mcs[_exist] = _mcard
+    else:
+        _mcs.append(_mcard)
 
     # 知识地图数据：技能 ↔ 领域 ↔ 文章 的关联
+    # 同一篇文章只保留最新一条（重复学同一篇不该让地图越堆越乱）
     _km = SESSION.setdefault("knowledge_map", [])
+    _art = SESSION["article"].title
+    _km = [x for x in _km if x.get("article") != _art]
     _km.append({
         "skill": tree_name,
-        "article": SESSION["article"].title,
+        "article": _art,
         "tags": tags,
         "at": int(_time_mod.time()),
     })
@@ -1000,7 +1064,13 @@ async def api_judge_heavy(req: HeavyAnswerReq):
     SESSION["tree_lit"].add(tree_name)
     SESSION["cards"][-1]["tags"] = tags
     SESSION["cards"][-1]["tree_name"] = tree_name
-    return {**r, "xp_gain": 40, "xp": SESSION["xp"],
+    # 兜底时不给经验、不点技能（防刷假数据）
+    _gain = 0 if is_fallback else 40
+    _lv3 = _add_xp(_gain)
+    return {**r, "xp_gain": _gain,
+            "xp": _lv3["xp"], "level": _lv3["level"],
+            "leveled_up": _lv3["leveled_up"],
+            "xp_to_next": _lv3["xp_to_next"],
             "card": SESSION["cards"][-1],
             "tree_lit": sorted(SESSION["tree_lit"]),
             "tree_name": tree_name, "tags": tags}

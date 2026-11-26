@@ -50,9 +50,23 @@ PAID_DAILY_LIMIT = int(os.environ.get("TX_PAID_DAILY_LIMIT", "30"))
 _paid_today = {"date": None, "count": 0}
 
 # 免费层熔断：连续失败达到阈值后，冷却期内直接走本地兜底（不让用户干等）
-FREE_FAIL_LIMIT = 3
-FREE_COOLDOWN = 120          # 秒
+FREE_FAIL_LIMIT = int(os.environ.get("TX_FREE_FAIL_LIMIT", "6"))
+FREE_COOLDOWN = int(os.environ.get("TX_FREE_COOLDOWN", "45"))   # 秒
 _free_fail = {"count": 0, "until": 0.0}
+
+# 看山熔断：账号异常（429/200108）时短期跳过，避免每次都白等
+KANSHAN_COOLDOWN = int(os.environ.get("TX_KANSHAN_COOLDOWN", "300"))
+_kanshan_down = {"until": 0.0, "reason": ""}
+
+
+def _kanshan_ok() -> bool:
+    return time.time() >= _kanshan_down["until"]
+
+
+def _kanshan_mark_down(reason: str = ""):
+    with _lock:
+        _kanshan_down["until"] = time.time() + KANSHAN_COOLDOWN
+        _kanshan_down["reason"] = reason[:120]
 
 
 def _free_circuit_open() -> bool:
@@ -193,12 +207,17 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             with _lock:
                 _stats["mock"] += 1
         elif backend == "kanshan":
-            # 复用 models._kanshan_token
+            if not _kanshan_ok():
+                raise RuntimeError("kanshan circuit open: " + _kanshan_down["reason"])
             from models import _kanshan_chat
-            async for piece in _kanshan_chat(messages, True, model):
-                text += piece
-            with _lock:
-                _stats["kanshan"] += 1
+            try:
+                async for piece in _kanshan_chat(messages, True, model):
+                    text += piece
+                with _lock:
+                    _stats["kanshan"] += 1
+            except Exception as _ke:
+                _kanshan_mark_down(str(_ke))
+                raise
         else:
             # 付费模型：只试一次
             if model != FREE_MODEL:
@@ -216,9 +235,10 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                         _stats["paid"] += 1
             else:
                 # 免费层：沿 failover 链依次尝试（一个挂了换下一个）
-                if _free_circuit_open():
-                    raise RuntimeError("free circuit open")
                 chain = FREE_CHAIN or [FREE_MODEL]
+                if _free_circuit_open():
+                    # 熔断期间不硬等，但也不直接放弃——试链尾（更可能还有配额）
+                    chain = chain[-2:]
                 last_err = ""
                 for _i, _m in enumerate(chain):
                     try:

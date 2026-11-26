@@ -1454,6 +1454,37 @@ async function showSystemStatus(){
   };
 }
 
+// 后端是等级的唯一事实来源：拿它返回的 xp/level 覆盖前端
+function syncLevel(d){
+  if(!d) return;
+  if(typeof d.level === 'number'){
+    const wasHigher = d.level > level;
+    level = d.level;
+    const lvEl = document.getElementById('lvl');
+    if(lvEl) lvEl.textContent = level;
+    const tierEl = document.getElementById('lvlTier');
+    if(tierEl) tierEl.textContent = level;
+    if(typeof d.xp === 'number') xp = d.xp;
+    // 等级环
+    const arc = document.getElementById('lvArc');
+    if(arc) arc.style.strokeDashoffset = 176 - (Math.min(160, xp) / 160 * 176);
+    const rem = document.getElementById('xpRemain');
+    if(rem) rem.textContent = Math.max(0, 160 - xp);
+    if(d.leveled_up || wasHigher){
+      showLevelUp(d.level);
+    }
+  }
+  try{ saveState(); }catch(e){}
+}
+
+function showLevelUp(newLevel){
+  showCardOverlay(`恭喜升到 Lv.${newLevel}`, [
+    '<b>解锁</b>新的技能树容量 + 更高稀有度掉落概率',
+    '<b>会员</b>30 天「修炼系统会员」已到账',
+    '<b>皮肤池</b>8 款皮肤继续随机掉落中',
+  ], true, null, ()=>aiSay(`🎉 Lv.${newLevel}！越往上升，越容易掉传世级皮肤。`, 700));
+}
+
 // 统一刷新侧栏的「已点亮 N 项技能」计数
 function refreshKmCount(){
   const el_ = document.getElementById('kmCount');
@@ -2266,6 +2297,7 @@ async function submitLight(answer){
       const b = await aiSay(d.feedback,650);
       b.appendChild(el('div','fb ok','<span>✓ 验证通过</span><span class="xp">+10 经验</span>'));
       updateXP(10);
+      syncLevel(d);
       stageTwo();
     }else{
       await aiSay('不太对。看原文——',550);
@@ -2360,6 +2392,7 @@ async function send(){
     const fb = await aiSay('<b class="hl">验证完成！</b>你读完了一篇收藏 187 天的文章，通过了全部三档验证。',700);
     fb.appendChild(el('div','fb ok','<span>✓ 三段验证全部通过</span><span class="xp">+40 经验</span>'));
     updateXP(40);
+    syncLevel(d);
     // 抽卡！
     const previewRare = cardRarity();
     showCardOverlay('费曼学习法 · 已掌握', [
