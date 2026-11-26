@@ -275,6 +275,44 @@ def _norm_quote(result: Dict, article, default: int = 3) -> Dict:
     return result
 
 
+def answer_quality(answer: str) -> Dict:
+    """判定学生回答是否有实质内容（纯程序兜底，不依赖模型）
+
+    为什么需要：模型偶尔会把「asdfghjkl」这种乱码判成通过。
+    评委随手测一下就发现验证能刷——这是致命的。
+    """
+    a = (answer or "").strip()
+    n = len(a)
+    # 1. 太短
+    if n < 4:
+        return {"ok": False, "reason": "too_short", "hint": "再展开一点——一句话也行，但要有内容"}
+    # 2. 全是重复字符 / 乱码（辅音串、无元音结构）
+    import re as _re
+    if len(set(a)) <= 2 and n > 3:
+        return {"ok": False, "reason": "repetitive", "hint": "看起来是重复字符，写下你的真实想法"}
+    # 3. 无中文且无常见英文单词（键盘乱敲）
+    has_cn = bool(_re.search(r'[一-龥]', a))
+    if not has_cn:
+        # 英文：检查是否为词典感的词（有元音、长度合理）
+        words = _re.findall(r'[a-zA-Z]{2,}', a)
+        real_words = [w for w in words if _re.search(r'[aeiouAEIOU]', w) and len(w) <= 15]
+        # 连续 6+ 辅音基本是乱敲
+        if _re.search(r'[bcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ]{5,}', a):
+            return {"ok": False, "reason": "gibberish", "hint": "看不出有效内容，用中文说一句你的理解"}
+        if not real_words and n > 3:
+            return {"ok": False, "reason": "no_words", "hint": "用一句完整的话说说你的理解"}
+        # 键盘整行/序列（qwerty、asdf、zxcv）
+        _kb_seq = ("qwertyuiop", "asdfghjkl", "zxcvbnm",
+                   "qwerty", "1234567890", "abcdefghij")
+        _low = a.lower().replace(" ", "")
+        if any(seq in _low for seq in _kb_seq) and len(_low) <= 16:
+            return {"ok": False, "reason": "keyboard_mash", "hint": "看起来是键盘乱敲，说说你的真实理解"}
+    # 4. 纯标点/符号
+    if not _re.search(r'[一-龥a-zA-Z0-9]', a):
+        return {"ok": False, "reason": "punctuation_only", "hint": "只有标点，写下你的想法"}
+    return {"ok": True, "reason": "", "hint": ""}
+
+
 async def judge_light(article: Article, persona: str, answer: str,
                       hit_keywords: List[str], backend: str = "auto") -> Dict:
     p = PERSONAS[persona]
@@ -284,8 +322,21 @@ async def judge_light(article: Article, persona: str, answer: str,
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
+    # ★ 程序兜底：先判定输入是否有实质内容（防刷）
+    q = answer_quality(answer)
+    if not q["ok"]:
+        return {
+            "pass": False,
+            "feedback": q["hint"],
+            "quote_para": 1,
+            "quote": article.para(1) or "",
+            "rejected": q["reason"],
+        }
+
     text = await _budget_call(messages, task="judge_light", requested=backend)
-    result = _parse_json(text, {"pass": True, "feedback": "答到了点上。", "quote_para": 4, "quote": article.para(4)})
+    # ★ 默认保守：解析失败时判「不通过」，让用户重答，而不是白送经验
+    result = _parse_json(text, {"pass": False, "feedback": "我没听清你的意思，用一句完整的话再说一遍？",
+                                "quote_para": 4, "quote": article.para(4)})
     return _norm_quote(result, article, default=4)
 
 
@@ -343,6 +394,17 @@ async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Di
 
 async def judge_heavy(article: Article, persona: str, answer: str, backend: str = "auto",
                        history: Optional[List[Dict]] = None) -> Dict:
+    # ★ 防刷：程序先判定输入是否有实质内容（评委随手测一下就能发现漏洞）
+    _q = answer_quality(answer)
+    if not _q["ok"]:
+        return {
+            "reply": _q["hint"],
+            "blind_spot": "",
+            "quote_para": 1,
+            "quote": article.para(1) or "",
+            "rejected": _q["reason"],
+            "fallback": True,
+        }
     p = PERSONAS[persona]
     prompt = p["judge_heavy"].replace("{answer}", answer).replace("{topic}", article.title)
     messages = [
@@ -356,7 +418,16 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
         if content:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": prompt})
-    text = await _budget_call(messages, task="judge_heavy", requested=backend)
+    # ★ 关键调用重试：评委现场问「三种人格差在哪」时，不能有一个恰好失败
+    _FALLBACK_MARKS = ("现在连不上模型", "模型暂不可用", "free chain exhausted", "（演示模式）")
+    text = ""
+    for _attempt in range(3):
+        text = await _budget_call(messages, task="judge_heavy", requested=backend)
+        if text and not any(m in text for m in _FALLBACK_MARKS):
+            break
+        if _attempt < 2:
+            import asyncio as _aio
+            await _aio.sleep(0.8 * (_attempt + 1))
     # 自由文本返回：原样保留语气；解析【原文第N段】做锚点
     import re as _re
     qp = 3

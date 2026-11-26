@@ -979,10 +979,19 @@ async def api_judge_heavy(req: HeavyAnswerReq):
     reply_text = r.get("reply", "")
     # 兜底文案不是真判卷结果，不能当成「AI 指出的盲区」污染技能卡
     FALLBACK_MARKS = ("现在连不上模型", "模型暂不可用", "演示模式", "free chain exhausted")
-    is_fallback = any(m in reply_text for m in FALLBACK_MARKS)
+    # 兜底 or 被防刷拦下 → 都不给经验、不写卡片
+    is_fallback = (any(m in reply_text for m in FALLBACK_MARKS)
+                   or bool(r.get("rejected"))
+                   or bool(r.get("fallback")))
     if is_fallback:
         r["blind_spot"] = ""
         r["fallback"] = True
+        # ★ 被拦下/兜底的回答：不写卡片、不点技能、不入知识地图，直接返回
+        _lvx = _add_xp(0)
+        return {**r, "xp_gain": 0, "xp": _lvx["xp"], "level": _lvx["level"],
+                "leveled_up": False, "xp_to_next": _lvx["xp_to_next"],
+                "card": None, "tree_lit": sorted(SESSION.get("tree_lit") or []),
+                "tree_name": "", "tags": [], "rejected": r.get("rejected")}
     r.setdefault("blind_spot", reply_text)
     r.setdefault("summary", "")
     # 记录这轮对话（供切换人格后继续）
