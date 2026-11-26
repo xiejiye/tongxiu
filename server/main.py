@@ -598,6 +598,17 @@ async def api_ask_heavy(persona: str = "先生", backend: str = "auto"):
 @app.post("/api/judge/heavy")
 async def api_judge_heavy(req: HeavyAnswerReq):
     hist = SESSION.get("history") or []
+    # 把长期记忆塞进历史最前面，让新人格一开口就知道他是谁
+    lm = SESSION.get("long_memory") or {}
+    if lm:
+        bits = []
+        if lm.get("call_name"): bits.append(f"他希望你叫他「{lm['call_name']}」")
+        if lm.get("preference"): bits.append(f"学习偏好：{lm['preference']}")
+        if lm.get("stuck_point"): bits.append(f"他一直卡在：{lm['stuck_point']}")
+        if lm.get("emotion"): bits.append(f"最近情绪：{lm['emotion']}")
+        if bits:
+            hist = [{"role": "ai",
+                     "content": "（你记得关于他的事：" + "；".join(bits) + "）"}] + hist
     r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend, history=hist)
     reply_text = r.get("reply", "")
     r.setdefault("blind_spot", reply_text)
@@ -606,6 +617,12 @@ async def api_judge_heavy(req: HeavyAnswerReq):
     hist.append({"role": "user", "content": req.answer})
     hist.append({"role": "ai", "content": reply_text})
     SESSION["history"] = hist[-20:]
+    # 每 3 轮自动提炼一次长期记忆（不阻塞主流程）
+    if len(SESSION["history"]) % 6 == 0:
+        try:
+            await memory_extract({"backend": req.backend})
+        except Exception:
+            pass
     SESSION["xp"] += 40
     SESSION["cards"].append({
         "title": f"{SESSION['article'].title} · 已掌握",
@@ -663,6 +680,55 @@ async def api_judge_heavy(req: HeavyAnswerReq):
             "card": SESSION["cards"][-1],
             "tree_lit": sorted(SESSION["tree_lit"]),
             "tree_name": tree_name, "tags": tags}
+
+
+@app.post("/api/memory/extract")
+async def memory_extract(body: Dict):
+    """从最近对话里提炼结构化记忆（参考 mem0 的记忆抽取思路）
+
+    不是简单存原文，而是抽出：偏好 / 情绪线 / 卡点 / 用户自称
+    """
+    hist = SESSION.get("history") or []
+    if len(hist) < 2:
+        return {"ok": False, "message": "对话还太少，先聊几句"}
+
+    convo = chr(10).join(
+        f"{'我' if h.get('role')=='user' else 'AI'}：{(h.get('content') or '')[:200]}"
+        for h in hist[-8:]
+    )
+    prompt = (
+        "从下面这段学习对话里，提炼出关于这个人的记忆。" + chr(10) +
+        "只输出 JSON，字段如下（没提到的留空字符串）：" + chr(10) +
+        '{"call_name":"他希望你叫他什么","preference":"学习偏好(例:喜欢先看例子/讨厌被追问)",'
+        '"stuck_point":"反复卡住的知识点","emotion":"当前情绪基调(例:有点挫败/兴奋/敷衍)",'
+        '"progress":"学习进展一句话"}' + chr(10) + chr(10) +
+        "对话：" + chr(10) + convo
+    )
+    try:
+        raw = await budget.call([{"role": "user", "content": prompt}],
+                                task="memory_extract", requested=body.get("backend", "auto"))
+        import json as _j
+        st, en = raw.find("{"), raw.rfind("}")
+        mem = _j.loads(raw[st:en + 1]) if st != -1 and en > st else {}
+    except Exception:
+        mem = {}
+
+    # 合并到长期记忆（新值覆盖空值，不覆盖已有非空）
+    old = SESSION.get("long_memory") or {}
+    for k in ("call_name", "preference", "stuck_point", "emotion", "progress"):
+        v = (mem.get(k) or "").strip()
+        if v:
+            old[k] = v
+    old["updated"] = int(_time_mod.time())
+    SESSION["long_memory"] = old
+    return {"ok": True, "memory": old}
+
+
+@app.get("/api/memory")
+async def memory_get():
+    """读取长期记忆"""
+    return {"memory": SESSION.get("long_memory") or {},
+            "history_len": len(SESSION.get("history") or [])}
 
 
 @app.post("/api/persona")

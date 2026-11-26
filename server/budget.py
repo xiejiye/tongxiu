@@ -42,6 +42,28 @@ PAID_TASKS = set()  # 显式加入才用付费模型（如 {"judge_heavy"}）
 PAID_DAILY_LIMIT = int(os.environ.get("TX_PAID_DAILY_LIMIT", "30"))
 _paid_today = {"date": None, "count": 0}
 
+# 免费层熔断：连续失败达到阈值后，冷却期内直接走本地兜底（不让用户干等）
+FREE_FAIL_LIMIT = 3
+FREE_COOLDOWN = 120          # 秒
+_free_fail = {"count": 0, "until": 0.0}
+
+
+def _free_circuit_open() -> bool:
+    return time.time() < _free_fail["until"]
+
+
+def _free_fail_inc():
+    with _lock:
+        _free_fail["count"] += 1
+        if _free_fail["count"] >= FREE_FAIL_LIMIT:
+            _free_fail["until"] = time.time() + FREE_COOLDOWN
+            _free_fail["count"] = 0
+
+
+def _free_fail_reset():
+    with _lock:
+        _free_fail["count"] = 0
+
 # 需要高质量的关键任务：免费输出不合格时自动升级
 QUALITY_CRITICAL = {"judge_heavy", "breakdown", "mindmap"}
 
@@ -114,6 +136,7 @@ def stats() -> Dict:
     d["uptime_s"] = int(time.time() - d.pop("started"))
     d["cache_entries"] = len(_cache)
     d["paid_quota"] = paid_quota()
+    d["free_circuit_open"] = _free_circuit_open()
     return d
 
 
@@ -169,6 +192,8 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             with _lock:
                 _stats["kanshan"] += 1
         else:
+            if _free_circuit_open():
+                raise RuntimeError("free circuit open")
             # WorkBuddy 反代（免费混元 / 付费模型）
             async with httpx.AsyncClient(timeout=180) as client:
                 r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
@@ -181,15 +206,38 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                     raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
                 d = r.json()
                 text = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+                _free_fail_reset()
                 with _lock:
                     _stats["tokens_est"] += d.get("usage", {}).get("total_tokens", 0)
                     _stats["free" if model == FREE_MODEL else "paid"] += 1
-    except Exception:
+    except Exception as _e:
         with _lock:
             _stats["errors"] += 1
-        text = "（模型暂不可用）先把你的想法说出来——观点要有出处。"
-        with _lock:
-            _stats["mock"] += 1
+        _free_fail_inc()
+        # 第一层降级：kanshan 挂了 -> 立刻试免费混元（不停在这里）
+        if backend == "kanshan":
+            try:
+                async with httpx.AsyncClient(timeout=60) as client:
+                    r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                        "model": FREE_MODEL, "messages": messages,
+                        "stream": False, "max_tokens": max_tokens,
+                    })
+                    if r.status_code == 200:
+                        _t = (r.json().get("choices", [{}])[0]
+                              .get("message", {}).get("content", "") or "")
+                        if _t.strip():
+                            text = _t
+                            with _lock:
+                                _stats["free"] += 1
+            except Exception:
+                pass
+        if not text:
+            # 第二层降级：连免费层都不行 -> 有意义的本地兜底
+            text = ("（现在连不上模型）不过验证不等人——"
+                    "先用你自己的话把这篇文章的核心讲一遍，"
+                    "讲不通的地方就是你没懂的地方。")
+            with _lock:
+                _stats["mock"] += 1
 
     # 自动升级：关键任务 + 免费输出不合格 + 还有付费额度 -> 用 DS 重跑一次
     if backend == "openai" and model == FREE_MODEL and task in QUALITY_CRITICAL             and _looks_bad(text) and _paid_quota_ok():
