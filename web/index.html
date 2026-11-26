@@ -629,7 +629,7 @@ body{
     <div class="gcard-inner">
       <div class="gcard-ribbon" id="gcardRibbon">SKILL CARD</div>
       <div class="gcard-title" id="gcardTitle">费曼学习法</div>
-      <div class="gcard-sub">已掌握 · 技能树点亮 1 个节点</div>
+      <div class="gcard-sub" id="gcardSub">已掌握 · 技能树点亮 1 个节点</div>
       <div class="gcard-rows" id="gcardRows"></div>
       <button class="gcard-btn" id="gcardBtn">收下这张卡</button>
     </div>
@@ -1802,6 +1802,12 @@ function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=nul
     else if(rareIdx===2) card.classList.add('rare-rare');
   }
   $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : (R ? R.name.toUpperCase()+' · SKILL CARD' : 'SKILL CARD');
+  const subEl = document.getElementById('gcardSub');
+  if(subEl){
+    subEl.textContent = isLevelUp
+      ? `修行等级提升 · 现在第 ${title.replace(/[^0-9]/g,'') || ''} 阶`
+      : '已掌握 · 技能树点亮 1 个节点';
+  }
   $('#gcardTitle').textContent = title;
   // 星级逐颗弹出
   const stars = R ? `<div class="gcard-stars" style="color:${R.color}">` +
