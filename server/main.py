@@ -15,8 +15,10 @@ from engine import (DEMO_ARTICLE, DEMO_ARTICLE_2, CATEGORY_TAGS,
                     depth_read as engine_depth_read,
                     extensions as engine_extensions,
                     insight_chain as engine_insight_chain,
-                    insight_gaps as engine_insight_gaps)
+                    insight_gaps as engine_insight_gaps,
+                    favorites_chain as engine_favorites_chain)
 from models import chat_stream
+import zhihu_auth
 
 app = FastAPI(title="修炼系统", version="0.1.0")
 
@@ -752,6 +754,20 @@ async def demo_seed(body: Dict = None):
             "one_line": line,
             "at": int(now - SEED[idx]["days_ago"] * 86400),
         })
+
+    # ★ 补一条「跃迁」：费曼那篇两周前在 L1，现在到了 L3
+    # 成长轨迹要能演示「我原来那么浅」——这是最有力的进步证据
+    _fy = SEED[0]["article"]
+    learned.insert(0, {
+        "topic": _fy, "layer": 1,
+        "one_line": "讲给别人听就行，讲不出来就多练几遍",
+        "at": int(now - 14 * 86400),
+    })
+    # 把费曼那篇的当前层抬到 L3（体现跃迁 +2）
+    for it in learned:
+        if it["topic"] == _fy and it["layer"] == 2:
+            it["layer"] = 3
+            it["one_line"] = "费曼法不是讲清楚，而是把理解接入外部校验系统，逼出术语掩盖的结构空洞"
     SESSION["learned"] = learned
 
     st = spaced.stats(mcards)
@@ -1118,8 +1134,33 @@ async def insight_chain_ep(body: Dict = None):
     """
     body = body or {}
     learned = SESSION.get("learned") or []
+
+    # ★ 冷启动：还没学过任何文章 → 用收藏夹内容找联系
+    # 新用户一进来就能看到「你收藏的这两篇其实是同一件事」，
+    # 而不是看到一个「请先读两篇」的空状态。
     if len(learned) < 2:
-        return {"ok": False, "error": "至少读过 2 篇才能发现跨文章的联系", "need": 2 - len(learned)}
+        favs = SESSION.get("real_favorites") or []
+        if not favs:
+            try:
+                favs = zhihu_auth.MOCK_FAVORITES
+            except Exception:
+                favs = []
+        if len(favs) >= 2:
+            import hashlib as _hl2
+            _fk = "fav:" + _hl2.md5(
+                ("|".join((f.get("title") or "") for f in favs[:8])).encode()
+            ).hexdigest()[:10]
+            _fc = SESSION.get("chain_cache") or {}
+            if _fk in _fc:
+                return {"ok": True, **_fc[_fk], "cached": True}
+            d = await engine_favorites_chain(favs, backend=(body.get("backend") or "auto"))
+            if d:
+                _fc[_fk] = d
+                SESSION["chain_cache"] = dict(list(_fc.items())[-5:])
+                return {"ok": True, **d, "cached": False, "cold_start": True}
+        return {"ok": False,
+                "error": "至少读过 2 篇才能发现跨文章的联系",
+                "need": max(0, 2 - len(learned))}
 
     # 缓存：同一批 learned 不重复花 token
     import hashlib as _hl
@@ -1147,6 +1188,17 @@ async def insight_gaps_ep(body: Dict = None):
         return {"ok": False, "error": "先读一篇", "gaps": []}
     d = await engine_insight_gaps(learned, backend=(body.get("backend") or "auto"))
     return {"ok": True, **(d or {"gaps": []})}
+
+
+@app.get("/api/growth/history")
+async def growth_history():
+    """认知成长轨迹：三个月前你在哪一层，现在在哪一层
+
+    这不是奖励——是证据。奖励会贬值，证据只会越来越重。
+    """
+    import growth
+    learned = SESSION.get("learned") or []
+    return {"ok": True, **growth.build_history(learned)}
 
 
 @app.get("/api/insight/queue")
@@ -1759,6 +1811,7 @@ async def zhihu_pick_article(body: Dict):
 import budget
 import spaced
 import store
+import zhihu_auth
 
 @app.get("/api/budget/stats")
 async def budget_stats():

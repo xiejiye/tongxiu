@@ -227,3 +227,66 @@ def validate_chain(d: Dict) -> Dict:
         "upgrade": str(d.get("upgrade") or "").strip()[:160],
         "next_question": str(d.get("next_question") or "").strip()[:60],
     }
+
+# ============ 冷启动：从收藏夹里找联系 ============
+
+def build_favorites_chain_prompt(favs: List[Dict]) -> str:
+    """新用户还没学过任何文章时，用收藏夹内容找联系
+
+    为什么这是冷启动的关键：
+    标题说「你收藏了 47 篇，读懂了几层」——新用户被这句话戳中才进来的。
+    如果他一进来发现所有功能都要先学两篇才能用，就走了。
+    但如果立刻告诉他「你收藏的这两篇其实是同一件事」，
+    他会立刻意识到：这个产品能看见我看不见的东西。
+    """
+    lines = []
+    for i, f in enumerate(favs[:8]):
+        title = (f.get("title") or "").strip()
+        if not title:
+            continue
+        seg = f"{i+1}. 《{title}》"
+        excerpt = (f.get("excerpt") or f.get("summary") or "").strip()
+        if excerpt:
+            seg += chr(10) + "   摘要：" + excerpt[:120]
+        lines.append(seg)
+    if len(lines) < 2:
+        return ""
+
+    return f"""这个人的知乎收藏夹里有这些文章（他收藏了但大多没读完）：
+
+{chr(10).join(lines)}
+
+请找出其中**两篇之间最非显然的共同点**——不是主题相似，而是「他想解决的其实是同一个问题」。
+
+【严格要求】
+- 不能是「都跟成长有关」「都是干货」这类废话
+- 要指出这两篇背后那个**他可能自己没意识到的问题**
+- 要给出「看见这一层之后，他读这两篇的方式会怎么变」
+
+只输出 JSON，不要解释文字：
+{{"a":"标题A","b":"标题B","shared_question":"他真正想解决的问题(30字内)",
+"structure":"两篇背后同一条结构(35字内)","why":"为什么这么说(70字内)",
+"shift":"看见后他的读法会怎么变(60字内)"}}"""
+
+
+def validate_fav_chain(d: Dict) -> Dict:
+    """校验收藏夹洞察链"""
+    if not isinstance(d, dict):
+        return {}
+    sq = str(d.get("shared_question") or "").strip()
+    st = str(d.get("structure") or "").strip()
+    if len(sq) < 6 and len(st) < 8:
+        return {}
+    EMPTY = ("都跟成长有关", "都是干货", "都有帮助", "都很重要", "都是知识")
+    if any(e in sq + st for e in EMPTY):
+        return {}
+    return {
+        "found": True,
+        "source": "favorites",
+        "a": str(d.get("a") or "").strip()[:60],
+        "b": str(d.get("b") or "").strip()[:60],
+        "shared_question": sq[:70],
+        "shared_structure": st[:80],
+        "why_it_holds": str(d.get("why") or "").strip()[:160],
+        "upgrade": str(d.get("shift") or "").strip()[:140],
+    }

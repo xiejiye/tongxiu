@@ -537,7 +537,56 @@ body{
 
 .insight-entry{display:flex;flex-direction:column;gap:8px}
 
-/* 记忆曲线面板 *//* 记忆曲线面板 */
+/* ===== 认知成长轨迹 ===== */
+.ascend-card{padding:12px 14px;border-radius:11px;background:var(--panel);
+  border:1px solid var(--line);margin-bottom:10px}
+.ascend-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:9px}
+.ascend-head b{font-size:12.5px;font-weight:650}
+.ascend-jump{font-size:11px;font-weight:700;color:var(--green);padding:2px 8px;
+  border-radius:99px;background:color-mix(in srgb,var(--green) 13%,transparent);
+  flex-shrink:0;font-variant-numeric:tabular-nums}
+.ascend-cmp{display:flex;flex-direction:column;gap:0}
+.ascend-then,.ascend-now{padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.55}
+.ascend-then{background:rgba(255,255,255,.03);color:var(--faint)}
+.ascend-now{background:color-mix(in srgb,var(--p1) 11%,transparent);color:var(--text);
+  border-left:2px solid var(--p1)}
+.ascend-then span,.ascend-now span{display:block;font-size:9.5px;letter-spacing:1.2px;
+  margin-bottom:3px;opacity:.7}
+.ascend-arrow{text-align:center;color:var(--faint);font-size:12px;line-height:1.2;padding:2px 0}
+
+.accel-box{display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:11px;
+  margin:12px 0;background:linear-gradient(135deg,
+    color-mix(in srgb,var(--green) 10%,transparent),transparent);
+  border:1px solid color-mix(in srgb,var(--green) 24%,transparent)}
+.accel-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}
+.reach-chip{display:inline-flex;align-items:baseline;gap:4px;padding:4px 9px;border-radius:8px;
+  font-size:11.5px;font-weight:700;color:var(--text);
+  background:color-mix(in srgb,var(--green) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--green) 26%,transparent)}
+.reach-chip i{font-size:9.5px;font-weight:500;color:var(--dim);font-style:normal}
+.accel-num{display:flex;align-items:baseline;gap:4px;flex-shrink:0}
+.accel-num b{font-size:24px;font-weight:800;color:var(--green);line-height:1;
+  font-variant-numeric:tabular-nums}
+.accel-num span{font-size:10.5px;color:var(--dim)}
+.accel-note{font-size:11.5px;line-height:1.55;color:var(--text)}
+
+.tl-list{display:flex;flex-direction:column;gap:5px;max-height:280px;overflow-y:auto;padding-right:4px}
+.tl-item{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;
+  background:var(--panel);border:1px solid transparent}
+.tl-item:hover{border-color:var(--line)}
+.tl-lv{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;flex-shrink:0;
+  margin-top:1px;font-variant-numeric:tabular-nums}
+.tl-lv.lv1{background:rgba(148,163,184,.22);color:#cbd5e1}
+.tl-lv.lv2{background:rgba(52,211,153,.2);color:#6ee7b7}
+.tl-lv.lv3{background:rgba(96,165,250,.22);color:#93c5fd}
+.tl-lv.lv4{background:rgba(251,191,36,.22);color:#fcd34d}
+.tl-main{flex:1;min-width:0}
+.tl-main b{display:block;font-size:11.5px;font-weight:600;margin-bottom:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-main i{display:block;font-size:10.5px;color:var(--faint);font-style:normal;
+  line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
 .mem-avg{text-align:center;flex-shrink:0}
@@ -935,6 +984,10 @@ body{
         <button class="mm-btn" id="btnGaps">
           <span class="mm-ico">◈</span>
           <span><b>你以为懂了的盲区</b><i>不是没学过，是缺一块</i></span>
+        </button>
+        <button class="mm-btn" id="btnGrowth">
+          <span class="mm-ico">↗</span>
+          <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
         </button>
       </div>
     </div>
@@ -2208,6 +2261,94 @@ async function loadOpenLoops() {
   } catch (e) {}
 }
 
+// ============ 认知成长轨迹：我原来那么浅 ============
+async function showGrowth() {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = 'GROWTH · 你在变深';
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">⟳ 正在整理你的思想史…</div>
+    <div class="depth-insight" style="color:var(--dim)">不是奖励。是证据。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/growth/history');
+    if (!d.total) throw new Error('还没有学习记录');
+
+    let html = '<div class="depth-card">';
+
+    // 1) 跃迁：同一话题，当时 vs 现在
+    if (d.ascents && d.ascents.length) {
+      html += `<div class="depth-layer">⟡ 同一件事，你的理解变深了</div>`;
+      d.ascents.forEach(a => {
+        html += `<div class="ascend-card">
+          <div class="ascend-head">
+            <b>${esc(a.topic)}</b>
+            <span class="ascend-jump">L${a.from_layer} → L${a.to_layer}</span>
+          </div>
+          <div class="ascend-cmp">
+            <div class="ascend-then"><span>当时</span>${esc(a.from_line)}</div>
+            <div class="ascend-arrow">↓</div>
+            <div class="ascend-now"><span>现在</span>${esc(a.to_line)}</div>
+          </div>
+        </div>`;
+      });
+    } else if (d.first && d.last && d.first.topic === d.last.topic) {
+      html += `<div class="depth-layer">⟡ 你的思想快照</div>
+        <div class="depth-insight">继续读同一话题的更深层，这里会显示你的跃迁。</div>`;
+    }
+
+    // 2) 爬升节奏：第几篇到了哪一层（比「篇/层」直观）
+    const acc = d.acceleration || {};
+    if (acc.enough && acc.reach) {
+      const reach = acc.reach;
+      let chips = '';
+      for (let l = 1; l <= (acc.highest || 1); l++) {
+        if (reach[String(l)]) {
+          chips += `<span class="reach-chip">L${l}<i>第${reach[String(l)]}篇</i></span>`;
+        }
+      }
+      html += `<div class="accel-box">
+        <div class="accel-chips">${chips}</div>
+        <div class="accel-note">${esc(acc.note || '')}</div>
+      </div>`;
+    }
+
+    // 3) 思想史时间线（倒序，最近在上面）
+    if (d.points && d.points.length) {
+      html += `<div class="depth-layer" style="margin-top:16px">⟡ 你的思想史</div>
+        <div class="tl-list">`;
+      [...d.points].reverse().forEach(p => {
+        html += `<div class="tl-item">
+          <span class="tl-lv lv${p.layer}">L${p.layer}</span>
+          <span class="tl-main"><b>${esc(p.topic)}</b>
+            ${p.line ? `<i>${esc(p.line)}</i>` : ''}</span>
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    if (!d.ascents.length && !acc.enough && (!d.points || d.points.length < 2)) {
+      html += `<div class="depth-insight" style="margin-top:14px;color:var(--dim)">
+        现在只有 ${d.total} 篇记录。再读几篇，这里会长出「你变了」的证据。</div>`;
+    }
+
+    html += '</div>';
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">成长轨迹</div>
+      <div class="depth-insight">${esc(String(e.message || e))}<br><br>
+        <span style="color:var(--faint);font-size:12px">读第一篇后这里就会开始记录。</span></div>
+    </div>`;
+  }
+}
+
 async function showKnowledgeMap(){
   const body = $('#mmBody');
   $('#mmTitle').textContent = '我的知识地图';
@@ -2322,6 +2463,8 @@ function bindMindmapEntry(){
   if(bc) bc.onclick = ()=> showInsightChain();
   const bg = document.getElementById('btnGaps');
   if(bg) bg.onclick = ()=> showInsightGaps();
+  const bgr = document.getElementById('btnGrowth');
+  if(bgr) bgr.onclick = ()=> showGrowth();
 
   // 未想通的问题（首屏加载）
   loadOpenLoops();

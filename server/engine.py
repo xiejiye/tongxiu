@@ -475,12 +475,23 @@ async def depth_read(topic: str, layer: int, prior: List[str] = None,
         {"role": "user", "content": prompt},
     ]
     import ladder_salvage
+    # ★ L3/L4 是「颅内高潮」发生的地方，值得用好模型
+    # 用户授权：复杂地方可以用 DS，但要省着用 → 只给最高两层升级
+    _req = backend
+    if backend in ("auto", None) and layer >= 3:
+        try:
+            import budget as _bd
+            if _bd._paid_quota_ok():
+                _req = "paid"
+        except Exception:
+            pass
+
     # 最多试 3 次：免费模型波动大，但重试通常就过了
     # 判据不是「有返回」而是「能抽出 insight」——否则重试没意义
     text = ""
     _best = {}
     for _try in range(3):
-        _t = await _budget_call(messages, task="depth_read", requested=backend)
+        _t = await _budget_call(messages, task="depth_read", requested=_req)
         if _t and len(_t.strip()) > 40:
             _d = _parse_json(_t, {})
             if not (isinstance(_d, dict) and _d.get("insight")):
@@ -610,3 +621,25 @@ async def insight_gaps(learned: List[Dict], backend: str = "auto") -> Dict:
             "after": str(g.get("after") or "").strip()[:70],
         })
     return {"gaps": gaps}
+
+async def favorites_chain(favs: List[Dict], backend: str = "auto") -> Dict:
+    """冷启动洞察链：从收藏夹里找「你想解决的其实是同一个问题」"""
+    import insight as _ins
+    prompt = _ins.build_favorites_chain_prompt(favs)
+    if not prompt:
+        return {}
+    messages = [
+        {"role": "system", "content": "你善于看见别人收藏夹背后没说出口的问题。你不说废话。"},
+        {"role": "user", "content": prompt},
+    ]
+    text = ""
+    for _try in range(2):
+        text = await _budget_call(messages, task="fav_chain", requested=backend)
+        if text and len(text.strip()) > 50:
+            d = _ins.salvage_json(text)
+            if d.get("shared_question") or d.get("structure"):
+                return _ins.validate_fav_chain(d)
+        if _try == 0:
+            import asyncio as _aio
+            await _aio.sleep(0.6)
+    return _ins.validate_fav_chain(_ins.salvage_json(text))

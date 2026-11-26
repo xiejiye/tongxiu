@@ -199,11 +199,81 @@ def test_insight_api():
     check("问题队列接口可用", q.get("ok") is True and "open" in q)
 
 
+def test_growth():
+    """认知成长轨迹"""
+    import growth
+
+    # 空状态
+    h = growth.build_history([])
+    check("成长：空状态不崩", h["total"] == 0 and not h["has_evidence"])
+
+    # 跃迁识别：同一话题 L1→L3
+    L = [
+        {"topic": "费曼学习法", "layer": 1, "one_line": "讲给别人听", "at": 1000},
+        {"topic": "商场", "layer": 2, "one_line": "定价模型", "at": 2000},
+        {"topic": "费曼学习法", "layer": 3, "one_line": "接入外部校验", "at": 3000},
+    ]
+    asc = growth.find_ascents(L)
+    check("成长：识别同话题跃迁", len(asc) == 1, f"{len(asc)} 个跃迁")
+    if asc:
+        check("跃迁记录前后层级", asc[0]["from_layer"] == 1 and asc[0]["to_layer"] == 3,
+              f"L{asc[0]['from_layer']}→L{asc[0]['to_layer']}")
+        check("跃迁带前后表述", bool(asc[0]["from_line"] and asc[0]["to_line"]))
+        check("跃迁算出跳级数", asc[0]["jump"] == 2)
+
+    # 没有跃迁时不硬造
+    flat = [{"topic": "A", "layer": 2, "at": 1}, {"topic": "A", "layer": 2, "at": 2}]
+    check("成长：同层不算跃迁", len(growth.find_ascents(flat)) == 0)
+
+    # 加速度：数据不足时诚实说不够
+    check("成长：数据不足时标 enough=False",
+          not growth.compute_acceleration([{"topic": "a", "layer": 1, "at": 1}]).get("enough"))
+
+    acc = growth.compute_acceleration(L)
+    check("成长：算出各层到达篇数", acc.get("enough") and acc.get("reach"),
+          str(acc.get("reach")))
+
+    # 脏数据容错
+    dirty = [{"topic": "x", "layer": None, "at": 1},
+             {"topic": "x", "layer": "abc", "at": 2},
+             {"topic": "x", "layer": 99, "at": 3}]
+    h2 = growth.build_history(dirty)
+    check("成长：脏数据不崩", h2["total"] == 3)
+
+
+def test_growth_api():
+    H = {"X-Client-Id": "growth-test"}
+    httpx.post(f"{BASE}/api/demo/seed", json={}, headers=H, timeout=60)
+    d = httpx.get(f"{BASE}/api/growth/history", headers=H, timeout=30).json()
+    check("成长接口可用", d.get("ok") is True)
+    check("演示数据有跃迁证据", d.get("has_evidence") is True,
+          f"{len(d.get('ascents') or [])} 个跃迁")
+    if d.get("ascents"):
+        a = d["ascents"][0]
+        check("跃迁有前后表述", bool(a.get("from_line") and a.get("to_line")),
+              f"《{a['topic'][:16]}》L{a['from_layer']}→L{a['to_layer']}")
+
+
+def test_cold_start():
+    """冷启动：全新用户（无 learned）也能看到洞察链"""
+    H = {"X-Client-Id": "coldstart-test-" + str(__import__("time").time())}
+    # 完全不 seed
+    r = httpx.post(f"{BASE}/api/insight/chain", json={}, headers=H, timeout=300).json()
+    check("冷启动：新用户也能用洞察链", r.get("ok") is True and r.get("cold_start") is True,
+          f"ok={r.get('ok')} cold={r.get('cold_start')}")
+    if r.get("ok"):
+        check("冷启动产出有结构", len(r.get("shared_structure") or "") >= 8,
+              (r.get("shared_structure") or "")[:50])
+        check("冷启动指出他真正的问题", bool(r.get("shared_question")),
+              (r.get("shared_question") or "")[:40])
+
+
 if __name__ == "__main__":
     try:
         test_logic()
         test_salvage()
         test_insight()
+        test_growth()
         try:
             test_api()
         except Exception as ex:
@@ -212,6 +282,14 @@ if __name__ == "__main__":
             test_insight_api()
         except Exception as ex:
             check("洞察链 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
+        try:
+            test_growth_api()
+        except Exception as ex:
+            check("成长轨迹 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
+        try:
+            test_cold_start()
+        except Exception as ex:
+            check("冷启动 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
     except Exception as e:
         print(f"脚本异常: {type(e).__name__}: {e}")
 
