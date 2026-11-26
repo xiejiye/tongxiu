@@ -15,8 +15,52 @@
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
   --r-lg:20px;--r-md:14px;--r-sm:10px;
 }
-:root[data-persona="同伴"]{--p1:#34d399;--p2:#22d3ee;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));--glow1:rgba(52,211,153,.16);--glow2:rgba(34,211,238,.12)}
-:root[data-persona="恋人"]{--p1:#f472b6;--p2:#c084fc;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));--glow1:rgba(244,114,182,.17);--glow2:rgba(192,132,252,.14)}
+/* ===== 三个人格：不只是换颜色，是从形态到动效的整套气质 ===== */
+/* 先生：克制 · 书斋 · 方直角锐 · 纸感 · 慢节奏 */
+:root[data-persona="先生"]{
+  --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
+  --glow1:rgba(93,120,255,.20);--glow2:rgba(34,211,238,.12);
+  --r-lg:8px;--r-md:8px;--r-sm:6px;          /* 方直：学者的克制 */
+  --bubble-radius:8px;
+  --bubble-bg:linear-gradient(180deg,rgba(20,24,40,.92),rgba(16,19,32,.94));
+  --bubble-border:rgba(124,140,255,.22);
+  --bubble-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 4px 16px rgba(0,0,0,.28);
+  --bubble-blur:blur(6px);
+  --font-lift:0px;                            /* 字重略重 */
+  --bubble-lh:1.85;                           /* 行距大：好读 */
+  --enter-dur:.42s;                           /* 动画慢：沉稳 */
+  --avatar-radius:11px;                       /* 头像方中带圆 */
+}
+/* 同伴：松弛 · 自习室 · 大圆角 · 轻快 · 弹跳 */
+:root[data-persona="同伴"]{
+  --p1:#34d399;--p2:#22d3ee;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
+  --glow1:rgba(52,211,153,.16);--glow2:rgba(34,211,238,.12);
+  --r-lg:26px;--r-md:20px;--r-sm:14px;        /* 大圆角：放松 */
+  --bubble-radius:20px;
+  --bubble-bg:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.055));
+  --bubble-border:rgba(52,211,153,.20);
+  --bubble-shadow:0 6px 22px rgba(0,0,0,.18), 0 1px 0 rgba(255,255,255,.12) inset;
+  --bubble-blur:blur(20px) saturate(1.5);
+  --font-lift:-0.3px;
+  --bubble-lh:1.72;
+  --enter-dur:.3s;
+  --avatar-radius:50%;
+}
+/* 恋人：柔光 · 卧室 · 超圆 · 晕染 · 缓动 */
+:root[data-persona="恋人"]{
+  --p1:#f472b6;--p2:#c084fc;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
+  --glow1:rgba(244,114,182,.17);--glow2:rgba(192,132,252,.14);
+  --r-lg:32px;--r-md:26px;--r-sm:18px;        /* 极圆：柔软 */
+  --bubble-radius:26px;
+  --bubble-bg:linear-gradient(160deg,rgba(255,214,235,.14),rgba(226,197,255,.09));
+  --bubble-border:rgba(244,114,182,.26);
+  --bubble-shadow:0 8px 30px rgba(244,114,182,.14), 0 1px 0 rgba(255,255,255,.18) inset;
+  --bubble-blur:blur(26px) saturate(1.7);
+  --font-lift:0.2px;
+  --bubble-lh:1.9;                            /* 最宽行距：慵懒 */
+  --enter-dur:.52s;
+  --avatar-radius:50%;
+}
 :root[data-skin="夜航"]{--bg:#06110e;--bg2:#0a1a15;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.08);--glow1:rgba(45,212,170,.14);--glow2:rgba(56,189,248,.11);--p1:#2dd4aa;--p2:#38bdf8;--amber:#7dd3fc}
 :root[data-skin="糖纸"]{--bg:#120a15;--bg2:#1b0f20;--panel:rgba(255,255,255,.04);--panel-strong:rgba(255,255,255,.07);--line:rgba(255,255,255,.09);--glow1:rgba(244,114,182,.15);--glow2:rgba(192,132,252,.13);--p1:#f472b6;--p2:#c084fc;--amber:#fda4d0}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -28,6 +72,35 @@ body{
 }
 /* 氛围光 */
 .skin-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .8s ease;filter:blur(1px) saturate(1.15);mix-blend-mode:screen}
+
+/* ===== 人格氛围层：同一套皮肤下，三个角色的"空气"也不同 ===== */
+.persona-aura{position:fixed;inset:0;z-index:0;pointer-events:none;transition:opacity .6s ease;opacity:0}
+/* 先生：纸纹 + 顶部灯下光斑，像书桌前的台灯 */
+:root[data-persona="先生"] .persona-aura{
+  opacity:1;
+  background:
+    radial-gradient(680px 420px at 22% -8%, rgba(124,140,255,.13), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 4px);
+  mix-blend-mode:screen;
+}
+/* 同伴：右侧窗光斜入，明亮通透 */
+:root[data-persona="同伴"] .persona-aura{
+  opacity:1;
+  background:
+    linear-gradient(112deg, transparent 38%, rgba(52,211,153,.10) 52%, transparent 68%),
+    radial-gradient(520px 520px at 88% 8%, rgba(34,211,238,.16), transparent 72%);
+  mix-blend-mode:screen;
+}
+/* 恋人：柔光晕染，上下两团，像床头灯 */
+:root[data-persona="恋人"] .persona-aura{
+  opacity:1;
+  background:
+    radial-gradient(560px 420px at 50% -10%, rgba(244,114,182,.20), transparent 72%),
+    radial-gradient(620px 460px at 20% 105%, rgba(192,132,252,.16), transparent 74%);
+  filter:blur(18px);
+  mix-blend-mode:screen;
+}
 .aura{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .aura::before,.aura::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(60px);transition:background 1s}
 .aura::before{background:var(--glow1);top:-30vmax;left:-20vmax;animation:drift1 26s ease-in-out infinite alternate}
@@ -95,12 +168,12 @@ body{
 .avatar{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--panel-strong);border:1px solid var(--line);overflow:hidden}
 .avatar svg{width:20px;height:20px}
 .avatar.grad{background:var(--pgrad);border:none}
-.avatar-img{width:38px;height:38px;border-radius:50%;flex-shrink:0;overflow:hidden;border:1.5px solid color-mix(in srgb,var(--p1) 45%,transparent);box-shadow:0 2px 12px color-mix(in srgb,var(--p1) 35%,transparent),0 0 0 3px color-mix(in srgb,var(--p1) 12%,transparent)}
+.avatar-img{width:38px;height:38px;border-radius:var(--avatar-radius,50%);flex-shrink:0;overflow:hidden;border:1.5px solid color-mix(in srgb,var(--p1) 45%,transparent);box-shadow:0 2px 12px color-mix(in srgb,var(--p1) 35%,transparent),0 0 0 3px color-mix(in srgb,var(--p1) 12%,transparent);transition:border-radius .35s ease}
 .avatar-img img{width:100%;height:100%;object-fit:cover}
 .msg-body{max-width:min(560px,78%);display:flex;flex-direction:column;gap:5px}
 .msg.user .msg-body{align-items:flex-end}
 .meta{font-size:10.5px;color:var(--faint);padding:0 4px;letter-spacing:.3px}
-.bubble{padding:12px 16px;border-radius:var(--r-md);font-size:14.5px;line-height:1.75;background:linear-gradient(180deg,color-mix(in srgb,var(--panel-strong) 85%,transparent),color-mix(in srgb,var(--panel) 90%,transparent));border:0.5px solid var(--line);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 2px 12px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.05);white-space:pre-wrap;word-break:break-word}
+.bubble{padding:12px 16px;border-radius:var(--bubble-radius,var(--r-md));font-size:14.5px;line-height:var(--bubble-lh,1.75);background:var(--bubble-bg,linear-gradient(180deg,color-mix(in srgb,var(--panel-strong) 85%,transparent),color-mix(in srgb,var(--panel) 90%,transparent)));border:0.5px solid var(--bubble-border,var(--line));backdrop-filter:var(--bubble-blur,blur(16px));-webkit-backdrop-filter:var(--bubble-blur,blur(16px));box-shadow:var(--bubble-shadow,0 2px 12px rgba(0,0,0,.12));white-space:pre-wrap;word-break:break-word;transition:border-radius .35s ease,background .35s ease,box-shadow .35s ease}
 .msg.user .bubble{background:var(--pgrad);border:none;color:#fff}
 .bubble b{font-weight:700}
 .bubble .hl{color:var(--green);font-weight:700}
@@ -492,7 +565,9 @@ body{
 .lover-card img{width:100%;display:block;aspect-ratio:2/3;object-fit:cover}
 .lover-name{padding:10px 14px;font-size:13.5px;font-weight:700;background:var(--pgrad);color:#fff}
 .lover-name span{font-weight:400;font-size:11px;opacity:.85}
-.lover-card.chibi img{aspect-ratio:1/1}
+.lover-card.chibi{max-width:168px}
+.lover-card.chibi img{aspect-ratio:1/1;object-fit:cover}
+.lover-card.chibi .lover-name{font-size:12.5px;padding:7px 9px}
 .lover-card.chibi{max-width:240px}
 
 /* 移动端 tab */
@@ -544,6 +619,7 @@ body{
 </head>
 <body>
 <div class="skin-bg" id="skinBg"></div>
+<div class="persona-aura"></div>
 <div class="aura"></div>
 
 <!-- 新手引导 -->
@@ -767,9 +843,9 @@ body{
 
 <script>
 // ============ 图标 ============
-// 三只赛博可爱吉祥物（kawaii chibi，奶龙/大肥鱼风格）
+// 人格立绘（先生=学者肖像，同伴=学习搭子；已替换掉早期的萌系网梗形象）
 const MASCOTS = {
-  // 奶团 · 先生的圆滚滚学究龙
+  // 先生 的 SVG 备用图标（真实立绘加载失败时兜底）
   teacher: `<svg viewBox="0 0 64 64">
     <circle cx="32" cy="33" r="27" fill="#5b8cff"/>
     <path d="M12 33c0-13 9-22 20-22s20 9 20 22c0 9-4 15-10 17-2-3-6-5-10-5s-8 2-10 5c-6-2-10-8-10-17Z" fill="#ffe9b0"/>
@@ -781,7 +857,7 @@ const MASCOTS = {
     <path d="M32 15v5" stroke="#3b3b8f" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M18 42l-3 9M46 42l3 9" stroke="#5b8cff" stroke-width="3" stroke-linecap="round"/>
   </svg>`,
-  // 肥鱼 · 同伴的圆滚滚小鱼
+  // 同伴 的 SVG 备用图标（真实立绘加载失败时兜底）
   buddy: `<svg viewBox="0 0 64 64">
     <circle cx="32" cy="33" r="27" fill="#34d399"/>
     <path d="M13 32c0-11 8-19 19-19s19 8 19 19c0 9-4 15-10 16h-9c-10 0-19-7-19-16Z" fill="#b8f0d8"/>
@@ -848,7 +924,8 @@ function renderLog(){
 }
 function AI_AVATAR(){
   if(persona==='恋人') return (loverGender==='girl') ? '/assets/lover_girl.png' : '/assets/lover_boy.png';
-  return persona==='先生' ? '/assets/teacher.png' : '/assets/buddy.png';
+  // 先生/同伴用 WebP（12-18KB，比 PNG 小 90%）
+  return persona==='先生' ? '/assets/teacher.webp' : '/assets/buddy.webp';
 }
 // 皮肤池：8 款全风格，完成验证随机掉落
 // 皮肤池：4 档稀有度，权重越低越难获得（越华丽越稀有）
@@ -956,9 +1033,19 @@ function addMsg(who, inner, metaText){
   return body;
 }
 function userSay(t){ addMsg('user', el('div','bubble',esc(t))); }
+// 气泡形态在「发送那一刻」就锁定，之后切人格不回溯改变（否则历史消息会集体变形）
+const PERSONA_SHAPE = {
+  '先生': {r:'8px',  lh:'1.85'},
+  '同伴': {r:'20px', lh:'1.72'},
+  '恋人': {r:'26px', lh:'1.90'},
+};
 async function aiSay(html, typingMs=850){
   const body = addMsg('ai', null);
   const b = el('div','bubble');
+  // 锁形态
+  const _sh = PERSONA_SHAPE[persona] || PERSONA_SHAPE['先生'];
+  b.style.borderRadius = _sh.r;
+  b.style.lineHeight = _sh.lh;
   b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
   body.appendChild(b);
   MS.scrollTop = MS.scrollHeight;
@@ -1891,12 +1978,19 @@ async function setPersona(p){
   }
   if(p==='恋人'){ showLover(loverGender); return; }
   const charInfo = {
-    '先生': {img:'/assets/teacher.png', name:'奶团', tag:'· 学究龙 · 答不上来我才高兴', intro:'奶团登场。<br><span style="font-size:12.5px;color:var(--dim)">「嗯，这个问题嘛……你先说说你的理解？」</span>'},
-    '同伴': {img:'/assets/buddy.png', name:'肥鱼', tag:'· 学习搭子 · 咱俩一起啃', intro:'肥鱼来啦！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃～」</span>'},
+    '先生': {img:'/assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
+             intro:'我在这儿。<br><span style="font-size:12.5px;color:var(--dim)">「你先说，我听着。说不通的地方，就是我们要一起找的地方。」</span>'},
+    '同伴': {img:'/assets/buddy.webp', name:'阿修', tag:'· 同桌 · 一起啃完这篇',
+             intro:'嘿，坐这儿！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃，谁也不许先跑。」</span>'},
   }[p];
   const b2 = await aiSay(charInfo.intro, 550);
   const card2 = el('div','lover-card chibi');
-  card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}"><div class="lover-name">${charInfo.name} <span>${charInfo.tag}</span></div>`;
+  // 锁定发送时的人格色（否则切人格后历史卡片会跟着变色，看着像 bug）
+  const _pc = { '先生':'#7c8cff', '同伴':'#34d399', '恋人':'#f472b6' }[p] || '#7c8cff';
+  card2.style.setProperty('--card-accent', _pc);
+  card2.style.borderColor = `color-mix(in srgb, ${_pc} 38%, transparent)`;
+  card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}">
+    <div class="lover-name" style="background:linear-gradient(90deg,${_pc},color-mix(in srgb,${_pc} 62%,#000))">${charInfo.name} <span>${charInfo.tag}</span></div>`;
   b2.appendChild(card2);
 }
 function renderSkinPop(){
