@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>同修 · 收藏夹是坟场，技能树是资产</title>
+<style>
+:root{
+  --bg:#0b1020;
+  --panel:#141a2e;
+  --panel2:#1a2140;
+  --line:#2a3358;
+  --text:#e8ecf7;
+  --dim:#8b94b5;
+  --blue:#5b8cff;
+  --green:#4ade80;
+  --amber:#fbbf24;
+  --pink:#f472b6;
+  --red:#f87171;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:flex;height:100vh;width:100vw}
+/* 主聊天区 */
+.chat-wrap{flex:1;display:flex;flex-direction:column;min-width:0}
+.header{
+  padding:14px 20px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;background:var(--panel);
+}
+.header .title{font-size:16px;font-weight:600}
+.header .sub{font-size:12px;color:var(--dim)}
+.badge{
+  font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);
+  color:var(--dim);cursor:pointer;user-select:none;
+}
+.badge.on{color:#0b1020;background:var(--blue);border-color:var(--blue);font-weight:600}
+.msgs{
+  flex:1;overflow-y:auto;padding:20px 16px 40px;
+  display:flex;flex-direction:column;gap:14px;
+  scroll-behavior:smooth;
+}
+.msg{display:flex;flex-direction:column;max-width:82%;animation:fadeIn .35s ease}
+.msg.ai{align-self:flex-start}
+.msg.user{align-self:flex-end}
+.msg .who{font-size:11px;color:var(--dim);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.msg.user .who{justify-content:flex-end}
+.bubble{
+  padding:10px 14px;border-radius:12px;font-size:14.5px;line-height:1.65;
+  background:var(--panel2);border:1px solid var(--line);
+  position:relative;white-space:pre-wrap;word-break:break-word;
+}
+.msg.user .bubble{background:var(--blue);color:#fff;border-color:var(--blue)}
+.quote{
+  margin-top:8px;padding:8px 10px;border-left:3px solid var(--green);
+  background:rgba(74,222,128,.08);font-size:12.5px;color:var(--dim);border-radius:4px;
+  cursor:pointer;transition:background .2s;
+}
+.quote:hover{background:rgba(74,222,128,.16)}
+.quote b{color:var(--green)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{
+  padding:8px 14px;border-radius:20px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-size:13.5px;cursor:pointer;
+  transition:all .2s;
+}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.input-bar{
+  padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);
+  display:flex;gap:10px;
+}
+#inp{
+  flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:10px 14px;color:var(--text);font-size:14px;outline:none;font-family:inherit;
+}
+#inp:focus{border-color:var(--blue)}
+.btn{
+  padding:10px 18px;border-radius:10px;border:none;cursor:pointer;
+  font-size:14px;font-weight:600;font-family:inherit;
+}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim)}
+/* 右侧资产面板 */
+.side{
+  width:300px;border-left:1px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;padding:16px;gap:14px;overflow-y:auto;
+}
+.side h3{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.5px}
+.skillcard{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:12px;animation:popIn .4s cubic-bezier(.175,.885,.32,1.275);
+}
+.skillcard .t{font-size:13.5px;font-weight:600;margin-bottom:6px}
+.skillcard .row{font-size:12px;color:var(--dim);line-height:1.6;margin-bottom:4px}
+.skillcard .row b{color:var(--green)}
+.level{margin-top:auto}
+.level .bar-wrap{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}
+.level .bar{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));width:0%;transition:width .6s cubic-bezier(.2,0,0,1)}
+.level .lbl{font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+/* 技能树 */
+.tree{display:flex;flex-wrap:wrap;gap:8px}
+.node{
+  padding:6px 10px;border-radius:8px;font-size:12px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--dim);transition:all .35s;
+}
+.node.lit{background:var(--green);border-color:var(--green);color:#0b1020;font-weight:600;
+  box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.typing::after{content:"▍";animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0}}
+.pulse{animation:pulse 1.2s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.5)}50%{box-shadow:0 0 0 6px rgba(251,191,36,0)}}
+@media(max-width:800px){
+  .side{display:none}
+  .msg{max-width:92%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="chat-wrap">
+    <div class="header">
+      <div>
+        <div class="title">同修</div>
+        <div class="sub">收藏夹是坟场，技能树是资产</div>
+      </div>
+      <div style="flex:1"></div>
+      <span class="badge on" data-p="先生" onclick="setPersona('先生')">先生</span>
+      <span class="badge" data-p="同伴" onclick="setPersona('同伴')">同伴</span>
+      <span class="badge" data-p="恋人" onclick="setPersona('恋人')">恋人</span>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="input-bar">
+      <input id="inp" placeholder="输入你的回答…" disabled>
+      <button class="btn primary" id="send" onclick="send()" disabled>发送</button>
+    </div>
+  </div>
+  <div class="side">
+    <h3>技能卡</h3>
+    <div id="cards"><div style="font-size:12px;color:var(--dim)">完成验证后点亮你的第一张卡</div></div>
+    <h3>技能树</h3>
+    <div class="tree" id="tree"></div>
+    <div class="level">
+      <div class="lbl"><span>等级 Lv.3</span><span id="xpTxt">120 / 160 经验</span></div>
+      <div class="bar-wrap"><div class="bar" id="xpBar" style="width:75%"></div></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px">距 Lv.4「请先生讲一篇新文」还差 40 经验</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= 演示剧本 =================
+const MS = document.getElementById('msgs');
+const INP = document.getElementById('inp');
+const SEND = document.getElementById('send');
+let persona = '先生';
+let xp = 120, level = 3;
+const litNodes = new Set();
+
+const P_STYLE = {
+  '先生': {name:'先生', emoji:'🎩', tail:'答不上来我才高兴，答上来我更高兴。'},
+  '同伴': {name:'阿修', emoji:'🧢', tail:'这篇我也没全懂，咱俩一起啃。'},
+  '恋人': {name:'他', emoji:'🌙', tail:'累了吗？这篇我替你读了一半。'}
+};
+
+function setPersona(p){
+  persona = p;
+  document.querySelectorAll('.badge').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
+  aiSay(`（你切换到了「${p}」人格。${P_STYLE[p].tail}）`, 400);
+}
+
+function el(tag, cls, html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!==undefined)e.innerHTML=html;return e;}
+
+function addMsg(who, html, name){
+  const m = el('div','msg '+who);
+  const w = el('div','who', (who==='user'?'我':'') + (who==='ai' ? P_STYLE[persona].emoji+' '+P_STYLE[persona].name : ''));
+  m.appendChild(w);
+  const b = el('div','bubble'); b.innerHTML = html;
+  m.appendChild(b);
+  MS.appendChild(m);
+  MS.scrollTop = MS.scrollHeight;
+  return {m,b};
+}
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function aiSay(html, typingMs=900){
+  const {m,b} = addMsg('ai','');
+  b.classList.add('typing');
+  return sleep(typingMs).then(()=>{
+    b.classList.remove('typing');
+    b.innerHTML = html;
+    MS.scrollTop = MS.scrollHeight;
+    return {m,b};
+  });
+}
+
+function userSay(txt){
+  addMsg('user', escapeHtml(txt));
+}
+
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function chips(parent, options){
+  const c = el('div','chips');
+  options.forEach(o=>{
+    const ch = el('button','chip', o.label);
+    ch.onclick = ()=>{ c.querySelectorAll('.chip').forEach(x=>x.disabled=true); o.cb(); };
+    c.appendChild(ch);
+  });
+  parent.appendChild(c);
+}
+
+function quote(parent, src, text){
+  const q = el('div','quote', `<b>${escapeHtml(src)}</b><br>${escapeHtml(text)}`);
+  q.title = '点击查看原文';
+  q.onclick = ()=>{ aiSay(`长按此处查看的是这篇原文的第 3 段。<br><span style="font-size:12px;color:var(--dim)">（Demo 演示「原文锚点」能力）</span>`, 500); };
+  parent.appendChild(q);
+}
+
+function addCard(title, rows){
+  const holder = document.getElementById('cards');
+  const c = el('div','skillcard');
+  c.appendChild(el('div','t', title));
+  rows.forEach(r=>c.appendChild(el('div','row', r)));
+  if(holder.querySelector('div[style]')) holder.innerHTML='';
+  holder.appendChild(c);
+  c.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function lightNode(name){
+  litNodes.add(name);
+  renderTree();
+}
+function renderTree(){
+  const nodes = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
+  const t = document.getElementById('tree');
+  t.innerHTML='';
+  nodes.forEach(n=>{
+    const d = el('div','node'+ (litNodes.has(n)?' lit':''), n);
+    t.appendChild(d);
+  });
+}
+renderTree();
+
+function gainXP(n){
+  xp += n;
+  while(xp>=160){ xp-=160; level++; }
+  document.getElementById('xpTxt').textContent = `${xp} / 160 经验`;
+  document.getElementById('xpBar').style.width = (xp/160*100)+'%';
+  if(level>=4){
+    aiSay(`✨ 等级提升至 Lv.${level}！你解锁了「请先生讲一篇新文」——以后可以直接指定任意文章，让我讲给你听。`,600);
+    level = 3; xp = 120; // 演示循环固定
+    document.getElementById('xpTxt').textContent = `${xp} / 160 经验`;
+    document.getElementById('xpBar').style.width = '75%';
+  }
+}
+
+function enableInput(on){
+  INP.disabled = !on; SEND.disabled = !on;
+  if(on) INP.focus();
+}
+let stage = 'idle'; // light | three
+function send(){
+  const v = INP.value.trim();
+  if(!v) return;
+  userSay(v);
+  INP.value='';
+  enableInput(false);
+  if(stage==='light'){
+    const hit = /组织|讲|卡壳|表达|输出|语言|解释/.test(v);
+    if(hit){
+      aiSay('✅ 说到了点上——<b>组织语言本身就是检验</b>。',700).then(()=>{
+        aiSay('<span style="color:var(--green)">＋10 经验</span>　继续，下一档。',400).then(()=>{
+          gainXP(10); stage='idle'; stageTwo();
+        });
+      });
+    } else {
+      aiSay('❌ 不对。看原文——',600).then(({b})=>{
+        quote(b, '原文 · 第 5 段', '如果你不能用简单的语言说出来，说明你只是记住了句子，而不是理解了概念。');
+        aiSay('重点是<b>讲不出来</b>这件事暴露了理解断层。再试一次：',700).then(()=>{
+          aiSay('为什么「教」比「学」更能暴露没懂的地方？',500);
+          enableInput(true);
+        });
+      });
+    }
+  } else if(stage==='three'){
+    aiSay('我听到了你的版本。<b>我指一个盲区：</b>你讲了「讲」和「回头重学」，但漏了第三步「简化」——去掉术语，用比喻重新组织。费曼的原话是「解释给一个孩子」。这一步才是把知识变成你自己的关键。',1000).then(()=>{
+      aiSay('🎉 <b>验证完成！</b>你读完了一篇收藏 187 天的文章，并且通过了三档验证。',700).then(()=>{
+        aiSay('<span style="color:var(--green)">＋40 经验</span>　<span style="color:var(--blue)">技能卡已生成</span>',400).then(()=>{
+          gainXP(40); stage='idle';
+          addCard('费曼学习法 · 已掌握', [
+            '<b>原文锚点</b>：第 3 段「如果你不能向一个孩子解释清楚，说明你自己也没懂。」',
+            '<b>你的理解</b>：把知识用自己的话讲一遍，卡壳的地方就是没学会的地方。',
+            '<b>AI 指出的盲区</b>：你只讲了「讲」，漏了「简化」——去掉术语重新组织，而不是背诵原句。',
+          ]);
+          lightNode('费曼学习法');
+          aiSay('技能树的「费曼学习法」节点已点亮。<br>还差 40 经验升 Lv.4，解锁「请先生讲一篇新文」。',800).then(()=>{
+            aiSay('—— 开场三十秒 + 核心闭环演示结束。上面的「先生 / 同伴 / 恋人」可以切换人格试试，同一篇文，三种讲法。',900);
+          });
+        });
+      });
+    });
+  }
+}
+
+// ================= 主流程 =================
+async function main(){
+  await aiSay('👋 欢迎回来。你的收藏夹里躺着 47 篇「以后再看」的文章。',700);
+  await aiSay('我翻到了这一篇——',500);
+
+  const {b} = await aiSay('',900);
+  b.innerHTML = `<b style="color:var(--amber)">《费曼学习法：为什么教是最好的学》</b><br><span style="font-size:12.5px;color:var(--dim)">你收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒</span>`;
+  quote(b, '原文 · 第 3 段', '如果你不能向一个孩子解释清楚，说明你自己也没懂。');
+
+  await aiSay('这篇你收藏了 187 天，一直没读完。<br>要不要我现在用三分钟讲给你听——<b>讲完，我问你一个问题？</b>',1100);
+  await aiSay('好，开始。三分钟，我只讲骨架。',600);
+  await aiSay('费曼学习法只有三步：<br>① 选一个概念，试着讲出来<br>② 讲卡壳了，回去重看<br>③ 简化：把术语换成小孩子听得懂的话',1100);
+  await aiSay('它的核心观点是——<b style="color:var(--green)">教，是最好的学。</b>因为「讲给别人听」会强迫你把模糊的地方想清楚。',900);
+
+  // ---- 轻档验证：反问 ----
+  await aiSay('现在，第一问（轻档验证）：<br><b>用自己的话说一句：为什么「教」比「学」更能暴露你没懂的地方？</b>',900);
+  enableInput(true);
+
+  // 等待自由输入或示例回答——但演示用预设按钮更稳
+  const {b:qb} = await aiSay('（演示提示：点一个示范回答，或者自己在下方输入）',600);
+  chips(qb, [
+    {label:'A. 因为讲的时候要组织语言，组织不出来就是没懂', cb:()=>answerLight('A')},
+    {label:'B. 因为教别人很费时间，费时间说明内容难', cb:()=>answerLight('B')},
+  ]);
+}
+
+function answerLight(choice){
+  enableInput(false); stage='idle';
+  userSay('选 '+choice+'：'+(choice==='A'?'因为讲的时候要组织语言，组织不出来就是没懂':'因为教别人很费时间，费时间说明内容难'));
+  if(choice==='A'){
+    aiSay('✅ 答对了。你说到了关键——<b>组织语言本身就是检验</b>。',700).then(()=>{
+      aiSay('<span style="color:var(--green)">＋10 经验</span>　继续，下一档。',400).then(()=>{
+        gainXP(10);
+        stageTwo();
+      });
+    });
+  } else {
+    aiSay('❌ 不对。看原文——',600).then(({b})=>{
+      quote(b, '原文 · 第 5 段', '如果你不能用简单的语言说出来，说明你只是记住了句子，而不是理解了概念。');
+      aiSay('「费时间」不是重点。重点是<b>讲不出来</b>这件事暴露了理解断层。<br>重来一次：',700).then(()=>{
+        aiSay('为什么「教」比「学」更能暴露没懂的地方？',500);
+        enableInput(true);
+      });
+    });
+  }
+}
+
+function stageTwo(){
+  aiSay('第二问（中档验证）：下面三个说法，<b>哪个是误区？</b>',700).then(({b})=>{
+    chips(b, [
+      {label:'① 费曼技巧就是给别人讲课', cb:()=>ansTwo('wrong1')},
+      {label:'② 简化术语是费曼技巧的核心动作', cb:()=>ansTwo('right')},
+      {label:'③ 卡壳就回头重学，再讲一遍', cb:()=>ansTwo('wrong3')},
+    ]);
+  });
+}
+
+function ansTwo(which){
+  userSay('我选 '+(which==='right'?'②':'①/③'));
+  if(which==='right'){
+    aiSay('✅ 正确。② 是对的——① 和 ③ 都是常见误区：<b>费曼技巧的本质不是「讲课」，而是「简化到孩子能懂」</b>。',800).then(()=>{
+      aiSay('<span style="color:var(--green)">＋20 经验</span>',400).then(()=>{gainXP(20); stageThree();});
+    });
+  } else {
+    aiSay('❌ 再看仔细。原文说：<b>如果你不能向一个孩子解释清楚，说明你自己也没懂</b>——重点是「解释给孩子」，不是「讲课」这个形式。',800).then(()=>{
+      aiSay('再选一次：哪个是误区？',500).then(({b})=>{
+        chips(b, [
+          {label:'① 费曼技巧就是给别人讲课', cb:()=>ansTwo('wrong1')},
+          {label:'② 简化术语是费曼技巧的核心动作', cb:()=>ansTwo('right')},
+        ]);
+      });
+    });
+  }
+}
+
+function stageThree(){
+  stage='three';
+  aiSay('第三问（重档验证）：<b>用你自己的话，把费曼技巧讲给我听。</b><br>我会像学生一样提问——你哪里答不上来，哪里就是你的盲区。',900);
+  enableInput(true);
+}
+
+main();
+</script>
+</body>
+</html>
