@@ -928,11 +928,15 @@ async function startFavFlow(meta){
   b0.appendChild(list);
 }
 async function pickFavorite(f){
+  try{
+    await api('/api/zhihu/pick-article',{method:'POST',body:JSON.stringify({
+      title:f.title, excerpt:f.excerpt, days_ago:f.days_ago, read_pct:f.read_pct})});
+  }catch(e){}
   const body2 = await aiSay('好，这一篇——',500);
   favCard(body2, f.title, `${f.days_ago||187} 天前收藏 · 阅读进度 ${f.read_pct||12}%`);
-  quoteInto(body2, 3, f.excerpt || '如果你不能向一个孩子解释清楚，说明你自己也没懂。');
+  quoteInto(body2, 1, f.excerpt || '收藏不等于学会——输入要经过处理，才能变成输出。');
 
-  const wake = '这篇你收藏了很久，一直没读完。要不要我现在用三分钟讲给你听——讲完，我问你一个问题？';
+  const wake = `这篇你收藏了 ${f.days_ago||'很'} 久，一直没读完。要不要我现在用三分钟讲给你听——讲完，我问你一个问题？`;
   await aiSay(wake.replace('讲完，我问你一个问题？','<b>讲完，我问你一个问题？</b>'),1100);
   await aiSay('好，开始。三分钟，我只讲骨架。',550);
   // 板书面板登场（口播+板书双通道，借鉴冠军作品模式）

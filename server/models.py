@@ -230,7 +230,8 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
     for b in order:
         try:
             if b == "kanshan":
-                async for piece in _kanshan_chat(messages, True, "zh-hackathon-model-2"):
+                km = model if model.startswith("zh-hackathon") else "zh-hackathon-model-2"
+                async for piece in _kanshan_chat(messages, True, km):
                     yield piece
                 return
             elif b == "zhida":

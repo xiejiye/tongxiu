@@ -227,7 +227,7 @@ async def ask_light(article: Article, persona: str, backend: str = "auto") -> Di
         _article_msg(article),
         {"role": "user", "content": p["ask_light"]},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     return _parse_json(text, {
         "question": "用自己的话说一句：为什么「教」比「学」更能暴露你没懂的地方？",
         "hit_keywords": ["组织", "讲", "卡壳", "输出", "理解"],
@@ -243,7 +243,7 @@ async def judge_light(article: Article, persona: str, answer: str,
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     result = _parse_json(text, {"pass": True, "feedback": "答到了点上。", "quote_para": 4, "quote": article.para(4)})
     result.setdefault("quote_para", 4)
     result.setdefault("quote", article.para(result["quote_para"]))

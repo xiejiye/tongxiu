@@ -90,9 +90,10 @@ async def chat(req: ChatReq):
 async def open_session(persona: str = "先生"):
     """开场：返回演示文章 + 唤醒台词"""
     a = SESSION["article"]
+    am = SESSION.get("article_meta", {"days_ago": 187, "read_pct": 12})
     return {
         "persona": persona,
-        "wake": (f"这篇你收藏了 187 天，一直没读完。"
+        "wake": (f"这篇你收藏了 {am.get('days_ago', 187)} 天，一直没读完。"
                  f"要不要我现在用三分钟讲给你听——讲完，我问你一个问题？"),
         "article": {
             "title": a.title,
@@ -423,6 +424,64 @@ async def zhihu_my_favorites(sid: str = ""):
     # 无会话：返回演示数据（只读）
     return {"mode": "mock", "user": zhihu_auth.MOCK_USER,
             "favorites": zhihu_auth.MOCK_FAVORITES}
+
+
+
+@app.post("/api/zhihu/pick-article")
+async def zhihu_pick_article(body: Dict):
+    """把用户从收藏夹选的文章设为当前学习对象"""
+    from engine import Article
+    title = body.get("title", "")
+    excerpt = body.get("excerpt", "")
+    days = body.get("days_ago", 100)
+    pct = body.get("read_pct", 0)
+    # 为每条收藏生成一篇可讲的文章体（演示用；真实版从原文接口拉全文）
+    article_map = {
+        "费曼学习法": Article(
+            title=title or "费曼学习法：为什么教是最好的学",
+            url="https://zhuanlan.zhihu.com/p/demo-feynman",
+            content="""费曼学习法只有三步：第一步，选一个你想掌握的概念，试着把它讲出来；第二步，讲到卡壳的地方，停下来，回到材料里重新读；第三步，也是最关键的一步——简化，把术语换成小孩子听得懂的话。
+
+它的核心观点是：教，是最好的学。
+
+为什么「教」比「学」更能暴露你没懂的地方？因为当你只是「看」的时候，大脑会用「眼熟」冒充「理解」——你认得这些字，就以为自己懂了。
+
+但「讲给别人听」会强迫你把模糊的地方组织成清晰的语言，组织不出来的地方，就是你的理解断层。
+
+如果你不能向一个孩子解释清楚，说明你自己也没懂。
+
+常见的误区有三个：一是以为费曼技巧就是「给别人讲课」，其实它的本质是「简化」；二是以为要逐字背诵原文，其实要的是用自己的话重新组织；三是以为卡壳了就算了，其实卡壳点恰恰是最该回去重读的地方。""",
+        ),
+        "商场": Article(
+            title=title or "为什么商场一楼永远卖化妆品，顶楼才是电影院？",
+            url="https://www.zhihu.com/question/demo-retail",
+            content="""商场把化妆品放一楼、电影院放顶楼，不是巧合，是一套被验证了上百年的「租金逻辑」。
+
+一楼是整个商场流量最大的地方，所以必须放「冲动消费」的商品——化妆品、珠宝、香水。它们的共同点是：不需要思考，看见就想买，客单价高，利润撑得起一楼最贵的租金。
+
+而电影院放在顶楼，是因为看电影是「目的性消费」：你已经决定要看这部电影，哪怕它在地下三层你也会去。
+
+更妙的是，电影院散场后，观众会一层层往下走——这一路的楼梯和扶梯，就是商场设计好的「消费路径」。你散场时路过的那层，往往刚好是餐厅和甜品区。
+
+所以商场的布局，本质是一张「租金地图」：冲动消费买最贵的铺位，目的性消费去最便宜的角落，再用动线把每个人兜回消费路径上。""",
+        ),
+    }
+    # 按标题关键词匹配；匹配不到就用摘要生成通用文章
+    art = None
+    for key, a in article_map.items():
+        if key in (title or ""):
+            art = a
+            break
+    if not art:
+        art = Article(
+            title=title or "你收藏的文章",
+            url="",
+            content=(excerpt or "") + "。这篇文章的核心观点藏在收藏它的理由里：你当时觉得「以后再看」，说明它戳中了你某个没解决的问题。试着把它的核心讲出来——讲不出来，就是还没懂。",
+        )
+    SESSION["article"] = art
+    SESSION["article_meta"] = {"days_ago": days, "read_pct": pct}
+    return {"ok": True, "title": art.title, "paragraphs": len(art.paragraphs)}
+
 
 
 # 静态前端（若存在 web/）
