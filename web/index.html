@@ -212,6 +212,17 @@ body{
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.rays{animation:none}}
 .gcard{position:relative;width:min(340px,86vw);border-radius:26px;padding:2px;background:linear-gradient(160deg,color-mix(in srgb,var(--p1) 70%,transparent),color-mix(in srgb,var(--p2) 40%,transparent) 40%,rgba(255,255,255,.16) 55%,color-mix(in srgb,var(--p1) 50%,transparent));box-shadow:0 30px 80px rgba(0,0,0,.6);transform:scale(.5) rotate(-6deg);transition:transform .55s cubic-bezier(.175,.885,.32,1.275)}
+/* 稀有度光爆 */
+.gcard.rare-legend{box-shadow:0 0 120px 20px rgba(251,191,36,.55),0 30px 80px rgba(0,0,0,.6);animation:legendPulse 2s ease-in-out infinite}
+.gcard.rare-epic{box-shadow:0 0 90px 14px rgba(167,139,250,.5),0 30px 80px rgba(0,0,0,.6)}
+.gcard.rare-rare{box-shadow:0 0 70px 10px rgba(91,140,255,.45),0 30px 80px rgba(0,0,0,.6)}
+@keyframes legendPulse{0%,100%{box-shadow:0 0 120px 20px rgba(251,191,36,.55),0 30px 80px rgba(0,0,0,.6)}50%{box-shadow:0 0 160px 32px rgba(251,191,36,.8),0 30px 80px rgba(0,0,0,.6)}}
+/* 卡面星级逐颗弹出 */
+.gcard-stars{font-size:22px;letter-spacing:4px;text-align:center;margin:6px 0 12px}
+.gcard-stars span{display:inline-block;opacity:0;transform:scale(0) rotate(-90deg);animation:starPop .45s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes starPop{to{opacity:1;transform:scale(1) rotate(0)}}
+/* 稀有度绶带 */
+.gcard-rarity{display:inline-block;font-size:11px;font-weight:800;letter-spacing:3px;padding:3px 14px;border-radius:999px;margin-bottom:8px}
 .overlay.show .gcard{transform:scale(1) rotate(0)}
 .gcard-inner{background:linear-gradient(170deg,var(--bg2),var(--bg));border-radius:24px;padding:26px 24px 22px;text-align:center;overflow:hidden;position:relative}
 .gcard-inner::before{content:"";position:absolute;top:-60px;left:50%;transform:translateX(-50%);width:280px;height:120px;background:radial-gradient(closest-side,color-mix(in srgb,var(--p1) 30%,transparent),transparent);pointer-events:none}
@@ -274,6 +285,9 @@ body{
 .gp div span{display:block;font-size:10px;color:var(--dim);font-weight:400;margin-top:2px}
 .gp:hover{border-color:color-mix(in srgb,var(--p1) 60%,transparent);transform:translateY(-2px);opacity:1}
 .gp.picked{opacity:.45}
+
+@keyframes flow{to{stroke-dashoffset:-14}}
+@keyframes nodeGrow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 
 /* 恋人立绘卡 */
 .lover-card{margin-top:8px;border-radius:var(--r-md);overflow:hidden;border:1px solid color-mix(in srgb,var(--p1) 35%,transparent);background:var(--panel);max-width:300px}
@@ -654,15 +668,17 @@ function treeSVG(){
   const L=[['费曼学习法','记忆曲线'],['费曼学习法','批判性思维'],['费曼学习法','知识管理'],['记忆曲线','刻意练习'],['知识管理','元认知']];
   for(const [a,b] of L){
     const p1=pos[a],p2=pos[b];
-    links+=`<line class="link${lit(a)&&lit(b)?' lit':''}" x1="${p1[0]}" y1="${p1[1]+9}" x2="${p2[0]}" y2="${p2[1]-9}"/>`;
+    const linkLit = lit(a) && lit(b);
+    links+=`<line class="link${linkLit?' lit':''}" x1="${p1[0]}" y1="${p1[1]+9}" x2="${p2[0]}" y2="${p2[1]-9}" ${linkLit?'style="stroke-dasharray:4 3;animation:flow 1.2s linear infinite"':''}/>`;
   }
   for(const n of NODES){
     const [x,y]=pos[n];
     const isLit=lit(n);
     nodes+=`<g class="node-core">
       ${isLit?`<circle class="pulse-ring" cx="${x}" cy="${y}" r="12" fill="none" stroke="var(--green)" stroke-width="2"/>`:''}
-      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${n==='费曼学习法'?10:7}" stroke-width="1.5" ${!isLit&&n==='费曼学习法'?'stroke="var(--p1)" stroke-dasharray="3 2"':''} opacity="${isLit?1:(n==='费曼学习法'?0.9:0.55)}"/>
-      <text class="node-lbl${isLit?' lit':''}" x="${x}" y="${y+24}" text-anchor="middle">${n}</text>
+      ${isLit?`<circle cx="${x}" cy="${y}" r="${(n==='费曼学习法'?10:7)+7}" fill="var(--green)" opacity=".12"/>`:''}
+      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${isLit?(n==='费曼学习法'?13:10):(n==='费曼学习法'?10:7)}" stroke-width="${isLit?2:1.5}" ${!isLit&&n==='费曼学习法'?'stroke="var(--p1)" stroke-dasharray="3 2"':''} opacity="${isLit?1:(n==='费曼学习法'?0.9:0.55)}" ${isLit?'style="animation:nodeGrow .5s cubic-bezier(.175,.885,.32,1.275)"':''}/>
+      <text class="node-lbl${isLit?' lit':''}" x="${x}" y="${y+26}" text-anchor="middle" ${isLit?'style="font-weight:700"':''}>${n}</text>
     </g>`;
   }
   return `<svg viewBox="0 0 ${W} ${H}">
@@ -725,8 +741,8 @@ function updateXP(gain){
       showCardOverlay('恭喜升到 Lv.'+level, [
         '<b>会员权益</b>30 天「修炼系统会员」已到账',
         '<b>新能力</b>解锁「请先生讲一篇新文」',
-        '<b>新皮肤</b>「夜航」「糖纸」可随时切换',
-      ], ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700), true);
+        '<b>新皮肤</b>8 款皮肤池随机掉落中',
+      ], true, null, ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700));
     }
   }
 }
@@ -770,6 +786,7 @@ function addCard(title, rows){
   holder.appendChild(mk());
   const mh=$('#cardsM');
   if(mh){ if(mh.querySelector('.empty-hint')) mh.innerHTML=''; mh.appendChild(mk()); }
+  return rare;
 }
 
 // ============ 思维导图 ============
@@ -830,11 +847,25 @@ function guideNext(){
 function guidePrev(){ if(guideIdx>0){ guideIdx--; showGuide(); } }
 
 // ============ 抽卡 ============
-function showCardOverlay(title, rows, onClose, isLevelUp=false){
-  $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : 'SKILL CARD';
-  $('#gcardTitle').textContent = title;
-  $('#gcardRows').innerHTML = rows.map(r=>`<div class="gcard-row">${r}</div>`).join('');
+function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=null){
   const ov=$('#overlay');
+  const card = ov.querySelector('.gcard');
+  card.classList.remove('rare-legend','rare-epic','rare-rare');
+  const R = (rareIdx!=null && RARITIES[rareIdx]) ? RARITIES[rareIdx] : null;
+  if(R){
+    if(rareIdx>=4) card.classList.add('rare-legend');
+    else if(rareIdx===3) card.classList.add('rare-epic');
+    else if(rareIdx===2) card.classList.add('rare-rare');
+  }
+  $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : (R ? R.name.toUpperCase()+' · SKILL CARD' : 'SKILL CARD');
+  $('#gcardTitle').textContent = title;
+  // 星级逐颗弹出
+  const stars = R ? `<div class="gcard-stars" style="color:${R.color}">` +
+    Array.from({length:5},(_,i)=> i<=rareIdx
+      ? `<span style="animation-delay:${i*0.12}s">★</span>`
+      : `<span style="animation-delay:${i*0.12}s;color:rgba(255,255,255,.15)">★</span>`).join('') + '</div>' : '';
+  const rarityTag = R ? `<div class="gcard-rarity" style="background:${R.color};color:#0b1020">${R.name}</div>` : '';
+  $('#gcardRows').innerHTML = rarityTag + stars + rows.map(r=>`<div class="gcard-row">${r}</div>`).join('');
   ov.classList.add('show');
   $('#gcardBtn').onclick = ()=>{
     ov.classList.remove('show');
@@ -1351,11 +1382,12 @@ async function send(){
     fb.appendChild(el('div','fb ok','<span>✓ 三段验证全部通过</span><span class="xp">+40 经验</span>'));
     updateXP(40);
     // 抽卡！
+    const previewRare = cardRarity();
     showCardOverlay('费曼学习法 · 已掌握', [
       '<b>原文锚点</b>第 3 段「如果你不能向一个孩子解释清楚，说明你自己也没懂。」',
       '<b>你的理解</b>'+esc(v.length>56?v.slice(0,56)+'…':v),
       '<b>AI 指出的盲区</b>'+esc((d.blind_spot||'').length>56?(d.blind_spot||'').slice(0,56)+'…':(d.blind_spot||'')),
-    ], ()=>{
+    ], false, previewRare, ()=>{
       lightNode(d.tree_name || '费曼学习法');
       // 每完成一篇验证：随机掉落一款未解锁皮肤
       const locked = SKIN_POOL.filter(x=>!skinUnlocked[x.k]);
