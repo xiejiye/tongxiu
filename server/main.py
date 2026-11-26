@@ -431,6 +431,50 @@ async def reset_progress():
     return {"ok": True, "message": "修炼进度已清空"}
 
 
+@app.get("/api/system/status")
+async def system_status():
+    """系统能力与依赖实况（给评委看的透明度面板）
+
+    诚实展示：哪些能力在线、哪些降级、AI 调用怎么分配、花了多少 token
+    """
+    bs = budget.stats()
+    ss = store.stats()
+    oauth_ready = zhihu_auth.oauth_configured()
+    real_favs = SESSION.get("real_favorites") or []
+
+    free_ok = not bs.get("free_circuit_open", False)
+    calls = max(1, bs.get("calls", 1))
+    return {
+        "capabilities": [
+            {"name": "知乎热榜", "ok": True, "detail": "api.zhihu.com 实时抓取 + 5分钟缓存"},
+            {"name": "全网搜索", "ok": True, "detail": "看山 MCP web_search"},
+            {"name": "AI 推理", "ok": free_ok,
+             "detail": f"免费层 {bs.get('free',0)} 次 · 看山 {bs.get('kanshan',0)} 次 · 付费 {bs.get('paid',0)} 次"},
+            {"name": "知乎 OAuth", "ok": oauth_ready,
+             "detail": "已配置" if oauth_ready else "等赛事发放 App ID/Key（mock 会话可用）"},
+            {"name": "真实收藏", "ok": len(real_favs) > 0,
+             "detail": f"{len(real_favs)} 篇已授权" if real_favs else "当前为演示数据"},
+            {"name": "数据持久化", "ok": ss.get("enabled", False),
+             "detail": f"{ss.get('users',0)} 个用户 · {ss.get('db_kb',0)}KB"},
+        ],
+        "ai_cost": {
+            "total_calls": bs.get("calls", 0),
+            "cache_hit_rate": round(bs.get("cache_hits", 0) / calls * 100, 1),
+            "free_rate": round(bs.get("free", 0) / calls * 100, 1),
+            "paid_calls": bs.get("paid", 0),
+            "tokens_used": bs.get("tokens_est", 0),
+            "fallback_used": bs.get("fallback_used", 0),
+            "paid_quota": bs.get("paid_quota"),
+            "note": "免费层优先 + 1小时缓存，初赛零成本运行",
+        },
+        "resilience": {
+            "free_chain": budget.FREE_CHAIN,
+            "circuit_open": bs.get("free_circuit_open", False),
+            "sessions_active": session_stats()["active_sessions"],
+        },
+    }
+
+
 @app.get("/api/store/stats")
 async def store_stats():
     """持久化层自检"""

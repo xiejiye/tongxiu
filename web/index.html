@@ -279,6 +279,33 @@ body{
 .fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
   filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
 
+/* 系统状态（技术透明度） */
+.sys-dot{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
+  background:var(--panel-strong);cursor:pointer;display:flex;align-items:center;
+  justify-content:center;padding:0;margin-right:8px;transition:.2s}
+.sys-dot:hover{border-color:var(--p1);transform:scale(1.08)}
+.sys-dot-in{width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:sysPulse 2.4s ease-in-out infinite}
+@keyframes sysPulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sys-sec{margin-bottom:16px}
+.sys-sec-t{font-size:11px;color:var(--faint);letter-spacing:1.5px;margin-bottom:8px}
+.sys-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:9px;
+  background:var(--panel-strong);border:1px solid var(--line);margin-bottom:6px}
+.sys-ok{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;
+  box-shadow:0 0 6px var(--green)}
+.sys-warn{width:7px;height:7px;border-radius:50%;background:var(--amber);flex-shrink:0;
+  box-shadow:0 0 6px var(--amber)}
+.sys-nm{font-size:12px;font-weight:650;flex-shrink:0;min-width:78px}
+.sys-dt{font-size:11px;color:var(--faint);flex:1;line-height:1.5}
+.sys-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.sys-metric{padding:11px 9px;border-radius:10px;background:var(--panel-strong);
+  border:1px solid var(--line);text-align:center}
+.sys-metric b{display:block;font-size:17px;font-weight:800;color:var(--p1);line-height:1.2}
+.sys-metric span{font-size:9.5px;color:var(--faint);line-height:1.3;display:block;margin-top:2px}
+.sys-note{font-size:11px;color:var(--dim);padding:9px 11px;border-radius:9px;
+  background:color-mix(in srgb,var(--green) 8%,transparent);
+  border:1px solid color-mix(in srgb,var(--green) 25%,transparent);line-height:1.6}
+
 /* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
@@ -536,6 +563,20 @@ body{
   </div>
 </div>
 
+<!-- 系统状态（技术透明度）overlay -->
+<div class="overlay" id="sysOverlay">
+  <div class="overlay-bg"></div>
+  <div class="gcard" style="width:min(760px,94vw);max-width:min(760px,94vw)">
+    <div class="gcard-inner" style="text-align:left;padding:24px 28px 20px">
+      <div class="gcard-ribbon">SYSTEM · 技术透明度</div>
+      <div class="gcard-title" style="font-size:16px;margin-bottom:4px">这套系统现在真实在跑什么</div>
+      <div class="gcard-sub" style="margin-bottom:14px">不是 PPT——每一项都能验证</div>
+      <div id="sysBody" style="max-height:56vh;overflow:auto"></div>
+      <button class="gcard-btn" id="sysClose" style="margin-top:14px">知道了</button>
+    </div>
+  </div>
+</div>
+
 <!-- 发布草稿 overlay -->
 <div class="overlay" id="pubOverlay">
   <div class="overlay-bg"></div>
@@ -590,6 +631,9 @@ body{
         <button class="persona" data-p="恋人" title="乙游式陪伴——温柔语音，把学习变成想见面">恋人</button>
       </div>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
+      <button class="sys-dot" id="sysDot" title="系统状态 · 技术透明度">
+        <span class="sys-dot-in"></span>
+      </button>
       <div class="skins" title="切换皮肤" onclick="toggleSkinPop()" style="cursor:pointer">
         <span class="skin-dot on" data-k="书斋"></span>
         <span class="skin-dot" data-k="夜航"></span>
@@ -1274,6 +1318,63 @@ async function showRescue(bubble, gap, answer){
   }catch(e){
     box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
   }
+}
+
+// ============ 系统状态（技术透明度）============
+async function showSystemStatus(){
+  const body = document.getElementById('sysBody');
+  if(!body) return;
+  body.innerHTML = '<div style="padding:26px;text-align:center;color:var(--faint);font-size:12px">读取中…</div>';
+  document.getElementById('sysOverlay').classList.add('show');
+  document.getElementById('sysClose').onclick = ()=>
+    document.getElementById('sysOverlay').classList.remove('show');
+
+  let d;
+  try{ d = await api('/api/system/status'); }
+  catch(e){
+    body.innerHTML = '<div style="padding:26px;text-align:center;color:var(--faint)">状态读取失败</div>';
+    return;
+  }
+
+  // 1) 能力清单
+  let html = '<div class="sys-sec"><div class="sys-sec-t">能力实况</div>';
+  (d.capabilities||[]).forEach(c=>{
+    html += `<div class="sys-row">
+      <span class="${c.ok?'sys-ok':'sys-warn'}"></span>
+      <span class="sys-nm">${esc(c.name)}</span>
+      <span class="sys-dt">${esc(c.detail||'')}</span>
+    </div>`;
+  });
+  html += '</div>';
+
+  // 2) AI 成本
+  const ac = d.ai_cost || {};
+  html += '<div class="sys-sec"><div class="sys-sec-t">AI 调用账本</div><div class="sys-metrics">';
+  html += `<div class="sys-metric"><b>${ac.total_calls||0}</b><span>总调用</span></div>`;
+  html += `<div class="sys-metric"><b>${ac.cache_hit_rate||0}%</b><span>缓存命中</span></div>`;
+  html += `<div class="sys-metric"><b>${ac.free_rate||0}%</b><span>免费层占比</span></div>`;
+  html += `<div class="sys-metric"><b>${ac.paid_calls||0}</b><span>付费调用</span></div>`;
+  html += `<div class="sys-metric"><b>${(ac.tokens_used||0).toLocaleString()}</b><span>Token 消耗</span></div>`;
+  html += `<div class="sys-metric"><b>${ac.fallback_used||0}</b><span>自动切换</span></div>`;
+  html += '</div>';
+  if(ac.note) html += `<div class="sys-note" style="margin-top:9px">💡 ${esc(ac.note)}</div>`;
+  html += '</div>';
+
+  // 3) 韧性
+  const rc = d.resilience || {};
+  html += '<div class="sys-sec"><div class="sys-sec-t">容错机制</div>';
+  html += `<div class="sys-row"><span class="${rc.circuit_open?'sys-warn':'sys-ok'}"></span>
+    <span class="sys-nm">免费层熔断</span>
+    <span class="sys-dt">${rc.circuit_open?'已熔断（等待冷却）':'正常'}</span></div>`;
+  html += `<div class="sys-row"><span class="sys-ok"></span>
+    <span class="sys-nm">模型 failover</span>
+    <span class="sys-dt">链上 ${(rc.free_chain||[]).length} 个模型依次降级</span></div>`;
+  html += `<div class="sys-row"><span class="sys-ok"></span>
+    <span class="sys-nm">会话隔离</span>
+    <span class="sys-dt">当前 ${rc.sessions_active||0} 个活跃会话，数据互不可见</span></div>`;
+  html += '</div>';
+
+  body.innerHTML = html;
 }
 
 // ============ 刷新后恢复服务端进度 ============
@@ -2212,6 +2313,8 @@ async function send(){
 main();
 bindMindmapEntry();
 initMobileDrawer();
+const _sd = document.getElementById('sysDot');
+if(_sd) _sd.onclick = ()=> showSystemStatus();
 setTimeout(()=>{ try{ restoreFromServer(); }catch(e){} }, 1500);
 setTimeout(()=>{ try{ renderMemory(); }catch(e){} }, 2600);
 

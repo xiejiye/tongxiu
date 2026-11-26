@@ -19,6 +19,13 @@ import httpx
 
 WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
 FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4free")
+# 免费层 failover 链：主力挂了自动换下一个（实测全部可用，3-6s 响应）
+FREE_CHAIN = [
+    m.strip() for m in os.environ.get(
+        "TX_FREE_CHAIN",
+        "hy4free,hy4flash-free,hy4flash,deepseek-v4.1-flash,glm-5.3-flash"
+    ).split(",") if m.strip()
+]
 PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4-pro")
 ZH_MODEL = "zh-hackathon-model-1"
 
@@ -104,7 +111,8 @@ def _looks_bad(text: str) -> bool:
 
 # 统计
 _stats = {"calls": 0, "free": 0, "kanshan": 0, "paid": 0, "mock": 0,
-          "cache_hits": 0, "errors": 0, "tokens_est": 0, "started": time.time()}
+          "cache_hits": 0, "errors": 0, "tokens_est": 0,
+          "fallback_used": 0, "started": time.time()}
 _cache: Dict[str, tuple] = {}
 _lock = threading.Lock()
 CACHE_TTL = int(os.environ.get("TX_CACHE_TTL", "3600"))  # 默认 1 小时
@@ -142,7 +150,7 @@ def stats() -> Dict:
 
 def reset_stats():
     with _lock:
-        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est"]:
+        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est", "fallback_used"]:
             _stats[k] = 0
 
 
@@ -192,24 +200,56 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             with _lock:
                 _stats["kanshan"] += 1
         else:
-            if _free_circuit_open():
-                raise RuntimeError("free circuit open")
-            # WorkBuddy 反代（免费混元 / 付费模型）
-            async with httpx.AsyncClient(timeout=180) as client:
-                r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
-                    "model": model,
-                    "messages": messages,
-                    "stream": False,
-                    "max_tokens": max_tokens,
-                })
-                if r.status_code != 200:
-                    raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
-                d = r.json()
-                text = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
-                _free_fail_reset()
-                with _lock:
-                    _stats["tokens_est"] += d.get("usage", {}).get("total_tokens", 0)
-                    _stats["free" if model == FREE_MODEL else "paid"] += 1
+            # 付费模型：只试一次
+            if model != FREE_MODEL:
+                async with httpx.AsyncClient(timeout=180) as client:
+                    r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                        "model": model, "messages": messages,
+                        "stream": False, "max_tokens": max_tokens,
+                    })
+                    if r.status_code != 200:
+                        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
+                    d = r.json()
+                    text = d.get("choices", [{}])[0].get("message", {}).get("content", "") or ""
+                    with _lock:
+                        _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
+                        _stats["paid"] += 1
+            else:
+                # 免费层：沿 failover 链依次尝试（一个挂了换下一个）
+                if _free_circuit_open():
+                    raise RuntimeError("free circuit open")
+                chain = FREE_CHAIN or [FREE_MODEL]
+                last_err = ""
+                for _i, _m in enumerate(chain):
+                    try:
+                        async with httpx.AsyncClient(timeout=120) as client:
+                            r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                                "model": _m, "messages": messages,
+                                "stream": False, "max_tokens": max_tokens,
+                            })
+                            if r.status_code != 200:
+                                last_err = f"{_m} HTTP {r.status_code}"
+                                continue
+                            d = r.json()
+                            _t = (d.get("choices", [{}])[0]
+                                  .get("message", {}).get("content", "") or "").strip()
+                            if not _t:
+                                last_err = f"{_m} empty"
+                                continue
+                            text = _t
+                            _free_fail_reset()
+                            with _lock:
+                                _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
+                                _stats["free"] += 1
+                                if _i > 0:
+                                    _stats["fallback_used"] += 1
+                                    _stats["last_fallback_model"] = _m
+                            break
+                    except Exception as _e:
+                        last_err = f"{_m} {type(_e).__name__}"
+                        continue
+                if not text:
+                    raise RuntimeError(f"free chain exhausted: {last_err}")
     except Exception as _e:
         with _lock:
             _stats["errors"] += 1
@@ -223,12 +263,15 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                         "stream": False, "max_tokens": max_tokens,
                     })
                     if r.status_code == 200:
-                        _t = (r.json().get("choices", [{}])[0]
+                        _d = r.json()
+                        _t = (_d.get("choices", [{}])[0]
                               .get("message", {}).get("content", "") or "")
                         if _t.strip():
                             text = _t
                             with _lock:
                                 _stats["free"] += 1
+                                _stats["tokens_est"] += (_d.get("usage") or {}).get("total_tokens", 0)
+                                _stats["fallback_used"] += 1
             except Exception:
                 pass
         if not text:

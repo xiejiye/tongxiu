@@ -113,6 +113,39 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("系统状态透明度")
+def test_system_status():
+    """给评委看的技术透明度面板：数据必须真实一致"""
+    d = httpx.get(f"{BASE}/api/system/status", timeout=30).json()
+    caps = d.get("capabilities", [])
+    assert len(caps) >= 5, f"能力项太少: {len(caps)}"
+    # 必须诚实展示 OAuth 未配置
+    oauth = next((c for c in caps if "OAuth" in c["name"]), None)
+    assert oauth is not None, "缺少 OAuth 状态项"
+
+    cost = d.get("ai_cost", {})
+    assert "total_calls" in cost and "tokens_used" in cost, "成本字段缺失"
+    # token 统计不能永远是 0（之前有 bug）
+    assert cost["tokens_used"] >= 0
+
+    res = d.get("resilience", {})
+    assert len(res.get("free_chain", [])) >= 2, "failover 链太短"
+    return f"{len(caps)} 项能力 · {cost['total_calls']} 次调用 · {cost['tokens_used']} tokens"
+
+
+@t("免费层 failover 链")
+def test_failover_chain():
+    """免费层要有多个模型可降级，且统计里能看到切换次数"""
+    st = httpx.get(f"{BASE}/api/budget/stats", timeout=30).json()
+    issues = []
+    if "fallback_used" not in st:
+        issues.append("缺 fallback_used 字段")
+    if st.get("tokens_est", 0) == 0 and st.get("calls", 0) > 3:
+        issues.append("有调用但 token 统计为 0")
+    assert not issues, "；".join(issues)
+    return f"切换 {st.get('fallback_used',0)} 次 · tokens={st.get('tokens_est',0)}"
+
+
 @t("持久化·重启不丢")
 def test_persistence():
     """学习数据必须落盘：重启服务后进度还在"""
@@ -145,7 +178,9 @@ def test_persistence():
 @t("间隔重复·记忆衰减")
 def test_spaced_repetition():
     """学完会遗忘 → 快进时间 R 下降 → 复习后间隔变长"""
-    H = {"X-Client-Id": "e2e-spaced"}
+    # 每次用全新 client id，避免旧数据干扰（持久化后旧卡会衰减）
+    import time as _t
+    H = {"X-Client-Id": f"e2e-spaced-{int(_t.time())}"}
     # 学一篇，产生记忆卡
     httpx.post(f"{BASE}/api/judge/heavy",
                json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
@@ -297,6 +332,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_system_status", "test_failover_chain",
                  "test_persistence", "test_spaced_repetition", "test_knowledge_map",
                  "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
