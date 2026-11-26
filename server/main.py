@@ -383,6 +383,80 @@ async def publish_draft(body: Dict):
     }
 
 
+@app.get("/api/review/due")
+async def review_due():
+    """今天该复习的卡（按遗忘风险排序，最危险的在前）"""
+    cards = SESSION.get("memory_cards") or []
+    due = spaced.due_cards(cards)
+    return {
+        "due": due,
+        "count": len(due),
+        "stats": spaced.stats(cards),
+    }
+
+
+@app.post("/api/review/simulate-forget")
+async def simulate_forget(body: Dict):
+    """演示用：把记忆卡的复习时间往前拨 N 天，让评委看到遗忘曲线
+
+    这不是作弊——它调用的就是真实衰减公式，只是把时间轴快进。
+    """
+    days = float(body.get("days", 7))
+    cards = SESSION.get("memory_cards") or []
+    if not cards:
+        return {"ok": False, "message": "还没有记忆卡，先学一篇"}
+    for c in cards:
+        c["last_review"] = c.get("last_review", _time_mod.time()) - days * 86400
+        c["due"] = c.get("due", _time_mod.time()) - days * 86400
+    SESSION["memory_cards"] = cards
+    return {"ok": True, "shifted_days": days,
+            "stats": spaced.stats(cards)}
+
+
+@app.get("/api/review/stats")
+async def review_stats():
+    """记忆健康总览"""
+    cards = SESSION.get("memory_cards") or []
+    return spaced.stats(cards)
+
+
+@app.post("/api/review/submit")
+async def review_submit(body: Dict):
+    """提交一次复习结果
+    body: {skill: "以教促学", rating: 1-4}
+    rating: 1=忘了 2=勉强 3=想起来了 4=很轻松
+    """
+    skill = (body.get("skill") or "").strip()
+    rating = int(body.get("rating", 3))
+    if rating not in (1, 2, 3, 4):
+        raise HTTPException(400, "rating must be 1-4")
+
+    cards = SESSION.get("memory_cards") or []
+    idx = next((i for i, c in enumerate(cards) if c.get("skill") == skill), -1)
+    if idx < 0:
+        raise HTTPException(404, "card not found")
+
+    old_card = cards[idx]
+    new_card = spaced.review_card(old_card, rating)
+    cards[idx] = new_card
+    SESSION["memory_cards"] = cards
+
+    # 复习成功给少量经验（维持习惯，但不足以刷分）
+    xp_gain = 0
+    if rating >= 3:
+        xp_gain = 5
+        SESSION["xp"] = SESSION.get("xp", 0) + xp_gain
+
+    return {
+        "ok": True,
+        "skill": skill,
+        "card": new_card,
+        "health": spaced.card_health(new_card),
+        "xp_gain": xp_gain,
+        "stats": spaced.stats(cards),
+    }
+
+
 @app.get("/api/knowledge-map")
 async def knowledge_map():
     """个人知识地图：把学过的技能按领域聚类（跨文章聚合）"""
@@ -415,6 +489,7 @@ async def knowledge_map():
         "clusters": sorted(clusters.values(), key=lambda c: -len(c["skills"])),
         "hubs": [{"skill": s_, "domains": tags, "cross": len(tags)} for s_, tags in hubs],
         "raw": km[-20:],
+        "memory": spaced.stats(SESSION.get("memory_cards") or []),
     }
 
 
@@ -566,6 +641,11 @@ async def api_judge_heavy(req: HeavyAnswerReq):
         tree_name = "费曼学习法" if SESSION["round"] == 0 else "商场布局"
     if not tags:
         tags = CATEGORY_TAGS.get(tree_name, [])
+    # ★ 每张技能卡都有 FSRS 记忆状态（学会≠永远记得）
+    _mcard = spaced.create_card(tree_name, SESSION["article"].title,
+                                rating=spaced.RATING_GOOD)
+    SESSION.setdefault("memory_cards", []).append(_mcard)
+
     # 知识地图数据：技能 ↔ 领域 ↔ 文章 的关联
     _km = SESSION.setdefault("knowledge_map", [])
     _km.append({
@@ -857,6 +937,7 @@ async def zhihu_pick_article(body: Dict):
 
 # ============ Token 预算管理 ============
 import budget
+import spaced
 
 @app.get("/api/budget/stats")
 async def budget_stats():

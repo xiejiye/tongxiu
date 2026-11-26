@@ -113,6 +113,35 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("间隔重复·记忆衰减")
+def test_spaced_repetition():
+    """学完会遗忘 → 快进时间 R 下降 → 复习后间隔变长"""
+    H = {"X-Client-Id": "e2e-spaced"}
+    # 学一篇，产生记忆卡
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               headers=H, timeout=200)
+    st0 = httpx.get(f"{BASE}/api/review/stats", headers=H, timeout=30).json()
+    assert st0["total"] >= 1, "没产生记忆卡"
+    r0 = st0["avg_retrievability"]
+    assert r0 > 0.95, f"刚学完应接近 1.0，实际 {r0}"
+
+    # 快进 21 天 → R 必须下降
+    httpx.post(f"{BASE}/api/review/simulate-forget", json={"days": 21},
+               headers=H, timeout=30)
+    st1 = httpx.get(f"{BASE}/api/review/stats", headers=H, timeout=30).json()
+    assert st1["avg_retrievability"] < r0 - 0.1,         f"快进 21 天后 R 未下降: {r0} -> {st1['avg_retrievability']}"
+    assert st1["due"] >= 1, "快进后应有待复习卡"
+
+    # 复习「想起来了」→ 间隔应变长
+    due = httpx.get(f"{BASE}/api/review/due", headers=H, timeout=30).json()
+    skill = due["due"][0]["skill"]
+    rv = httpx.post(f"{BASE}/api/review/submit",
+                    json={"skill": skill, "rating": 3}, headers=H, timeout=30).json()
+    assert rv["card"]["interval_days"] >= 2, f"复习后间隔太短: {rv['card']['interval_days']}"
+    return f"R {r0:.2f}→{st1['avg_retrievability']:.2f}→复习后间隔{rv['card']['interval_days']}天"
+
+
 @t("知识地图跨文章聚合")
 def test_knowledge_map():
     """学两篇不同文章 → 知识地图按领域聚类 + 识别枢纽技能"""
@@ -239,7 +268,8 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_knowledge_map", "test_session_isolation", "test_dynamic_skill",
+                 "test_spaced_repetition", "test_knowledge_map",
+                 "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)

@@ -279,6 +279,37 @@ body{
 .fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
   filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
 
+/* 记忆曲线面板 */
+.mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
+  background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
+.mem-avg{text-align:center;flex-shrink:0}
+.mem-avg b{display:block;font-size:24px;font-weight:800;line-height:1.1}
+.mem-avg span{font-size:9.5px;color:var(--faint)}
+.mem-due{flex:1;font-size:11.5px;color:var(--amber);line-height:1.5;
+  padding:8px 10px;border-radius:8px;background:rgba(251,191,36,.1)}
+.mem-ok{flex:1;font-size:11.5px;color:var(--green);text-align:right}
+.mem-bars{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.mem-bar-row{display:flex;align-items:center;gap:6px}
+.mem-bar-lbl{font-size:10px;width:52px;flex-shrink:0}
+.mem-bar-track{flex:1;height:5px;border-radius:99px;background:var(--panel);overflow:hidden}
+.mem-bar-fill{height:100%;border-radius:99px;transition:width .5s}
+.mem-bar-n{font-size:9.5px;color:var(--faint);width:14px;text-align:right;flex-shrink:0}
+.mem-due-list{margin-top:8px}
+.mem-due-title{font-size:10.5px;color:var(--faint);margin-bottom:7px;letter-spacing:.5px}
+.mem-card{padding:10px;border-radius:10px;background:var(--panel-strong);
+  border:1px solid var(--line);margin-bottom:7px}
+.mem-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.mem-card-head b{font-size:12px;font-weight:700}
+.mem-card-head span{font-size:12px;font-weight:800}
+.mem-card-prev{font-size:10px;color:var(--faint);margin-bottom:7px}
+.mem-actions{display:flex;gap:4px}
+.mem-actions button{flex:1;padding:5px 0;border-radius:7px;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);font-size:10.5px;cursor:pointer;
+  font-family:inherit;transition:.15s}
+.mem-actions button:hover{border-color:var(--p1);color:var(--fg)}
+.mem-actions button.good{border-color:color-mix(in srgb,var(--green) 40%,transparent);color:var(--green)}
+.mem-actions button:disabled{opacity:.4;cursor:not-allowed}
+
 /* 个人知识地图 */
 .km-stat{display:flex;gap:10px;margin-bottom:16px}
 .km-num{flex:1;padding:14px 10px;border-radius:12px;background:var(--panel-strong);
@@ -629,6 +660,10 @@ body{
     <div class="side-sec">
       <h3>学习轨迹</h3>
       <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
+    </div>
+    <div class="side-sec">
+      <h3>记忆曲线</h3>
+      <div id="memPanel"><div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div></div>
     </div>
     <div class="side-sec">
       <h3>技能卡</h3>
@@ -1239,6 +1274,96 @@ async function showRescue(bubble, gap, answer){
   }catch(e){
     box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
   }
+}
+
+// ============ 间隔重复：记忆曲线 ============
+async function renderMemory(){
+  const holder = document.getElementById('memPanel');
+  if(!holder) return;
+  let st, due;
+  try{
+    st = await api('/api/review/stats');
+    due = await api('/api/review/due');
+  }catch(e){
+    holder.innerHTML = '<div class="empty-hint">记忆数据加载失败</div>';
+    return;
+  }
+  if(!st || !st.total){
+    holder.innerHTML = '<div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div>';
+    return;
+  }
+
+  const dist = st.distribution || {};
+  const bars = [
+    ['fresh','记得很牢','#34d399'],
+    ['ok','还记着','#5b8cff'],
+    ['fading','开始模糊','#fbbf24'],
+    ['weak','快忘了','#fb923c'],
+    ['lost','基本忘了','#f472b6'],
+  ];
+
+  let html = `
+    <div class="mem-overview">
+      <div class="mem-avg">
+        <b style="color:${st.avg_retrievability>=0.8?'#34d399':st.avg_retrievability>=0.6?'#fbbf24':'#f472b6'}">${Math.round(st.avg_retrievability*100)}%</b>
+        <span>平均记忆留存</span>
+      </div>
+      ${st.due>0?`<div class="mem-due">🔔 今天该复习 <b>${st.due}</b> 项</div>`:'<div class="mem-ok">✓ 记忆状态良好</div>'}
+    </div>
+    <div class="mem-bars">`;
+
+  bars.forEach(([k,label,color])=>{
+    const n = dist[k] || 0;
+    if(!n) return;
+    const pct = Math.round(n / st.total * 100);
+    html += `<div class="mem-bar-row">
+      <span class="mem-bar-lbl" style="color:${color}">${label}</span>
+      <div class="mem-bar-track"><div class="mem-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <span class="mem-bar-n">${n}</span>
+    </div>`;
+  });
+  html += '</div>';
+
+  // 待复习卡片：每张显示 R 值和复习按钮
+  if(due && due.count > 0){
+    html += '<div class="mem-due-list"><div class="mem-due-title">现在复习（越靠前越危险）</div>';
+    due.due.slice(0,4).forEach(c=>{
+      const rpct = Math.round(c.retrievability*100);
+      html += `<div class="mem-card">
+        <div class="mem-card-head">
+          <b>${esc(c.skill||'')}</b>
+          <span style="color:${rpct<50?'#f472b6':rpct<70?'#fb923c':'#fbbf24'}">${rpct}%</span>
+        </div>
+        <div class="mem-card-prev">${esc(String(c.article||'').slice(0,18))} · ${c.elapsed_days}天前</div>
+        <div class="mem-actions">
+          <button data-r="1" data-s="${esc(c.skill||'')}">忘了</button>
+          <button data-r="3" data-s="${esc(c.skill||'')}" class="good">想起来了</button>
+          <button data-r="4" data-s="${esc(c.skill||'')}">很轻松</button>
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  holder.innerHTML = html;
+
+  holder.querySelectorAll('.mem-actions button').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const skill = btn.dataset.s, rating = Number(btn.dataset.r);
+      btn.disabled = true;
+      try{
+        const r = await api('/api/review/submit',{method:'POST',
+          body:JSON.stringify({skill, rating})});
+        const iv = r.card.interval_days;
+        aiSay(rating===1
+          ? `没关系，「${skill}」会很快再出现——<b>忘记是记忆的一部分</b>，复习间隔已缩回 ${iv} 天。`
+          : `记得！「${skill}」下次复习在 <b>${iv} 天</b>后。`, 600);
+        renderMemory();
+      }catch(e){
+        btn.disabled = false;
+      }
+    };
+  });
 }
 
 // 个人知识地图：跨文章聚合，按领域聚类
@@ -1991,6 +2116,7 @@ async function send(){
         setTimeout(()=>aiSay(`技能树长出了新节点：<b class="hl-p">「${skillName}」</b>`,700), 400);
       }
       lightNode(skillName);
+      setTimeout(()=>{ try{ renderMemory(); }catch(e){} }, 600);
       // 每完成一篇验证：随机掉落一款未解锁皮肤
       const drop = rollSkinDrop();
       if(drop){
@@ -2029,6 +2155,7 @@ async function send(){
 main();
 bindMindmapEntry();
 initMobileDrawer();
+setTimeout(()=>{ try{ renderMemory(); }catch(e){} }, 2000);
 
 function initMobileDrawer(){
   const fab = document.getElementById('mobFab');
