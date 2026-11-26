@@ -11,7 +11,9 @@ from pydantic import BaseModel
 
 from engine import (DEMO_ARTICLE, DEMO_ARTICLE_2, CATEGORY_TAGS,
                     ask_light, judge_light, ask_mid,
-                    judge_mid, ask_heavy, judge_heavy)
+                    judge_mid, ask_heavy, judge_heavy,
+                    depth_read as engine_depth_read,
+                    extensions as engine_extensions)
 from models import chat_stream
 
 app = FastAPI(title="修炼系统", version="0.1.0")
@@ -473,6 +475,150 @@ async def reset_progress():
     return {"ok": True, "message": "修炼进度已清空"}
 
 
+# ================= 认知升级机制 =================
+COGNITIVE_LEVELS = [
+    {"lv": 1, "name": "事实层", "desc": "知道是什么", "mark": "记得住事实"},
+    {"lv": 2, "name": "机制层", "desc": "知道为什么有效", "mark": "说得清因果"},
+    {"lv": 3, "name": "迁移层", "desc": "能用到别的地方", "mark": "举得出别的例子"},
+    {"lv": 4, "name": "反例层", "desc": "知道什么时候失效", "mark": "说得出边界"},
+    {"lv": 5, "name": "元层", "desc": "能改造方法本身", "mark": "能设计新流程"},
+]
+
+
+@app.post("/api/cognitive/assess")
+async def cognitive_assess(body: Dict):
+    """评估用户在这篇文章上处于哪个认知层级，并给出「上一层是什么」
+
+    不是为了打分，是为了制造「上一层看得见」的张力。
+    """
+    a = SESSION["article"]
+    answer = (body.get("answer") or "").strip()
+    article_title = a.title
+
+    prompt = (
+        f"学生刚学完《{article_title}》，他的复述是：「{answer[:400]}」" + chr(10) +
+        "请判断他的理解处在哪一层（只判断，不奉承）。层级定义：" + chr(10) +
+        "1=事实层(只知道结论/步骤) 2=机制层(说得清为什么有效) "
+        "3=迁移层(能举出别领域的例子) 4=反例层(知道什么时候不适用) 5=元层(能改造方法)" + chr(10) +
+        "然后给出「上一层长什么样」——一句具体的话，让学生想去够。" + chr(10) +
+        '只输出 JSON：{"level":1-5,"evidence":"判断依据(20字内)",'
+        '"next_level_hint":"上一层能看到什么(30字内,要具体不要空话)",'
+        '"next_question":"一个把他往上推一层的问题(25字内)"}'
+    )
+    data = {}
+    try:
+        raw = await budget.call([{"role": "user", "content": prompt}],
+                                task="assess", requested=body.get("backend", "auto"))
+        import json as _j
+        st, en = raw.find("{"), raw.rfind("}")
+        data = _j.loads(raw[st:en + 1]) if st != -1 and en > st else {}
+    except Exception:
+        data = {}
+
+    lv = data.get("level")
+    try:
+        lv = int(lv)
+    except (TypeError, ValueError):
+        lv = 2
+    lv = max(1, min(5, lv))
+
+    cur = COGNITIVE_LEVELS[lv - 1]
+    nxt = COGNITIVE_LEVELS[lv] if lv < 5 else None
+
+    # 记录到会话（供洞察链和成长曲线用）
+    _cl = SESSION.setdefault("cognitive_log", [])
+    _cl.append({"article": article_title, "level": lv,
+                "at": int(_time_mod.time())})
+    SESSION["cognitive_log"] = _cl[-40:]
+
+    return {
+        "level": lv,
+        "level_name": cur["name"],
+        "level_desc": cur["desc"],
+        "evidence": (data.get("evidence") or "").strip()[:40],
+        "next_level": ({"lv": nxt["lv"], "name": nxt["name"], "desc": nxt["desc"]}
+                       if nxt else None),
+        "next_level_hint": (data.get("next_level_hint") or "").strip()[:60],
+        "next_question": (data.get("next_question") or "").strip()[:50],
+        "ladder": COGNITIVE_LEVELS,
+        "avg_level": round(sum(x["level"] for x in _cl) / len(_cl), 1) if _cl else lv,
+    }
+
+
+@app.post("/api/cognitive/next")
+async def cognitive_next(body: Dict):
+    """给出「上一层该读什么」——纵向递进，不是同类推荐"""
+    a = SESSION["article"]
+    cur_lv = int(body.get("level", 2))
+    focus = (body.get("focus") or "").strip()
+
+    prompt = (
+        f"学生刚学完《{a.title}》，目前理解在认知第 {cur_lv} 层（共5层）。" + chr(10) +
+        f"他想继续往上：{focus or '更底层原理'}" + chr(10) +
+        "请推荐 3 个「下一步该学什么」，每个都要说明它为什么能把他往上推一层。" + chr(10) +
+        "方向标注只用这三种：up=更抽象/更底层原理, side=同层另一角度, down=更具体可操作" + chr(10) +
+        '只输出 JSON：{"items":[{"title":"要学的主题(15字内)","direction":"up|side|down",'
+        '"why":"为什么能往上推(25字内)"}]}'
+    )
+    try:
+        raw = await budget.call([{"role": "user", "content": prompt}],
+                                task="cognitive_next", requested=body.get("backend", "auto"))
+        import json as _j
+        st, en = raw.find("{"), raw.rfind("}")
+        data = _j.loads(raw[st:en + 1]) if st != -1 and en > st else {}
+    except Exception:
+        data = {}
+
+    items = data.get("items") or []
+    clean = []
+    for it in items[:3]:
+        if not isinstance(it, dict) or not it.get("title"):
+            continue
+        d = it.get("direction")
+        if d not in ("up", "side", "down"):
+            d = "up"
+        clean.append({
+            "title": str(it["title"]).strip()[:20],
+            "direction": d,
+            "why": str(it.get("why") or "").strip()[:40],
+        })
+    if not clean:
+        clean = [
+            {"title": "这个方法的底层原理是什么", "direction": "up", "why": "从会用到懂为什么"},
+            {"title": "它在别的领域怎么用", "direction": "side", "why": "看同一原理的另一面"},
+            {"title": "什么时候它会失效", "direction": "down", "why": "知道边界才算真懂"},
+        ]
+    return {"items": clean, "from_level": cur_lv}
+
+
+@app.get("/api/cognitive/profile")
+async def cognitive_profile():
+    """认知成长画像：层级分布 + 空白区（缺口引力）"""
+    log = SESSION.get("cognitive_log") or []
+    km = SESSION.get("knowledge_map") or []
+    dist = {i: 0 for i in range(1, 6)}
+    for x in log:
+        dist[x.get("level", 1)] = dist.get(x.get("level", 1), 0) + 1
+    avg = round(sum(x.get("level", 1) for x in log) / len(log), 1) if log else 0
+
+    covered = set()
+    for x in km:
+        for t in (x.get("tags") or []):
+            covered.add(t)
+    CANON = ["学习策略", "知识管理", "认知科学", "商业洞察", "决策",
+             "沟通表达", "财务规划", "风险管理", "零售管理", "空间规划"]
+    gaps = [c for c in CANON if c not in covered][:4]
+
+    return {
+        "avg_level": avg,
+        "distribution": dist,
+        "total_assessed": len(log),
+        "covered_domains": sorted(covered),
+        "gap_domains": gaps,
+        "levels": COGNITIVE_LEVELS,
+    }
+
+
 @app.get("/api/faq")
 async def faq():
     """评委高频质疑的应答（产品内可查，不靠现场口才）"""
@@ -584,6 +730,28 @@ async def demo_seed(body: Dict = None):
     SESSION["xp"] = 480
     SESSION["level"] = 6
 
+    # ★ 认知阶梯：演示数据也要有「爬过的痕迹」
+    # 真实用户是读一篇记一层；这里按「两周的真实节奏」铺阶梯：
+    # 前 3 篇停在机制层，后 2 篇爬到结构层——正好演示「越读越深」
+    SEED_LAYERS = [
+        (0, 2, "费曼法不是讲清楚，而是把理解接入外部校验"),
+        (1, 2, "商场的楼层不是空间，是租金与客流的定价模型"),
+        (2, 3, "知识管理不是收集，是让旧笔记在新问题里被重新调用"),
+        (3, 3, "偏差不是错误，是大脑在信息不足时的默认省电模式"),
+        (4, 1, "储蓄的第一性问题不是收益，而是你能不能睡着"),
+    ]
+    learned = []
+    for idx, lay, line in SEED_LAYERS:
+        if idx >= len(SEED):
+            continue
+        learned.append({
+            "topic": SEED[idx]["article"],
+            "layer": lay,
+            "one_line": line,
+            "at": int(now - SEED[idx]["days_ago"] * 86400),
+        })
+    SESSION["learned"] = learned
+
     st = spaced.stats(mcards)
     return {
         "ok": True,
@@ -592,6 +760,8 @@ async def demo_seed(body: Dict = None):
         "level": 6,
         "xp": 480,
         "review_due": st["due"],
+        "ladder_highest": 3,
+        "ladder_total": len(learned),
         "avg_retrievability": st["avg_retrievability"],
         "distribution": st["distribution"],
     }
@@ -851,6 +1021,81 @@ async def knowledge_map():
         "raw": km[-20:],
         "memory": spaced.stats(SESSION.get("memory_cards") or []),
     }
+
+
+@app.get("/api/ladder/state")
+async def ladder_state_ep():
+    """认知阶梯：我现在爬到第几层了"""
+    import ladder as _ladder
+    learned = SESSION.get("learned") or []
+    st = _ladder.ladder_state(learned)
+    sig = _ladder.engagement_signals(SESSION)
+    # 当前建议深度：结合等级 + 领域熟悉度
+    a = SESSION.get("article")
+    dom = ""
+    if a:
+        dom = (getattr(a, "title", "") or "")[:8]
+    lv = SESSION.get("level", 3)
+    suggest = _ladder.depth_of(lv, skills_in_domain=0, streak=0)
+    return {
+        "ok": True,
+        **st,
+        "layers_meta": {str(k): v for k, v in _ladder.DEPTH_LAYERS.items()},
+        "suggest_layer": suggest,
+        "signals": sig,
+    }
+
+
+@app.post("/api/ladder/depth")
+async def ladder_depth(body: Dict):
+    """生成第 N 层解读（核心：制造认知失调）"""
+    import ladder as _ladder
+    a = SESSION.get("article")
+    topic = (body.get("topic") or (getattr(a, "title", "") if a else "") or "").strip()
+    if not topic:
+        raise HTTPException(400, "缺少话题")
+
+    # 默认深度：根据等级自动算（最近发展区）
+    layer = body.get("layer")
+    if layer is None:
+        lv = SESSION.get("level", 3)
+        layer = _ladder.depth_of(lv)
+    try:
+        layer = max(1, min(4, int(layer)))
+    except (TypeError, ValueError):
+        layer = 1
+
+    # 读者已掌握的知识（用来制造更精准的失调）
+    prior = [it.get("skill") for it in (SESSION.get("learned") or [])
+             if it.get("skill")][:5]
+
+    r = await engine_depth_read(topic, layer, prior, backend=(body.get("backend") or "auto"))
+    if not r.get("insight"):
+        return {"ok": False, "error": "模型没给出内容，稍后再试", "layer": layer}
+
+    # 记录：这一层读过了（用于阶梯进度）
+    learned = SESSION.setdefault("learned", [])
+    learned.append({
+        "topic": topic, "layer": layer, "one_line": r.get("one_line", ""),
+        "at": _time.time(),
+    })
+    SESSION["learned"] = learned[-80:]
+
+    st = _ladder.ladder_state(SESSION["learned"])
+    return {"ok": True, **r, "ladder": st}
+
+
+@app.post("/api/ladder/extensions")
+async def ladder_extensions(body: Dict):
+    """延伸阅读：跨维度推荐（不是同温层）"""
+    a = SESSION.get("article")
+    title = (body.get("title") or (getattr(a, "title", "") if a else "") or "").strip()
+    if not title:
+        raise HTTPException(400, "缺少文章标题")
+    layer = int(body.get("layer") or 2)
+    skills = [it.get("skill") for it in (SESSION.get("learned") or []) if it.get("skill")][:6]
+    r = await engine_extensions(title, skills, layer, backend=(body.get("backend") or "auto"))
+    return {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
 
 
 @app.post("/api/mindmap")

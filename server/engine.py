@@ -462,3 +462,86 @@ if __name__ == "__main__":
                                 ["组织", "讲", "卡壳"], backend="mock"))
 
     asyncio.run(_test())
+
+# ============ 认知阶梯：深度解读 ============
+
+async def depth_read(topic: str, layer: int, prior: List[str] = None,
+                     backend: str = "auto") -> Dict:
+    """生成第 N 层解读——制造认知失调，触发「模型重建」的爽感"""
+    import ladder as _ladder
+    prompt = _ladder.build_depth_prompt(topic, layer, prior)
+    messages = [
+        {"role": "system", "content": "你是一个能把复杂事物拆成结构的人。你从不堆砌信息，只给能解释很多现象的模型。"},
+        {"role": "user", "content": prompt},
+    ]
+    import ladder_salvage
+    # 最多试 3 次：免费模型波动大，但重试通常就过了
+    # 判据不是「有返回」而是「能抽出 insight」——否则重试没意义
+    text = ""
+    _best = {}
+    for _try in range(3):
+        _t = await _budget_call(messages, task="depth_read", requested=backend)
+        if _t and len(_t.strip()) > 40:
+            _d = _parse_json(_t, {})
+            if not (isinstance(_d, dict) and _d.get("insight")):
+                _d = ladder_salvage.salvage_depth(_t)
+            if _d.get("insight"):
+                text = _t
+                _best = _d
+                break
+            if not _best.get("insight"):
+                _best = _d
+                text = _t
+        if _try < 2:
+            import asyncio as _aio
+            await _aio.sleep(0.8 * (_try + 1))
+
+    # 用循环里已经挑好的最佳结果；没有再兜底一次
+    d = _best
+    if not d.get("insight") and text:
+        d = _parse_json(text, {})
+        if not (isinstance(d, dict) and d.get("insight")):
+            d = ladder_salvage.salvage_depth(text)
+
+    out = _ladder.validate_depth_result(d)
+    out["layer"] = layer
+    out["layer_name"] = _ladder.DEPTH_LAYERS[layer]["name"]
+    out["pleasure"] = _ladder.PLEASURE_TYPES[layer]
+    out["salvaged"] = bool(d and not d.get("one_line"))
+    return out
+
+
+async def extensions(article_title: str, skills: List[str], layer: int,
+                     backend: str = "auto") -> Dict:
+    """延伸阅读——跨维度，不是同温层"""
+    import ladder as _ladder
+    prompt = _ladder.build_extension_prompt(article_title, skills, layer)
+    messages = [
+        {"role": "system", "content": "你是一个视野很宽的人。你推荐的东西总能让人「没想到还能这么看」。"},
+        {"role": "user", "content": prompt},
+    ]
+    import ladder_salvage
+    text = await _budget_call(messages, task="extensions", requested=backend)
+    d = _parse_json(text, {})
+    items = d.get("items") or []
+    if not items:
+        # 抢救：模型可能直接列了三个标题
+        import re as _re
+        import re as _re
+        _NL = chr(10)
+        cand = _re.findall(r'(?:^|' + _NL + r')\s*\d+[.、)]\s*(.{6,60})', text or '')
+        items = [{"title": c.strip(), "angle": "", "why": "", "overturns": "", "layer": layer}
+                 for c in cand[:3]]
+    # 结构校验
+    clean = []
+    for it in items[:3]:
+        if not isinstance(it, dict):
+            continue
+        clean.append({
+            "title": str(it.get("title") or "").strip()[:80],
+            "angle": str(it.get("angle") or "").strip()[:40],
+            "why": str(it.get("why") or "").strip()[:120],
+            "overturns": str(it.get("overturns") or "").strip()[:100],
+            "layer": int(it.get("layer") or layer),
+        })
+    return {"items": clean}

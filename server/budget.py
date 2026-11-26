@@ -168,6 +168,46 @@ def reset_stats():
             _stats[k] = 0
 
 
+async def _free_chain_call(messages: list, max_tokens: int = 2048) -> str:
+    """沿免费 failover 链依次尝试，返回第一个有内容的回复
+
+    抽成独立函数，因为两个地方要用：
+    ① 正常免费路径 ② 看山失败后的级联
+    """
+    chain = FREE_CHAIN or [FREE_MODEL]
+    if _free_circuit_open():
+        chain = chain[-2:]
+    last_err = ""
+    for _m in chain:
+        try:
+            async with httpx.AsyncClient(timeout=120) as client:
+                r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                    "model": _m, "messages": messages,
+                    "stream": False, "max_tokens": max_tokens,
+                })
+                if r.status_code != 200:
+                    last_err = f"{_m} HTTP {r.status_code}"
+                    continue
+                d = r.json()
+                _t = (d.get("choices", [{}])[0]
+                      .get("message", {}).get("content", "") or "").strip()
+                if not _t:
+                    last_err = f"{_m} empty"
+                    continue
+                _free_fail_reset()
+                with _lock:
+                    _stats["free"] += 1
+                    _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
+                    _stats["fallback_used"] += 1
+                    _stats["last_fallback_model"] = _m
+                return _t
+        except Exception as e:
+            last_err = f"{_m} {type(e).__name__}"
+            continue
+    _free_fail()
+    return ""
+
+
 def resolve_model(task: str, requested: str = "auto") -> tuple:
     """返回 (backend, model)"""
     if requested in ("mock",):
@@ -217,7 +257,8 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                     _stats["kanshan"] += 1
             except Exception as _ke:
                 _kanshan_mark_down(str(_ke))
-                raise
+                # ★ 看山挂了不能直接放弃——级联到免费链（用户不该为账号问题买单）
+                text = await _free_chain_call(messages, max_tokens)
         else:
             # 付费模型：只试一次
             if model != FREE_MODEL:

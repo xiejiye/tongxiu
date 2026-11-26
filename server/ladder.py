@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+"""认知阶梯引擎 —— 让人「颅内高潮一直看下去」的机制
+
+## 设计立场
+
+抖音/红果那套靠的是「不确定奖励 + 无限下滑」：
+多巴胺在「下一条马上来」时分泌，代价是看完什么都不剩，产生负罪感。
+
+我们不做这个。我们做的是**认知阶梯**：
+
+  每一篇都让你觉得「我原来想得那么浅」
+  而且你能清楚看到自己爬了多高
+  停下时带走的是「我懂了」，不是「我又刷了两小时」
+
+## 三个心理引擎（都有学术依据）
+
+### 1. 认知失调 → 升级快感（Festinger, 1957）
+旧理解被推翻的瞬间，大脑会强制重建更完整的模型。
+重建完成时产生的「啊，原来是这样」就是颅内高潮的生理来源。
+→ 实现：每篇文章都必须给出「你之前的理解漏了什么」
+
+### 2. 最近发展区（Vygotsky）→ 永远够得着
+太难会放弃，太简单会无聊。最佳难度是「跳一跳够得到」。
+→ 实现：难度动态调整，基于用户当前等级 + 该领域已掌握技能数
+
+### 3. 蔡格尼克效应（Zeigarnik, 1927）→ 未完成牵引
+人对「未完成的事」记忆强度是已完成的两倍。
+→ 实现：每次只露一个「钩子」——下一层的一个悬念，不剧透
+
+## 四层深度模型
+
+任何话题都能拆成四层，这是「认知升级」的骨架：
+
+  L1 现象层：发生了什么（大多数收藏文章停在这）
+  L2 机制层：为什么会这样（需要一点结构思维）
+  L3 结构层：这在更大的系统里处于什么位置（需要跨领域）
+  L4 范式层：如果这条成立，什么旧认知必须被推翻（需要哲学感）
+
+「颅内高潮」发生在 L2→L3 和 L3→L4 的跨越——因为那是**模型重建**，
+不是**信息增加**。信息增加只会累，模型重建才会爽。
+
+## 为什么这能吸引不同人群
+
+不是所有人都在同一层。工人看 L2 就爽，学者看 L4 才爽。
+但四层结构对所有人都成立——系统只负责把你送到「你的下一层」。
+"""
+import json
+import os
+import time
+from typing import Dict, List, Optional
+
+# ============ 四层深度模型 ============
+
+DEPTH_LAYERS = {
+    1: {
+        "key": "phenomenon",
+        "name": "现象层",
+        "desc": "发生了什么",
+        "hook": "大多数人停在这里",
+    },
+    2: {
+        "key": "mechanism",
+        "name": "机制层",
+        "desc": "为什么会这样",
+        "hook": "往下挖一层，就能看见别人看不见的东西",
+    },
+    3: {
+        "key": "structure",
+        "name": "结构层",
+        "desc": "它在更大的系统里处于什么位置",
+        "hook": "这一层开始，你会开始用不同的眼光看别的领域",
+    },
+    4: {
+        "key": "paradigm",
+        "name": "范式层",
+        "desc": "如果这条成立，什么旧认知必须被推翻",
+        "hook": "到了这里，你回头会发现自己原来想得太浅",
+    },
+}
+
+# 每层对应的「爽点类型」——不同人有不同的爽点
+PLEASURE_TYPES = {
+    1: {"type": "clear", "label": "说清楚了", "note": "把模糊的感觉说清楚了"},
+    2: {"type": "aha", "label": "原来如此", "note": "机制被拆开，第一次看懂"},
+    3: {"type": "connect", "label": "串起来了", "note": "两个不相干的领域突然连上了"},
+    4: {"type": "overturn", "label": "被推翻了", "note": "旧认知碎了，新模型立起来"},
+}
+
+
+def depth_of(level: int, skills_in_domain: int = 0, streak: int = 0) -> int:
+    """计算「这个用户此刻应该看第几层」
+
+    目标：永远落在最近发展区——跳一跳够得到。
+
+    Args:
+        level: 用户等级（3 起步）
+        skills_in_domain: 该领域已掌握技能数（越熟越能往深走）
+        streak: 连续学习天数（连续性强的人耐受度更高）
+
+    Returns:
+        1-4 的深度层
+    """
+    # 基础深度由等级决定（每 3 级加一层）
+    base = 1 + max(0, (level - 3) // 3)
+    # 领域熟悉度加成
+    if skills_in_domain >= 3:
+        base += 1
+    elif skills_in_domain >= 1:
+        base += 0.5
+    # 连续性加成（能坚持的人，说明他在爬）
+    if streak >= 7:
+        base += 0.5
+
+    return int(max(1, min(4, round(base))))
+
+
+# ============ 认知失调检测 ============
+
+def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None) -> str:
+    """构造「制造认知失调」的 prompt
+
+    关键：不能只是「讲深一点」，必须明确「你之前的理解漏了什么」。
+    没有失调就没有重建，没有重建就没有爽感。
+    """
+    lay = DEPTH_LAYERS[layer]
+    prior = ""
+    if prior_knowledge:
+        prior = f"\n\n这个读者已经知道：{'、'.join(prior_knowledge[:5])}"
+
+    return f"""你要为话题「{topic}」写第 {layer} 层解读：{lay['name']}——{lay['desc']}。{prior}
+
+【硬性要求】
+1. 开头必须指出「只看到上一层的人，会漏掉什么」——这是认知失调的触发器
+2. 不要堆信息，要给「模型」：一条能解释很多现象的结构
+3. 结尾留一个钩子：暗示下一层会推翻什么，但不剧透答案
+4. 300-450 字，中文，不用「首先其次最后」这种作文腔
+5. 禁止：空洞的排比、励志口号、AI 腔的「让我们来看看」
+
+【这一层的爽点】
+{lay['hook']}
+
+只输出 JSON：
+{{"upset":"上一层漏掉了什么（一句话，要具体，不能是'不够深入'这种空话）",
+"insight":"这一层的核心结构（150-250字，要能当一句话记住）",
+"evidence":"一个具体例子或反例（60-100字）",
+"hook":"下一层的悬念（一句话，不能剧透）",
+"one_line":"把这一层浓缩成一句能复述的话"}}"""
+
+
+def validate_depth_result(d: Dict) -> Dict:
+    """校验模型返回的结构，缺字段就补，别让前端崩"""
+    out = {
+        "upset": str(d.get("upset") or "").strip(),
+        "insight": str(d.get("insight") or "").strip(),
+        "evidence": str(d.get("evidence") or "").strip(),
+        "hook": str(d.get("hook") or "").strip(),
+        "one_line": str(d.get("one_line") or "").strip(),
+    }
+    # upset 是核心：没有它就没有失调，必须兜底
+    if not out["upset"]:
+        out["upset"] = "只看表面的话，你会以为这件事很简单。"
+    if not out["insight"]:
+        out["insight"] = ""
+    return out
+
+
+# ============ 延伸阅读：从「同一层」到「下一层」 ============
+
+def build_extension_prompt(article_title: str, mastered_skills: List[str],
+                          current_layer: int) -> str:
+    """推荐延伸阅读——但必须跨维度，不能是同温层
+
+    抖音的推荐是「你喜欢的更多」，那是同温层。
+    我们要的是「你没想到的角度」——这才是认知升级。
+    """
+    return f"""读者刚读完《{article_title}》，已经掌握：{'、'.join(mastered_skills[:6]) or '（刚开始）'}
+他目前在第 {current_layer} 层（{DEPTH_LAYERS[current_layer]['name']}）。
+
+推荐 3 个延伸方向，要求：
+1. **第一个**：同一话题但完全不同的视角（不是同一观点的补充，是反驳或另一套解释）
+2. **第二个**：跨领域迁移——把这个结构用到读者可能没想过的领域
+3. **第三个**：再往下一层——如果他要继续深挖，该看什么
+
+每个方向给：标题（像真实知乎问题）、一句话说明「为什么这个能让你更爽」、以及「它会推翻你的哪个想法」。
+
+只输出 JSON：
+{{"items":[{{"title":"","angle":"","why":"","overturns":"","layer":2}}]}}"""
+
+
+# ============ 阶梯进度：让「爬了多高」可见 ============
+
+def ladder_state(learned: List[Dict]) -> Dict:
+    """从已学记录算出「认知阶梯」状态
+
+    这是「成就感」的载体：用户要能看见自己在往上爬。
+    """
+    if not learned:
+        return {
+            "total": 0, "layers": {str(i): 0 for i in range(1, 5)},
+            "highest": 0, "next": 1, "peak_topics": [],
+        }
+
+    layers = {str(i): 0 for i in range(1, 5)}
+    for it in learned:
+        lay = it.get("layer") or 1
+        try:
+            lay = int(lay)
+        except (TypeError, ValueError):
+            lay = 1
+        lay = max(1, min(4, lay))
+        layers[str(lay)] += 1
+
+    highest = max([int(k) for k, v in layers.items() if v > 0] or [0])
+    # 下一层：如果最高层已经有一定积累，就往下一层推
+    next_layer = min(4, highest + 1) if layers.get(str(highest), 0) >= 2 else max(1, highest)
+
+    # 爬到最高层的主题（这些是「他的高地」）
+    peaks = []
+    for it in learned:
+        try:
+            lay = int(it.get("layer") or 1)
+        except (TypeError, ValueError):
+            lay = 1
+        if lay == highest and it.get("topic") and it["topic"] not in peaks:
+            peaks.append(it["topic"])
+
+    return {
+        "total": len(learned),
+        "layers": layers,
+        "highest": highest,
+        "next": next_layer,
+        "peak_topics": peaks[:5],
+    }
+
+
+# ============ 沉迷度度量（可验证，不吹） ============
+
+def engagement_signals(session: Dict) -> Dict:
+    """衡量「是否真的让人想继续」
+
+    不用「时长」这种虚荣指标——刷得久不代表学到了。
+    用「深度推进」和「主动回来」才是真的。
+    """
+    learned = session.get("learned") or []
+    st = ladder_state(learned)
+
+    # 1. 深度推进率：有多少次真的往深走了一层
+    depth_progress = 0
+    prev = None
+    for it in learned:
+        try:
+            cur = int(it.get("layer") or 1)
+        except (TypeError, ValueError):
+            cur = 1
+        if prev is not None and cur > prev:
+            depth_progress += 1
+        prev = cur
+
+    # 2. 跨领域宽度
+    domains = set()
+    for it in learned:
+        for d in (it.get("domains") or []):
+            domains.add(d)
+
+    # 3. 复述率（用一句话说清楚 = 真懂了）
+    restated = sum(1 for it in learned if it.get("one_line"))
+
+    return {
+        "articles": len(learned),
+        "highest_layer": st["highest"],
+        "depth_progress": depth_progress,
+        "domains_touched": len(domains),
+        "restated": restated,
+        # 综合「沉迷质量分」：深度推进权重最高
+        "quality_score": depth_progress * 3 + len(domains) * 2 + restated,
+    }

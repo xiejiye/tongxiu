@@ -401,6 +401,101 @@ body{
   background:color-mix(in srgb,var(--green) 8%,transparent);
   border:1px solid color-mix(in srgb,var(--green) 25%,transparent);line-height:1.6}
 
+/* ===== 认知阶梯：把「你在第几层」变成看得见的张力 ===== */
+.ladder-box{margin-top:10px;padding:13px 14px;border-radius:12px;
+  background:linear-gradient(170deg,rgba(124,140,255,.10),rgba(124,140,255,.02));
+  border:1px solid rgba(124,140,255,.24)}
+.ladder-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ladder-head b{font-size:12.5px;font-weight:700}
+.ladder-ev{font-size:10.5px;color:var(--faint);margin-left:auto}
+.ladder-rows{display:flex;flex-direction:column;gap:3px}
+.ladder-row{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:7px;
+  font-size:11.5px;transition:.25s}
+/* 已通过的层：淡而实 */
+.ladder-row.passed{background:rgba(74,222,128,.07);color:var(--dim)}
+.ladder-row.passed .ladder-lv{color:var(--green)}
+/* 当前层：亮起来 + 有光环 */
+.ladder-row.now{background:linear-gradient(90deg,rgba(124,140,255,.26),rgba(167,139,250,.12));
+  border:1px solid rgba(124,140,255,.5);box-shadow:0 0 18px rgba(124,140,255,.25);
+  color:var(--fg);font-weight:650}
+.ladder-row.now .ladder-lv{color:#fff;font-weight:800}
+/* 上层：虚线 + 变暗 —— 看得见但够不着（Zeigarnik 张力） */
+.ladder-row.above{border:1px dashed rgba(255,255,255,.14);color:var(--faint);opacity:.72}
+.ladder-lv{font-size:9.5px;font-weight:800;letter-spacing:.5px;width:22px;flex-shrink:0;opacity:.85}
+.ladder-nm{width:52px;flex-shrink:0;font-weight:600}
+.ladder-ds{flex:1;color:inherit;opacity:.8;font-size:10.5px}
+.ladder-you{font-size:9px;padding:2px 7px;border-radius:99px;background:var(--p1);
+  color:#fff;font-weight:700;flex-shrink:0}
+
+/* 下一层读什么：纵向递进推荐 */
+.nextreads{margin-top:10px;padding:12px 13px;border-radius:12px;
+  background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.nr-head{font-size:10.5px;color:var(--faint);letter-spacing:.5px;margin-bottom:9px}
+.nr-list{display:flex;flex-direction:column;gap:6px}
+.nr-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 11px;
+  border-radius:9px;background:var(--panel-strong);border:1px solid var(--line);
+  cursor:pointer;font-family:inherit;text-align:left;color:var(--fg);transition:.18s}
+.nr-item:hover{border-color:var(--p1);transform:translateX(3px);
+  background:color-mix(in srgb,var(--p1) 9%,var(--panel-strong))}
+.nr-item:disabled{opacity:.5;cursor:wait;transform:none}
+.nr-arrow{font-size:14px;font-weight:800;width:18px;text-align:center;flex-shrink:0}
+.nr-arrow.up{color:#a78bfa}
+.nr-arrow.side{color:#34d399}
+.nr-arrow.down{color:#fbbf24}
+.nr-main{flex:1;min-width:0}
+.nr-main b{display:block;font-size:12px;font-weight:650;margin-bottom:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-main i{display:block;font-size:10.5px;color:var(--faint);font-style:normal;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-tag{font-size:9.5px;color:var(--faint);padding:2px 7px;border-radius:99px;
+  background:var(--panel);border:1px solid var(--line);flex-shrink:0}
+
+/* ===== 认知阶梯：让「爬了多高」看得见 ===== */
+.ladder{rdisplay:flex;flex-direction:column;gap:7px}
+.ladder-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:var(--panel);border:1px solid transparent;transition:all .35s cubic-bezier(.2,0,0,1);position:relative}
+.ladder-row.done{background:linear-gradient(90deg,color-mix(in srgb,var(--p1) 14%,transparent),transparent);border-color:color-mix(in srgb,var(--p1) 26%,transparent)}
+.ladder-row.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 15%,transparent),transparent);border-color:color-mix(in srgb,var(--amber) 40%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--amber) 20%,transparent),0 3px 14px color-mix(in srgb,var(--amber) 14%,transparent)}
+.ladder-row.locked{opacity:.42}
+/* 当前层：吸住眼球，制造「还差一层」的抓力（蔡格尼克效应） */
+.ladder-row.cur .ladder-num{animation:curPulse 2.2s ease-in-out infinite}
+.ladder-row.cur::after{content:"";position:absolute;inset:-1px;border-radius:9px;pointer-events:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--amber) 45%,transparent),0 0 18px color-mix(in srgb,var(--amber) 22%,transparent);animation:curGlow 2.6s ease-in-out infinite}
+@keyframes curPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes curGlow{0%,100%{opacity:.45}50%{opacity:.95}}
+.ladder-num{width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;background:var(--panel-strong);color:var(--faint)}
+.ladder-row.done .ladder-num{background:color-mix(in srgb,var(--p1) 60%,transparent);color:#fff}
+.ladder-row.cur .ladder-num{background:var(--amber);color:#1a1200}
+.ladder-txt{flex:1;min-width:0}
+.ladder-txt b{display:block;font-size:12.5px;font-weight:600;line-height:1.3}
+.ladder-txt i{display:block;font-size:10.5px;color:var(--faint);font-style:normal;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ladder-cnt{font-size:10.5px;color:var(--dim);flex-shrink:0;font-variant-numeric:tabular-nums}
+.ladder-row.cur .ladder-cnt{color:var(--amber);font-weight:600}
+.ladder-bar{height:3px;border-radius:2px;background:var(--panel-strong);overflow:hidden;margin-top:9px}
+.ladder-bar i{display:block;height:100%;background:var(--pgrad);border-radius:2px;transition:width .8s cubic-bezier(.2,0,0,1)}
+.ladder-hint{font-size:11px;color:var(--faint);margin-top:7px;line-height:1.5}
+.ladder-go{margin-top:10px;width:100%;padding:9px 0;font-size:12.5px;font-weight:600;border-radius:9px;border:none;cursor:pointer;background:var(--pgrad);color:#fff;transition:transform .2s,box-shadow .2s}
+.ladder-go:hover{transform:translateY(-1px);box-shadow:0 5px 16px color-mix(in srgb,var(--p1) 35%,transparent)}
+.ladder-go:disabled{opacity:.5;cursor:default;transform:none}
+
+/* 深度解读弹窗 */
+.depth-card{display:flex;flex-direction:column;gap:0}
+.depth-layer{display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:1.5px;color:var(--amber);margin-bottom:12px}
+.depth-upset{padding:13px 15px 14px;border-radius:10px;background:color-mix(in srgb,var(--red) 10%,transparent);border-left:2px solid var(--red);font-size:13px;line-height:1.75;color:var(--text);margin-bottom:15px}
+.depth-upset::before{content:"你之前漏掉的";display:block;font-size:10.5px;letter-spacing:1px;color:var(--red);margin-bottom:7px;opacity:.85;letter-spacing:1.5px}
+.depth-insight{font-size:14px;line-height:1.85;color:var(--text);margin-bottom:13px}
+.depth-evidence{font-size:12.5px;line-height:1.75;color:var(--dim);padding:10px 12px;border-radius:9px;background:var(--panel);border:1px dashed var(--line);margin-bottom:13px}
+.depth-oneline{padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--p1) 12%,transparent);border:1px solid color-mix(in srgb,var(--p1) 28%,transparent);font-size:13.5px;font-weight:600;line-height:1.6;margin-bottom:13px}
+.depth-oneline::before{content:"一句话记住";display:block;font-size:10px;letter-spacing:1.2px;color:var(--p1);margin-bottom:6px;font-weight:500}
+.depth-hook{font-size:12.5px;line-height:1.65;color:var(--amber);padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--amber) 8%,transparent);border-left:2px solid var(--amber)}
+
+/* 延伸方向卡 */
+.ext-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.ext-card{padding:12px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:all .25s}
+.ext-card:hover{border-color:color-mix(in srgb,var(--p1) 40%,transparent);transform:translateX(2px)}
+.ext-card b{display:block;font-size:13px;margin-bottom:5px;line-height:1.45}
+.ext-card .why{font-size:11.5px;color:var(--dim);line-height:1.6;margin-bottom:6px}
+.ext-card .ov{font-size:11px;color:var(--amber);line-height:1.5}
+.ext-card .ov::before{content:"会推翻："}
+
 /* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
@@ -661,6 +756,18 @@ body{
   </div>
 </div>
 
+<!-- 认知阶梯：深度解读 overlay -->
+<div class="overlay" id="depthOverlay">
+  <div class="overlay-bg"></div>
+  <div class="gcard" style="width:min(680px,94vw);max-width:min(680px,94vw)">
+    <div class="gcard-inner" style="text-align:left;padding:24px 26px 20px">
+      <div class="gcard-ribbon" id="depthRibbon">DEEPER · 再往下一层</div>
+      <div id="depthBody" style="max-height:64vh;overflow-y:auto;overflow-x:hidden;padding-right:6px"></div>
+      <button class="gcard-btn" id="depthClose" style="margin-top:14px">收下</button>
+    </div>
+  </div>
+</div>
+
 <!-- 系统状态（技术透明度）overlay -->
 <div class="overlay" id="sysOverlay">
   <div class="overlay-bg"></div>
@@ -776,6 +883,10 @@ body{
           <div class="d" id="lvDesc">再点亮 <b style="color:var(--amber)" id="xpRemain">40</b> 经验，解锁「请先生讲一篇新文」</div>
         </div>
       </div>
+    </div>
+    <div class="side-sec">
+      <h3>认知阶梯</h3>
+      <div id="ladderPanel"><div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div></div>
     </div>
     <div class="side-sec">
       <h3>技能树</h3>
@@ -1005,7 +1116,12 @@ function clientId(){
 
 async function api(path, opts={}){
   const headers = {'Content-Type':'application/json', 'X-Client-Id': clientId(), ...(opts.headers||{})};
-  const r = await fetch(API+path, {...opts, headers, credentials:'same-origin'});
+  const o = {...opts, headers, credentials:'same-origin'};
+  // body 允许传对象，自动序列化（调用方不用记着 stringify）
+  if(o.body && typeof o.body === 'object' && !(o.body instanceof FormData)) {
+    o.body = JSON.stringify(o.body);
+  }
+  const r = await fetch(API+path, o);
   if(!r.ok) throw new Error(path+' -> '+r.status);
   return r.json();
 }
@@ -1152,6 +1268,7 @@ function lightNode(name){
   renderTrees();
   saveState();
   refreshKmCount();
+  loadLadder();
   if(!matchMedia('(max-width:880px)').matches){
     document.querySelector('.side').scrollTop = 0;
   }
@@ -1647,6 +1764,7 @@ async function restoreFromServer(){
   }
 
   refreshKmCount();
+  loadLadder();
 
   // 4) 恢复学习轨迹（用卡片标题倒推时间线）
   if(!LEARN_LOG.length && d.cards.length){
@@ -1753,6 +1871,160 @@ async function renderMemory(){
 }
 
 // 个人知识地图：跨文章聚合，按领域聚类
+// ============ 认知阶梯：核心沉迷机制的前端 ============
+
+const LADDER_LAYERS = {
+  1: {name:'现象层', desc:'发生了什么',    hint:'大多数人收藏完就停在这'},
+  2: {name:'机制层', desc:'为什么会这样',  hint:'往下挖一层，看见别人看不见的'},
+  3: {name:'结构层', desc:'在系统中的位置', hint:'开始用另一套眼光看别的领域'},
+  4: {name:'范式层', desc:'什么必须被推翻', hint:'回头发现自己原来想得太浅'},
+};
+
+let LADDER = null;   // 当前阶梯状态缓存
+
+async function loadLadder() {
+  try {
+    const d = await api('/api/ladder/state');
+    if (d && d.ok) { LADDER = d; renderLadder(d); }
+  } catch (e) {
+    // 静默：阶梯加载失败不该打断主流程
+  }
+}
+
+function renderLadder(st) {
+  const box = document.getElementById('ladderPanel');
+  if (!box) return;
+
+  const learned = st.total || 0;
+  if (!learned) {
+    box.innerHTML = '<div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div>';
+    return;
+  }
+
+  const highest = st.highest || 1;
+  const cur = st.suggest_layer || Math.min(4, highest + 1);
+  const layers = st.layers || {};
+
+  let html = '<div class="ladder">';
+  for (let i = 1; i <= 4; i++) {
+    const n = layers[String(i)] || 0;
+    const isDone = n > 0 && i <= highest;
+    const isCur = i === cur && !isDone;
+    const cls = isDone ? 'done' : (isCur ? 'cur' : 'locked');
+    const meta = LADDER_LAYERS[i];
+    html += `<div class="ladder-row ${cls}" data-layer="${i}">
+      <div class="ladder-num">${isDone ? '✓' : i}</div>
+      <div class="ladder-txt">
+        <b>${meta.name}</b>
+        <i>${isCur ? meta.hint : meta.desc}</i>
+      </div>
+      <div class="ladder-cnt">${n ? n + ' 篇' : (isCur ? '下一层' : '')}</div>
+    </div>`;
+  }
+  html += '</div>';
+
+  // 进度：爬到最高层的比例
+  const pct = Math.round((highest / 4) * 100);
+  html += `<div class="ladder-bar"><i style="width:${pct}%"></i></div>`;
+  html += `<div class="ladder-hint">已爬 ${highest}/4 层 · 共 ${learned} 篇深读</div>`;
+  html += `<button class="ladder-go" id="ladderGo">再深一层 →</button>`;
+
+  box.innerHTML = html;
+  const btn = document.getElementById('ladderGo');
+  if (btn) btn.onclick = () => openDepth(cur);
+}
+
+// 打开某一层的深度解读
+async function openDepth(layer) {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = `DEEPER · 第 ${layer} 层 ${LADDER_LAYERS[layer].name}`;
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…</div>
+    <div class="depth-insight" style="color:var(--dim)">AI 正在拆解这一层，通常 10-40 秒。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/ladder/depth', {method:'POST', body:{layer}});
+    if (!d.ok) throw new Error(d.error || '生成失败');
+
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">第 ${d.layer} 层 · ${d.layer_name} · ${d.pleasure ? d.pleasure.label : ''}</div>
+      <div class="depth-upset">${esc(d.upset)}</div>
+      <div class="depth-insight">${esc(d.insight)}</div>
+      ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
+      ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
+      ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      <div style="display:flex;gap:9px;margin-top:15px">
+        <button class="ladder-go" id="dExt" style="flex:1">看延伸方向</button>
+        ${d.layer < 4 ? `<button class="ladder-go" id="dNext" style="flex:1;background:var(--panel-strong);color:var(--text)">再深一层</button>` : ''}
+      </div>
+    </div>`;
+
+    if (d.ladder) {
+      LADDER = Object.assign(LADDER || {}, d.ladder);
+      renderLadder(Object.assign({}, LADDER, {suggest_layer: Math.min(4, (d.layer||1)+1)}));
+    }
+
+    const dNext = document.getElementById('dNext');
+    if (dNext) dNext.onclick = () => openDepth(Math.min(4, (d.layer || 1) + 1));
+    const dExt = document.getElementById('dExt');
+    if (dExt) dExt.onclick = () => openExtensions((d.layer || 1) + 1);
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">第 ${layer} 层</div>
+      <div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(String(e.message || e))}</span><br><br>免费模型有时会抽风，再点一次通常就好了。</div>
+      <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>
+    </div>`;
+    const r = document.getElementById('dRetry');
+    if (r) r.onclick = () => openDepth(layer);
+  }
+}
+
+// 延伸方向：跨维度，不是同温层
+async function openExtensions(toLayer) {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = 'EXTEND · 你没想到的角度';
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">延伸方向 ⟳ 正在找「你没想到的角度」…</div>
+    <div class="depth-insight" style="color:var(--dim)">不推荐同温层。只推能推翻你的。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/ladder/extensions', {method:'POST', body:{layer: Math.max(1, toLayer - 1)}});
+    const items = (d.items || []);
+    if (!items.length) throw new Error('这次没找到合适的方向');
+
+    let html = '<div class="ext-list">';
+    items.forEach((it, i) => {
+      const angleTag = ['换个视角','跨领域','再深一层'][i] || '延伸';
+      html += `<div class="ext-card">
+        <b>${esc(it.title || '')}</b>
+        <div class="why"><span style="color:var(--p1)">${angleTag}</span>${it.why ? ' · ' + esc(it.why) : ''}</div>
+        ${it.overturns ? `<div class="ov">${esc(it.overturns)}</div>` : ''}
+      </div>`;
+    });
+    html += '</div>';
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">延伸方向</div>
+      <div class="depth-insight">没找到合适的（${esc(String(e.message || e))}）。<br>换个角度再试。</div>
+    </div>`;
+  }
+}
+
 async function showKnowledgeMap(){
   const body = $('#mmBody');
   $('#mmTitle').textContent = '我的知识地图';
@@ -1919,6 +2191,103 @@ function guideNext(){
 function guidePrev(){ if(guideIdx>0){ guideIdx--; showGuide(); } }
 
 // ============ 抽卡 ============
+// ============ 认知阶梯：奖励之后的「你还差一层」 ============
+async function showCognitiveLadder(myAnswer, judgeData){
+  let d;
+  try{
+    d = await api('/api/cognitive/assess', {method:'POST', body:JSON.stringify({
+      answer: myAnswer || '', backend
+    })});
+  }catch(e){ return; }
+
+  const lv = d.level || 1;
+  const ladder = d.ladder || [];
+  const bubble = await aiSay('', 60);
+
+  // 五层阶梯：点亮的层 + 当前层高亮 + 上方是虚线（看得见够不着）
+  const box = el('div','ladder-box');
+  let rows = '';
+  // 从上往下画（L5 在最上面，符合"更高"的直觉）
+  [...ladder].reverse().forEach(L=>{
+    const state = L.lv < lv ? 'passed' : L.lv === lv ? 'now' : 'above';
+    rows += `<div class="ladder-row ${state}">
+      <span class="ladder-lv">L${L.lv}</span>
+      <span class="ladder-nm">${esc(L.name)}</span>
+      <span class="ladder-ds">${esc(L.desc)}</span>
+      ${state==='now'?'<span class="ladder-you">你在这</span>':''}
+    </div>`;
+  });
+  box.innerHTML = `<div class="ladder-head">
+      <b>认知层级 · 这篇你到了 <span class="hl-p">L${lv} ${esc(d.level_name||'')}</span></b>
+      <span class="ladder-ev">${esc(d.evidence||'')}</span>
+    </div>
+    <div class="ladder-rows">${rows}</div>`;
+  bubble.appendChild(box);
+
+  // 「上一层看得见」——制造缺口张力
+  if(d.next_level && d.next_level_hint){
+    await sleep(600);
+    const nb = await aiSay(
+      `再往上一层 <b class="hl-p">L${d.next_level.lv} ${esc(d.next_level.name)}</b>，你会看到：<br>` +
+      `<span style="color:var(--dim)">「${esc(d.next_level_hint)}」</span>`, 700);
+    if(d.next_question){
+      await sleep(400);
+      await aiSay(`想上去，先回答这个：<br><b>${esc(d.next_question)}</b>`, 650);
+    }
+    // 纵向延伸推荐
+    setTimeout(()=>{ try{ showNextReads(nb, lv); }catch(e){} }, 1200);
+  }
+}
+
+// 纵向延伸：↑上一层 / →平行 / ↓落地
+async function showNextReads(bubble, level){
+  let d;
+  try{
+    d = await api('/api/cognitive/next', {method:'POST', body:JSON.stringify({
+      level: level, focus: '', backend
+    })});
+  }catch(e){ return; }
+  const items = d.items || [];
+  if(!items.length) return;
+
+  const ARROW = {up:'↑', side:'→', down:'↓'};
+  const LABEL = {up:'更底层', side:'另一角度', down:'更落地'};
+
+  const box = el('div','nextreads');
+  box.innerHTML = `<div class="nr-head">下一层读什么 · 不是同类推荐，是往上一格</div>
+    <div class="nr-list"></div>`;
+  const list = box.querySelector('.nr-list');
+  items.forEach(it=>{
+    const b = el('button','nr-item');
+    b.innerHTML = `<span class="nr-arrow ${it.direction}">${ARROW[it.direction]||'·'}</span>
+      <span class="nr-main"><b>${esc(it.title)}</b><i>${esc(it.why)}</i></span>
+      <span class="nr-tag">${LABEL[it.direction]||''}</span>`;
+    b.onclick = async ()=>{
+      b.disabled = true;
+      await aiSay(`好，那我们往<b class="hl-p">「${esc(it.title)}」</b>走。`, 500);
+      await aiSay(`这一层会把你的理解从「${esc(it.why)}」再推高一格。`, 600);
+      // 用这个主题搜真实文章
+      try{
+        const r = await api('/api/zhihu/breakdown', {method:'POST', body:JSON.stringify({
+          title: it.title, backend
+        })});
+        const bb = await aiSay(`围绕「${esc(it.title)}」我找到 <b class="hl">${r.search_count||0}</b> 条真实来源：`, 600);
+        (r.stances||[]).forEach(st=>{
+          const q = el('div','quote');
+          q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(st.name||'')} · ${esc(st.source||'')}</span></div>
+            <div class="q-text">${esc(st.summary||'')}</div>`;
+          bb.appendChild(q);
+        });
+      }catch(e){
+        await aiSay('这个话题的资料暂时没取到，我们换一个方向。', 500);
+      }
+      b.disabled = false;
+    };
+    list.appendChild(b);
+  });
+  bubble.appendChild(box);
+}
+
 function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=null){
   const ov=$('#overlay');
   const card = ov.querySelector('.gcard');
@@ -2594,8 +2963,10 @@ async function send(){
       addCard((d.tree_name||'费曼学习法'), [
         '<b>原文锚点</b>：第'+(d.quote_para||3)+'段「'+esc((d.quote||'').slice(0,36))+'…」',
         '<b>你的理解</b>：'+esc(v.slice(0,40))+'…',
-        '<b>AI 指出的盲区</b>：'+esc((d.blind_spot||'').slice(0,40))+'…',
+        '<b>AI 指出的盲区</b>：'+esc((d.blind_spot||'').slice(0,40)+'…'),
       ]);
+      // ★ 认知阶梯：奖励之后立刻揭示「你还差一层」——这是沉迷钩子
+      setTimeout(()=>{ try{ showCognitiveLadder(v, d); }catch(e){} }, 900);
       const mmBtn = el('button','chip', '🧠 生成这篇文章的思维导图');
       mmBtn.onclick = async ()=>{
         const loading = await aiSay('正在用 AI 提炼知识结构…',600);
