@@ -1,0 +1,80 @@
+# -*- coding: utf-8 -*-
+"""全量回归汇总 —— 一次性跑完九套测试，输出统一报告
+
+为什么需要这个：
+九套测试分开跑要 20+ 分钟，而且结果是散落的。
+评委/队友/评审只需要看一个数字：多少项通过。
+"""
+import re
+import subprocess
+import sys
+import time
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+SUITES = [
+    # 统一用纯数字正则：子进程中文输出可能是 GBK，匹配中文会失败
+    # 取「最后一次」匹配——各套件的总结都在末尾
+    ("E2E 全链路", "work/e2e_test.py", r"(\d+)/(\d+)"),
+    ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
+    ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
+    ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
+    ("评委 10 问", "work/judge_qa_test.py", r"(\d+)/(\d+)"),
+    ("沉迷机制", "work/ladder_test.py", r"(\d+)/(\d+)"),
+    ("演示路径", "work/demo_path_test.py", r"(\d+)/(\d+)"),
+    ("视觉审计", "work/visual_audit_test.py", r"(\d+)/(\d+)"),
+]
+
+
+def main():
+    rows = []
+    total_pass = total_all = 0
+    t_start = time.time()
+
+    for name, script, pat in SUITES:
+        t0 = time.time()
+        print(f"→ {name} …", end="", flush=True)
+        try:
+            r = subprocess.run(
+                [sys.executable, "-u", script],
+                capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=900)
+            out = (r.stdout or "") + (r.stderr or "")
+            m = None
+            for mm in re.finditer(pat, out):
+                m = mm
+            if m:
+                p, a = int(m.group(1)), int(m.group(2))
+            else:
+                p, a = 0, 0
+            cost = time.time() - t0
+            ok = (p == a and a > 0)
+            rows.append((name, p, a, cost, ok))
+            total_pass += p
+            total_all += a
+            print(f" {p}/{a}  {'OK' if ok else 'FAIL'}  {cost:.0f}s")
+        except subprocess.TimeoutExpired:
+            rows.append((name, 0, 0, 900, False))
+            print(" TIMEOUT")
+        except Exception as e:
+            rows.append((name, 0, 0, 0, False))
+            print(f" ERROR {type(e).__name__}")
+
+    total_cost = time.time() - t_start
+
+    print()
+    print("=" * 72)
+    print(f"{'测试套件':<20} {'通过':>8} {'耗时':>8} {'状态':>6}")
+    print("-" * 72)
+    for name, p, a, cost, ok in rows:
+        print(f"{name:<20} {p:>3}/{a:<4} {cost:>7.0f}s {'OK' if ok else 'FAIL':>6}")
+    print("-" * 72)
+    print(f"{'合计':<20} {total_pass:>3}/{total_all:<4} {total_cost:>7.0f}s")
+    all_ok = all(r[4] for r in rows)
+    print(f"\n判定：{'全部通过 · 可交付' if all_ok else '有失败项 · 需修复'}")
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
