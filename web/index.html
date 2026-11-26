@@ -262,6 +262,18 @@ body{
 :root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
 
 /* 皮肤选择器：点击弹出网格 */
+/* 补救文章卡片 */
+.rescue-box{margin-top:10px;padding:12px 13px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(251,191,36,.08),rgba(251,146,60,.05));
+  border:1px solid rgba(251,191,36,.28)}
+.rescue-head{font-size:11.5px;font-weight:700;color:var(--amber);margin-bottom:8px}
+.rescue-list{display:flex;flex-direction:column;gap:7px}
+.rescue-item{padding:8px 10px;border-radius:9px;background:var(--panel-strong);
+  border:1px solid var(--line);transition:.18s}
+.rescue-item:hover{border-color:var(--amber);transform:translateX(2px)}
+.rescue-t{font-size:11.5px;font-weight:600;color:var(--fg);line-height:1.45;margin-bottom:2px}
+.rescue-w{font-size:10.5px;color:var(--faint)}
+
 /* 学习轨迹 */
 .log-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px}
 .log-item:last-child{border-bottom:none}
@@ -1033,12 +1045,17 @@ function renderMindMap(mm, mode){
     const label = rawLabel.length > 12 ? rawLabel.slice(0,12) + '…' : rawLabel;
     const bw = Math.min(210, Math.max(104, 34 + label.length*14));
     const bxx = left ? bx - bw/2 : bx + bw/2 - bw;
+    const REL = {'相近':'#34d399','不同':'#f472b6','还没定论':'#fbbf24'};
+    const rel = isTopic && c.relation && REL[c.relation] ? c.relation : null;
+    const relColor = rel ? REL[rel] : null;
     g.innerHTML = `
-      <rect x="${bxx}" y="${y-21}" width="${bw}" height="42" rx="13"
+      <rect x="${bxx}" y="${y-21}" width="${bw}" height="${rel?54:42}" rx="13"
         fill="${color}" fill-opacity="0.16" stroke="${color}" stroke-width="1.4"/>
       <circle cx="${left?bxx+13:bxx+bw-13}" cy="${y}" r="4.5" fill="${color}"/>
-      <text x="${left?bxx+23:bxx+bw-23}" y="${y+5.5}" text-anchor="${left?'start':'end'}"
-        fill="${color}" font-size="14" font-weight="700" font-family="inherit">${esc(label)}</text>`;
+      <text x="${left?bxx+23:bxx+bw-23}" y="${rel?y-2:y+5.5}" text-anchor="${left?'start':'end'}"
+        fill="${color}" font-size="14" font-weight="700" font-family="inherit">${esc(label)}</text>
+      ${rel?`<text x="${left?bxx+23:bxx+bw-23}" y="${y+15}" text-anchor="${left?'start':'end'}"
+        fill="${relColor}" font-size="10.5" font-weight="700" font-family="inherit">· ${rel}</text>`:''}`;
     g.style.opacity = '0';
     g.style.animation = `mmPop .45s ${0.15+i*0.08}s cubic-bezier(.175,.885,.32,1.275) forwards`;
     svg.appendChild(g);
@@ -1089,6 +1106,33 @@ function renderMindMap(mm, mode){
 
   $('#mmOverlay').classList.add('show');
   $('#mmClose').onclick = ()=>$('#mmOverlay').classList.remove('show');
+}
+
+// 补救文章卡片（验证失败后的出路）
+async function showRescue(bubble, gap, answer){
+  const box = el('div','rescue-box');
+  box.innerHTML = '<div class="rescue-head">📚 卡在这里，先补这两篇</div><div class="rescue-list"><div style="font-size:11.5px;color:var(--faint)">正在找…</div></div>';
+  bubble.appendChild(box);
+  try{
+    const r = await api('/api/rescue-articles',{method:'POST',body:JSON.stringify({gap, answer})});
+    const list = box.querySelector('.rescue-list');
+    list.innerHTML = '';
+    (r.picks||[]).forEach(p=>{
+      const it = el('div','rescue-item');
+      it.innerHTML = `<div class="rescue-t">${esc(p.title||'')}</div>
+        <div class="rescue-w">${esc(p.why||'')}</div>`;
+      if(p.url){
+        it.onclick = ()=>window.open(p.url, '_blank');
+        it.style.cursor = 'pointer';
+      }
+      list.appendChild(it);
+    });
+    if(!(r.picks||[]).length){
+      list.innerHTML = '<div style="font-size:11.5px;color:var(--faint)">没找到合适的补充材料，先把原文再读一遍第 1 段。</div>';
+    }
+  }catch(e){
+    box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
+  }
 }
 
 // 记录当前文章标题，供侧栏导图入口显示
@@ -1660,7 +1704,8 @@ async function submitLight(answer){
       await aiSay('不太对。看原文——',550);
       const b = await aiSay(d.feedback,650);
       quoteInto(b, d.quote_para, d.quote);
-      await aiSay('再试一次：',500);
+      await showRescue(b, d.blind_spot || d.feedback || '', answer);
+      await aiSay('补完再看一眼原文，然后<b>再试一次</b>：',500);
       stage='light'; enableInput(true);
     }
   }catch(e){

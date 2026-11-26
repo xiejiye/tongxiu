@@ -113,6 +113,23 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("补救文章推荐")
+def test_rescue():
+    """验证失败后有出路：推荐 2-3 篇该补读的真实文章"""
+    r = httpx.post(f"{BASE}/api/rescue-articles", json={
+        "gap": "漏了简化这一步，只讲不简化等于没讲透",
+        "answer": "费曼就是讲给别人听",
+    }, timeout=200)
+    d = r.json()
+    picks = d.get("picks", [])
+    assert len(picks) >= 1, "没有任何推荐"
+    # 至少一条是真实文章（有标题），且每条都有 why
+    assert all(p.get("why") for p in picks), "有推荐项缺少理由"
+    real = [p for p in picks if p.get("url")]
+    assert len(real) >= 1, "没有一条带真实链接"
+    return f"{len(picks)} 篇 · 首条「{picks[0]['title'][:20]}」"
+
+
 @t("闭环回写知乎")
 def test_publish_draft():
     """闭环回写：能生成可发布的知乎回答草稿"""
@@ -147,7 +164,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_publish_draft", "test_personas"]:
+                 "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)
     passed = sum(1 for _, ok, _ in results if ok)

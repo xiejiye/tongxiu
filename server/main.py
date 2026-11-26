@@ -146,6 +146,82 @@ async def zhihu_hot():
     return {**data, "cached": False}
 
 
+@app.post("/api/rescue-articles")
+async def rescue_articles(body: Dict):
+    """验证失败 → 推荐 2-3 篇知乎上该补读的文章（对标 MeetMind 的补救路径）"""
+    a = SESSION["article"]
+    gap = (body.get("gap") or "").strip()   # AI 指出的盲区
+    answer = (body.get("answer") or "").strip()
+
+    # 搜索 query：优先用盲区关键词（短而准），没有再退回标题
+    import re as _re2
+    key = _re2.sub('[' + chr(92) + 's' + '，。、；：（）()]+', ' ', gap or '')
+    key = ' '.join([w for w in key.split() if len(w) >= 2][:3])
+    q = (key or a.title)[:40]
+    from models import web_search
+    results = []
+    try:
+        results = await web_search(q, limit=8)
+    except Exception:
+        results = []
+    # 只保留像文章的结果（有标题有链接，排除视频/百科导航页）
+    results = [r for r in results if r.get('title') and r.get('url')]
+
+    # 用模型从搜索结果里挑最该补的 2-3 篇 + 一句为什么
+    if results:
+        listing = chr(10).join(
+            f"{i+1}. {r.get('title','')} | {r.get('url','')} | {(r.get('snippet') or '')[:120]}"
+            for i, r in enumerate(results[:6])
+        )
+        prompt = f"""用户在学《{a.title}》，但他的理解有一个盲区：{gap or '理解不够深'}。
+下面是知乎/全网搜到的相关文章。请挑出最该让他补读的 2-3 篇，说明为什么（每篇一句话，15字内）。
+
+{listing}
+
+只输出 JSON：{{"picks":[{{"idx":1,"why":"补的是XX概念"}}]}}"""
+        try:
+            text = await budget.call([{"role": "user", "content": prompt}], task="rescue", requested=body.get("backend", "auto"))
+            import json as _j, re as _re
+            st, en = text.find("{"), text.rfind("}")
+            picks = _j.loads(text[st:en+1]).get("picks", []) if st != -1 else []
+        except Exception:
+            picks = []
+    else:
+        picks = []
+
+    out = []
+    for p in picks[:3]:
+        try:
+            idx = int(p.get("idx", 1)) - 1
+            r = results[idx]
+            out.append({
+                "title": r.get("title", ""),
+                "url": r.get("url", ""),
+                "why": (p.get("why") or "").strip()[:40],
+                "source": r.get("site") or "zhihu",
+            })
+        except Exception:
+            continue
+
+    # 兜底：没有搜索结果时给文章本身的关键段落 + 站内搜索入口
+    if not out:
+        out = [{
+            "title": f"在知乎搜「{a.title}」的相关讨论",
+            "url": f"https://www.zhihu.com/search?type=content&q={a.title}",
+            "why": "从原文出发找同类讨论",
+            "source": "zhihu",
+        }]
+        for i, para in enumerate(a.paragraphs[:2], 1):
+            out.append({
+                "title": f"回看原文第 {i} 段",
+                "url": "",
+                "why": (para or "")[:30],
+                "source": "article",
+            })
+
+    return {"gap": gap, "picks": out}
+
+
 @app.post("/api/publish-draft")
 async def publish_draft(body: Dict):
     """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎"""
@@ -211,12 +287,16 @@ async def gen_mindmap(body: Dict):
     content = body.get("content") or a.content
 
     if mode == "topic":
-        # 热榜话题：拆成立场地图（不是文章结构）
+        # 热榜话题：拆成立场地图 + 立场关系三分类（对标知乎·回响的「相近/不同/还没定论」）
         prompt = f"""把下面这个知乎热议话题拆成「立场地图」JSON。要求：
 1. 根节点是话题本身
 2. 一级分支是 3-4 个不同立场/视角（不要只写正反两方，要有中间派、利益相关方等）
 3. 每个立场下有 1-3 个支撑论点（具体理由，不要空话）
-4. 只输出 JSON，格式：{{"root":"话题","children":[{{"name":"立场名","children":["论点1","论点2"]}}]}}
+4. **每个立场标注它与主流观点的关系**：relation 只能是 "相近"、"不同"、"还没定论" 三者之一
+   - 相近：和多数人直觉一致
+   - 不同：反直觉、少数派
+   - 还没定论：证据不足，学界/实践都无共识
+5. 只输出 JSON，格式：{{"root":"话题","children":[{{"name":"立场名","relation":"相近","children":["论点1","论点2"]}}]}}
 话题：{title}
 背景信息：
 {content[:2500]}"""
@@ -243,9 +323,9 @@ async def gen_mindmap(body: Dict):
     if not mm:
         if mode == "topic":
             mm = {"root": title, "children": [
-                {"name":"支持方","children":["成本更低","效率更高"]},
-                {"name":"反对方","children":["风险被低估","长期代价高"]},
-                {"name":"中间派","children":["看场景","看执行细节"]},
+                {"name":"支持方","relation":"相近","children":["成本更低","效率更高"]},
+                {"name":"反对方","relation":"不同","children":["风险被低估","长期代价高"]},
+                {"name":"中间派","relation":"还没定论","children":["看场景","看执行细节"]},
             ]}
         else:
             mm = {
