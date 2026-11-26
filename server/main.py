@@ -1173,6 +1173,17 @@ async def insight_chain_ep(body: Dict = None):
     if not d:
         return {"ok": False, "error": "这次没找到足够扎实的共性（硬凑不如不凑）"}
 
+    # 记录：用于徽章判据（真实调用次数，不是刷出来的）
+    SESSION["chain_seen"] = (SESSION.get("chain_seen") or 0) + 1
+    # 记录这条洞察链覆盖的领域，用于「跨域连接者」
+    _doms = []
+    for it in learned[:8]:
+        for t in (it.get("tags") or []):
+            if t not in _doms:
+                _doms.append(t)
+    _prev = SESSION.get("chain_domains") or []
+    SESSION["chain_domains"] = list(dict.fromkeys(_prev + _doms))[:20]
+
     _cache[key] = d
     SESSION["chain_cache"] = dict(list(_cache.items())[-5:])
     SESSION["chain_seen"] = (SESSION.get("chain_seen") or 0) + 1
@@ -1187,7 +1198,29 @@ async def insight_gaps_ep(body: Dict = None):
     if not learned:
         return {"ok": False, "error": "先读一篇", "gaps": []}
     d = await engine_insight_gaps(learned, backend=(body.get("backend") or "auto"))
+    if (d or {}).get("gaps"):
+        SESSION["gaps_seen"] = (SESSION.get("gaps_seen") or 0) + 1
     return {"ok": True, **(d or {"gaps": []})}
+
+
+@app.get("/api/badges")
+async def badges_ep():
+    """认知徽章：奖励的不是行为数量，是思维方式
+
+    和皮肤/卡牌的本质区别：徽章描述「你变成了什么样的人」，
+    判据来自真实数据（读过什么层、跨过几个领域），刷不出来。
+    """
+    import badges as _bg
+    data = {
+        "learned": SESSION.get("learned") or [],
+        "chain_seen": SESSION.get("chain_seen") or 0,
+        "gaps_seen": SESSION.get("gaps_seen") or 0,
+        "growth_seen": SESSION.get("growth_seen") or 0,
+        "open_questions": SESSION.get("open_questions") or [],
+        "chain_domains": SESSION.get("chain_domains") or [],
+    }
+    r = _bg.compute_badges(data)
+    return {"ok": True, **r, "rarity_meta": _bg.RARITY_META}
 
 
 @app.get("/api/growth/history")
@@ -1198,6 +1231,7 @@ async def growth_history():
     """
     import growth
     learned = SESSION.get("learned") or []
+    SESSION["growth_seen"] = (SESSION.get("growth_seen") or 0) + 1
     return {"ok": True, **growth.build_history(learned)}
 
 

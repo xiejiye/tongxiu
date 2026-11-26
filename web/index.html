@@ -612,7 +612,44 @@ body{
 .mm-tool.wide{padding:5px 13px}
 .mm-tools-sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 
-/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
+/* ===== 认知徽章：奖励思维方式 ===== */
+.badge-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:6px}
+.badge-card{display:flex;gap:10px;padding:12px 13px;border-radius:11px;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--bc) 13%,transparent),var(--panel));
+  border:1px solid color-mix(in srgb,var(--bc) 32%,transparent);
+  transition:transform .2s,box-shadow .2s}
+.badge-card:hover{transform:translateY(-2px);
+  box-shadow:0 6px 20px color-mix(in srgb,var(--bc) 22%,transparent)}
+.badge-seal{width:26px;height:26px;border-radius:8px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,var(--bc),color-mix(in srgb,var(--bc) 60%,#000));
+  box-shadow:0 2px 10px color-mix(in srgb,var(--bc) 45%,transparent)}
+.badge-body{flex:1;min-width:0}
+.badge-body b{display:block;font-size:12.5px;font-weight:700;margin-bottom:2px;color:var(--text)}
+.badge-body i{display:block;font-size:10.5px;color:var(--bc);font-style:normal;
+  margin-bottom:5px;font-weight:600}
+.badge-body p{font-size:10.5px;line-height:1.55;color:var(--faint);margin:0}
+
+.badge-prog-list{display:flex;flex-direction:column;gap:9px}
+.badge-prog{padding:11px 13px;border-radius:10px;background:var(--panel);
+  border:1px solid var(--line)}
+.bp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.bp-head b{font-size:12px;font-weight:650;color:var(--dim)}
+.bp-num{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.bp-ability{font-size:10.5px;color:var(--faint);margin-bottom:7px}
+.bp-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:6px}
+.bp-bar i{display:block;height:100%;border-radius:2px;transition:width .7s cubic-bezier(.2,0,0,1)}
+.bp-how{font-size:10px;color:var(--faint);opacity:.8}
+.badge-note{margin-top:15px;padding:11px 13px;border-radius:9px;
+  background:rgba(255,255,255,.025);border:1px dashed var(--line);
+  font-size:10.5px;line-height:1.65;color:var(--faint)}
+
+@media(max-width:520px){
+  .badge-grid{grid-template-columns:1fr}
+}
+
+/* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 *//* 记忆曲线面板 */
 .mem-overview{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;
   background:var(--panel-strong);border:1px solid var(--line);margin-bottom:10px}
 .mem-avg{text-align:center;flex-shrink:0}
@@ -1027,6 +1064,10 @@ body{
         <button class="mm-btn" id="btnGrowth">
           <span class="mm-ico">↗</span>
           <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
+        </button>
+        <button class="mm-btn" id="btnBadges">
+          <span class="mm-ico">✦</span>
+          <span><b>认知徽章</b><i id="badgeHint">奖励的是思维方式，不是打卡</i></span>
         </button>
       </div>
     </div>
@@ -1922,12 +1963,28 @@ function syncLevel(d){
   try{ saveState(); }catch(e){}
 }
 
-function showLevelUp(newLevel){
-  showCardOverlay(`恭喜升到 Lv.${newLevel}`, [
-    '<b>解锁</b>新的技能树容量 + 更高稀有度掉落概率',
-    '<b>会员</b>30 天「认知修炼会员」已到账',
-    '<b>皮肤池</b>8 款皮肤继续随机掉落中',
-  ], true, null, ()=>aiSay(`🎉 Lv.${newLevel}！越往上升，越容易掉传世级皮肤。`, 700));
+async function showLevelUp(newLevel){
+  // ★ 升级不只给外部奖励，也展示「你的认知能力到了哪」
+  // 外部奖励会贬值，认知能力不会
+  let badgeLine = '';
+  try{
+    const b = await api('/api/badges');
+    if(b && b.earned && b.earned.length){
+      const top = b.earned.slice(0,2).map(x=>x.name).join('、');
+      badgeLine = `<b>思维方式</b>你已具备 ${b.earned.length} 种：${top}`;
+    } else if(b && b.progress && b.progress.length){
+      const p = b.progress[0];
+      badgeLine = `<b>差一点</b>「${p.name}」还差 ${p.need - p.current}${p.unit||''}`;
+    }
+  }catch(e){}
+
+  const rows = [
+    badgeLine || '<b>思维方式</b>继续读，认知徽章会长出来',
+    '<b>深度</b>现在能读到的层级上限提高了',
+    '<b>皮肤池</b>越往上升，越容易掉传世级',
+  ];
+  showCardOverlay(`恭喜升到 Lv.${newLevel}`, rows, true, null,
+    ()=>aiSay(`🎉 Lv.${newLevel}。等级只是数字——真正变的是你能读到第几层。`, 700));
 }
 
 // 统一刷新侧栏的「已点亮 N 项技能」计数
@@ -2460,6 +2517,81 @@ async function showGrowth() {
   }
 }
 
+// ============ 认知徽章：奖励思维方式，不是行为数量 ============
+async function showBadges() {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if (!ov || !body) return;
+
+  ribbon.textContent = 'BADGE · 你变成了什么样的人';
+  body.innerHTML = `<div class="depth-card">
+    <div class="depth-layer">⟳ 正在核对你的思维方式…</div>
+    <div class="depth-insight" style="color:var(--dim)">不是「你做了多少」，是「你怎么想」。</div>
+  </div>`;
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  try {
+    const d = await api('/api/badges');
+    const earned = d.earned || [];
+    const prog = d.progress || [];
+
+    let html = '<div class="depth-card">';
+
+    // 已得
+    if (earned.length) {
+      html += `<div class="depth-layer">⟡ 你已经有的 ${earned.length} 种思维方式</div>
+        <div class="badge-grid">`;
+      earned.forEach(b => {
+        const rc = (d.rarity_meta && d.rarity_meta[b.rarity]) ? d.rarity_meta[b.rarity].color : '#8b94b5';
+        const rl = (d.rarity_meta && d.rarity_meta[b.rarity]) ? d.rarity_meta[b.rarity].label : '';
+        html += `<div class="badge-card earned" style="--bc:${rc}">
+          <div class="badge-seal">${rl}</div>
+          <div class="badge-body">
+            <b>${esc(b.name)}</b>
+            <i>${esc(b.ability)}</i>
+            <p>${esc(b.desc)}</p>
+          </div>
+        </div>`;
+      });
+      html += '</div>';
+    } else {
+      html += `<div class="depth-layer">⟡ 还没有徽章</div>
+        <div class="depth-insight" style="color:var(--dim)">徽章不是打卡奖励，是思维方式的证据。往下读就会长出来。</div>`;
+    }
+
+    // 差一点的
+    if (prog.length) {
+      html += `<div class="depth-layer" style="margin-top:16px">⟡ 差一点的</div>
+        <div class="badge-prog-list">`;
+      prog.forEach(b => {
+        const rc = (d.rarity_meta && d.rarity_meta[b.rarity]) ? d.rarity_meta[b.rarity].color : '#8b94b5';
+        html += `<div class="badge-prog">
+          <div class="bp-head">
+            <b>${esc(b.name)}</b>
+            <span class="bp-num">${b.current}/${b.need}${esc(b.unit || '')}</span>
+          </div>
+          <div class="bp-ability">${esc(b.ability)}</div>
+          <div class="bp-bar"><i style="width:${Math.min(100, b.pct)}%;background:${rc}"></i></div>
+          <div class="bp-how">${esc(b.how)}</div>
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    html += `<div class="badge-note">这些徽章的判据全部来自你的真实行为——
+      读过哪几层、跨过几个领域、主动查过几次自己的盲区。刷不出来。</div>`;
+    html += '</div>';
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = `<div class="depth-card">
+      <div class="depth-layer">认知徽章</div>
+      <div class="depth-insight">${esc(String(e.message || e))}</div>
+    </div>`;
+  }
+}
+
 async function showKnowledgeMap(){
   const body = $('#mmBody');
   $('#mmTitle').textContent = '我的知识地图';
@@ -2576,6 +2708,15 @@ function bindMindmapEntry(){
   if(bg) bg.onclick = ()=> showInsightGaps();
   const bgr = document.getElementById('btnGrowth');
   if(bgr) bgr.onclick = ()=> showGrowth();
+  const bb = document.getElementById('btnBadges');
+  if(bb) bb.onclick = ()=> showBadges();
+  // 徽章数量提示（异步，不阻塞）
+  try{
+    api('/api/badges').then(d=>{
+      const h = document.getElementById('badgeHint');
+      if(h && d && d.total) h.textContent = `已得 ${d.total}/${d.all_total} 种思维方式`;
+    }).catch(()=>{});
+  }catch(e){}
 
   // 未想通的问题（首屏加载）
   loadOpenLoops();

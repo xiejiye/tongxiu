@@ -268,12 +268,95 @@ def test_cold_start():
               (r.get("shared_question") or "")[:40])
 
 
+def test_badges():
+    """认知徽章：判据必须来自真实数据，不能是计数器"""
+    import badges as B
+
+    # 1) 空状态不崩
+    r = B.compute_badges({})
+    check("徽章：空状态不崩", r["total"] == 0 and isinstance(r["progress"], list))
+
+    # 2) 全部徽章定义完整
+    check("徽章：8 种定义齐全", len(B.BADGES) == 8)
+    check("徽章：每个都有能力描述",
+          all(b.get("ability") and b.get("how") for b in B.BADGES))
+    check("徽章：稀有度分 4 档",
+          len({b["rarity"] for b in B.BADGES}) == 4)
+
+    # 3) 边界意识：需要 3 次 L3+ 深读
+    two = B.compute_badges({"learned": [{"topic": "a", "layer": 3}, {"topic": "b", "layer": 3}]})
+    check("徽章：2 次深读还不够边界意识",
+          not any(x["key"] == "boundary" for x in two["earned"]))
+    three = B.compute_badges({"learned": [{"topic": x, "layer": 3} for x in "abc"]})
+    check("徽章：3 次深读解锁边界意识",
+          any(x["key"] == "boundary" for x in three["earned"]))
+
+    # 4) 深潜者：同一话题跨到 L4
+    partial = B.compute_badges({"learned": [
+        {"topic": "费曼", "layer": 1}, {"topic": "费曼", "layer": 3}]})
+    dp = [x for x in (partial["earned"] + partial["progress"]) if x["key"] == "deep_diver"]
+    check("徽章：深潜者有进度 3/4", dp and dp[0]["current"] == 3,
+          f"{dp[0]['current']}/{dp[0]['need']}" if dp else "无")
+
+    full = B.compute_badges({"learned": [
+        {"topic": "费曼", "layer": 1}, {"topic": "费曼", "layer": 4}]})
+    check("徽章：同话题到 L4 解锁深潜者",
+          any(x["key"] == "deep_diver" for x in full["earned"]))
+
+    # 5) 自知之明：真实查询次数
+    g2 = B.compute_badges({"gaps_seen": 2})
+    check("徽章：查 2 次盲区还不够", not any(x["key"] == "self_aware" for x in g2["earned"]))
+    g3 = B.compute_badges({"gaps_seen": 3})
+    check("徽章：查 3 次盲区解锁自知之明",
+          any(x["key"] == "self_aware" for x in g3["earned"]))
+
+    # 6) 跨域连接者：领域数
+    b2 = B.compute_badges({"chain_domains": ["学习", "商业"]})
+    check("徽章：2 个领域还不够跨域", not any(x["key"] == "bridge" for x in b2["earned"]))
+    b3 = B.compute_badges({"chain_domains": ["学习", "商业", "决策"]})
+    check("徽章：3 个领域解锁跨域连接者",
+          any(x["key"] == "bridge" for x in b3["earned"]))
+
+    # 7) 脏数据容错
+    dirty = B.compute_badges({"learned": [
+        {"topic": "x", "layer": None}, {"topic": "x", "layer": "abc"},
+        {"topic": None, "layer": 99}, {}]})
+    check("徽章：脏数据不崩", isinstance(dirty["total"], int))
+
+    # 8) 排序：稀有度高的在前
+    many = B.compute_badges({
+        "learned": [{"topic": "a", "layer": 1}, {"topic": "a", "layer": 4},
+                    {"topic": "b", "layer": 3}, {"topic": "c", "layer": 3},
+                    {"topic": "d", "layer": 3}],
+        "gaps_seen": 3, "growth_seen": 1,
+        "chain_domains": ["a", "b", "c"], "chain_seen": 3,
+        "open_questions": [{"q": f"q{i}", "solved": False} for i in range(5)],
+    })
+    if len(many["earned"]) >= 2:
+        order = {"legend": 0, "epic": 1, "rare": 2, "common": 3}
+        ranks = [order.get(x["rarity"], 9) for x in many["earned"]]
+        check("徽章：按稀有度排序", ranks == sorted(ranks), f"{ranks}")
+
+
+def test_badges_api():
+    H = {"X-Client-Id": "badge-test"}
+    httpx.post(f"{BASE}/api/demo/seed", json={}, headers=H, timeout=60)
+    d = httpx.get(f"{BASE}/api/badges", headers=H, timeout=30).json()
+    check("徽章接口可用", d.get("ok") is True and "earned" in d)
+    check("演示数据有徽章", d.get("total", 0) >= 1, f"{d.get('total')} 枚")
+    if d.get("progress"):
+        p = d["progress"][0]
+        check("进度项有 current/need", "current" in p and "need" in p,
+              f"{p['name']} {p['current']}/{p['need']}")
+
+
 if __name__ == "__main__":
     try:
         test_logic()
         test_salvage()
         test_insight()
         test_growth()
+        test_badges()
         try:
             test_api()
         except Exception as ex:
@@ -290,6 +373,10 @@ if __name__ == "__main__":
             test_cold_start()
         except Exception as ex:
             check("冷启动 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
+        try:
+            test_badges_api()
+        except Exception as ex:
+            check("徽章 API", False, f"{type(ex).__name__}: {str(ex)[:60]}")
     except Exception as e:
         print(f"脚本异常: {type(e).__name__}: {e}")
 
