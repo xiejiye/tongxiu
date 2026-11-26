@@ -113,6 +113,41 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("并发写不丢数据")
+def test_concurrent_write():
+    """多标签页同时写：xp 必须精确累加，卡片必须精确去重"""
+    import concurrent.futures as cf
+    import time as _t
+    H = {"X-Client-Id": f"e2e-race-{int(_t.time())}"}
+    # 先读初值
+    h0 = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
+    xp0, lv0 = h0["xp"], h0["level"]
+
+    def one(i):
+        try:
+            d = httpx.post(f"{BASE}/api/judge/heavy",
+                           json={"persona": "先生", "answer": f"并发{i}",
+                                 "backend": "kanshan"}, headers=H, timeout=240).json()
+            return d.get("xp_gain", 0)
+        except Exception:
+            return 0
+
+    N = 4
+    with cf.ThreadPoolExecutor(N) as ex:
+        gains = list(ex.map(one, range(N)))
+
+    h1 = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
+    km = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
+    total_gain = sum(gains)
+    expected_xp = xp0 + total_gain
+    expected_lv = lv0 + expected_xp // 160
+    expected_xp = expected_xp % 160
+    assert h1["xp"] == expected_xp,         f"xp 丢失: 期望 {expected_xp}，实际 {h1['xp']}（起始{xp0} 增益{total_gain}）"
+    assert h1["level"] == expected_lv,         f"等级不符: 期望 {expected_lv}，实际 {h1['level']}"
+    assert h1["cards"] == 1, f"同学一篇 {N} 并发却产生 {h1['cards']} 张卡"
+    return f"{N}并发 → xp={h1['xp']} lv={h1['level']} cards=1 无丢失"
+
+
 @t("30轮极限不崩")
 def test_stress_30():
     """同一会话连续 30 轮：0 兜底、等级递增、数据不爆炸"""
@@ -471,6 +506,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_concurrent_write",
                  "test_stress_30", "test_localstorage_tamper",
                  "test_level_up", "test_repeat_dedup",
                  "test_demo_seed", "test_faq",

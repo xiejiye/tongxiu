@@ -137,9 +137,21 @@ SESSION = _SessionProxy()
 # 等级规则：每 160 经验升一级（与前端等级环一致）
 XP_PER_LEVEL = 160
 
+# 会话写操作锁：防止同一会话的并发请求（多标签页）互相覆盖
+import threading as _threading
+_SESSION_WRITE_LOCK = _threading.RLock()
+
 
 def _add_xp(gain: int) -> Dict:
-    """加经验并处理升级（后端是唯一事实来源，前端只做展示）"""
+    """加经验并处理升级（后端是唯一事实来源，前端只做展示）
+
+    加锁保证「读-改-写」原子性：多标签页同时加分不会互相覆盖。
+    """
+    with _SESSION_WRITE_LOCK:
+        return _add_xp_locked(gain)
+
+
+def _add_xp_locked(gain: int) -> Dict:
     if gain <= 0:
         _x = SESSION.get("xp", 0)
         return {"xp": _x, "level": SESSION.get("level", 3),
@@ -992,16 +1004,17 @@ async def api_judge_heavy(req: HeavyAnswerReq):
         ] if x],
     }
     # 同一篇文章只保留一张卡（反复学不堆积，但记录复习次数）
-    _cards = SESSION["cards"]
-    _same = next((i for i, c in enumerate(_cards)
-                  if c.get("title") == _card_new["title"]), -1)
-    if _same >= 0:
-        _card_new["reps"] = _cards[_same].get("reps", 1) + 1
-        _cards[_same] = _card_new
-    else:
-        _card_new["reps"] = 1
-        _cards.append(_card_new)
-    SESSION["cards"] = _cards[-60:]   # 硬上限，防无限增长
+    with _SESSION_WRITE_LOCK:
+        _cards = SESSION["cards"]
+        _same = next((i for i, c in enumerate(_cards)
+                      if c.get("title") == _card_new["title"]), -1)
+        if _same >= 0:
+            _card_new["reps"] = _cards[_same].get("reps", 1) + 1
+            _cards[_same] = _card_new
+        else:
+            _card_new["reps"] = 1
+            _cards.append(_card_new)
+        SESSION["cards"] = _cards[-60:]   # 硬上限，防无限增长
     title = SESSION["article"].title
 
     # ★ 技能节点由 AI 从文章内容提炼
@@ -1048,31 +1061,34 @@ async def api_judge_heavy(req: HeavyAnswerReq):
                                 rating=spaced.RATING_GOOD)
     _mcs = SESSION.setdefault("memory_cards", [])
     # 同一技能只保留一张卡（重复学会不该产生多张，但要保留最高稳定性）
-    _exist = next((i for i, c in enumerate(_mcs) if c.get("skill") == tree_name), -1)
-    if _exist >= 0:
-        _old_c = _mcs[_exist]
-        # 保留更高的 stability，复习次数累加
-        if _old_c.get("stability", 0) > _mcard["stability"]:
-            _old_c["reps"] = _old_c.get("reps", 1) + 1
-            _mcs[_exist] = _old_c
+    with _SESSION_WRITE_LOCK:
+        _exist = next((i for i, c in enumerate(_mcs) if c.get("skill") == tree_name), -1)
+        if _exist >= 0:
+            _old_c = _mcs[_exist]
+            # 保留更高的 stability，复习次数累加
+            if _old_c.get("stability", 0) > _mcard["stability"]:
+                _old_c["reps"] = _old_c.get("reps", 1) + 1
+                _mcs[_exist] = _old_c
+            else:
+                _mcard["reps"] = _old_c.get("reps", 1) + 1
+                _mcs[_exist] = _mcard
         else:
-            _mcard["reps"] = _old_c.get("reps", 1) + 1
-            _mcs[_exist] = _mcard
-    else:
-        _mcs.append(_mcard)
+            _mcs.append(_mcard)
+        SESSION["memory_cards"] = _mcs
 
     # 知识地图数据：技能 ↔ 领域 ↔ 文章 的关联
     # 同一篇文章只保留最新一条（重复学同一篇不该让地图越堆越乱）
-    _km = SESSION.setdefault("knowledge_map", [])
-    _art = SESSION["article"].title
-    _km = [x for x in _km if x.get("article") != _art]
-    _km.append({
-        "skill": tree_name,
-        "article": _art,
-        "tags": tags,
-        "at": int(_time_mod.time()),
-    })
-    SESSION["knowledge_map"] = _km[-50:]
+    with _SESSION_WRITE_LOCK:
+        _km = SESSION.setdefault("knowledge_map", [])
+        _art = SESSION["article"].title
+        _km = [x for x in _km if x.get("article") != _art]
+        _km.append({
+            "skill": tree_name,
+            "article": _art,
+            "tags": tags,
+            "at": int(_time_mod.time()),
+        })
+        SESSION["knowledge_map"] = _km[-50:]
 
     SESSION["tree_lit"].add(tree_name)
     SESSION["cards"][-1]["tags"] = tags

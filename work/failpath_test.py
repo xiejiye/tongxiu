@@ -105,6 +105,24 @@ def main():
               f"errors={len(errs3)}")
         page.close()
 
+        # ---- 4) 冷启动：零 cookie / 零 localStorage ----
+        ctx = browser.new_context(viewport={"width": 1440, "height": 950})
+        page = ctx.new_page()
+        errs4 = []
+        page.on("pageerror", lambda e: errs4.append(str(e)))
+        import time as _t
+        t0 = _t.time()
+        page.goto(BASE)
+        page.wait_for_selector(".bubble", timeout=40000)
+        t_first = round(_t.time() - t0, 1)
+        page.wait_for_selector("text=从我的收藏夹学", timeout=40000)
+        t_ready = round(_t.time() - t0, 1)
+        check("冷启动首气泡 < 8s", t_first < 8, f"{t_first}s")
+        check("冷启动可交互 < 12s", t_ready < 12, f"{t_ready}s")
+        check("冷启动自动设 cookie", len(ctx.cookies()) > 0, f"{len(ctx.cookies())} 个")
+        check("冷启动不崩", len(errs4) == 0, f"errors={len(errs4)}")
+        ctx.close()
+
         browser.close()
 
     print("=" * 60)
