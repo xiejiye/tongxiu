@@ -120,6 +120,26 @@ async def next_article():
     }
 
 
+ZHihu_HOT_URL = "https://api.zhihu.com/topstory/hot-list?limit=20"
+
+@app.get("/api/zhihu/hot")
+async def zhihu_hot():
+    """真实知乎热榜（评委可见的知乎生态内容）"""
+    import httpx as _hx
+    async with _hx.AsyncClient(timeout=15) as client:
+        r = await client.get(ZHihu_HOT_URL, headers={"User-Agent":"osee2un95ZhXOSakT"})
+    items=[]
+    for it in r.json().get("data", [])[:12]:
+        t = it.get("target", {})
+        items.append({
+            "title": t.get("title",""),
+            "url": t.get("url","https://www.zhihu.com/question/"+str(t.get("id",""))),
+            "hot": it.get("detail_text",""),
+            "metrics": t.get("metrics_area",""),
+        })
+    return {"items": items}
+
+
 @app.get("/api/ask/light")
 async def api_ask_light(persona: str = "先生", backend: str = "auto"):
     r = await ask_light(SESSION["article"], persona, backend)

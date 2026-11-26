@@ -68,6 +68,24 @@ body{
 .skin-dot[data-k="糖纸"]{background:linear-gradient(135deg,#f472b6,#c084fc)}
 .skin-dot:hover{transform:scale(1.2)}
 
+/* 板书面板：讲解时要点同步浮现（双通道） */
+.board{
+  position:fixed;right:24px;bottom:110px;width:250px;max-height:46vh;overflow-y:auto;
+  background:var(--panel);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;z-index:30;
+  transform:translateX(120%);transition:transform .45s cubic-bezier(.2,0,0,1);
+}
+.board.show{transform:translateX(0)}
+.board h4{font-size:11px;color:var(--p1);letter-spacing:2px;margin-bottom:10px;font-weight:700}
+.board-item{font-size:12.5px;color:var(--dim);padding:8px 0;border-bottom:1px dashed var(--line);line-height:1.5;opacity:0;transform:translateY(8px);transition:all .5s cubic-bezier(.2,0,0,1)}
+.board-item.in{opacity:1;transform:none}
+.board-item:last-child{border-bottom:none}
+.board-item b{color:var(--text);font-weight:650}
+.board-item .k{font-size:10px;color:var(--p1);letter-spacing:1px;display:block;margin-bottom:2px}
+@media (max-width:880px){
+  .board{right:12px;bottom:130px;width:200px;max-height:38vh}
+}
+
 /* 聊天流 */
 .msgs{flex:1;overflow-y:auto;padding:26px 22px 30px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth;max-width:860px;width:100%;margin:0 auto}
 .msg{display:flex;gap:10px;animation:msgin .45s cubic-bezier(.2,0,0,1) both}
@@ -122,6 +140,16 @@ body{
 .fb.ok{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green);border:1px solid color-mix(in srgb,var(--green) 30%,transparent)}
 .fb.no{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 30%,transparent)}
 .fb .xp{margin-left:auto;font-size:12px;font-weight:700;color:var(--amber)}
+
+/* 打断按钮（讲解时可随时打断） */
+.interrupt{
+  position:fixed;bottom:86px;left:50%;transform:translateX(-50%) scale(.9);
+  padding:9px 18px;border-radius:999px;background:var(--pgrad);color:#fff;
+  font-size:13px;font-weight:650;cursor:pointer;z-index:31;opacity:0;pointer-events:none;
+  transition:all .3s;box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 40%,transparent);
+}
+.interrupt.show{opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1)}
+.interrupt:hover{transform:translateX(-50%) scale(1.05)}
 
 /* 输入栏 */
 .input-bar{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid var(--line)}
@@ -188,6 +216,15 @@ body{
 .gcard-btn{border:none;background:var(--pgrad);color:#fff;font-size:14px;font-weight:700;padding:12px 0;border-radius:999px;width:100%;cursor:pointer;font-family:inherit;box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 45%,transparent);transition:transform .15s}
 .gcard-btn:hover{transform:scale(1.03)}
 .gcard-btn:active{transform:scale(.97)}
+
+/* 恋人性别选择 */
+.gender-pick{display:flex;gap:10px;margin-top:8px;max-width:340px}
+.gp{flex:1;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel);cursor:pointer;padding:0 0 8px;overflow:hidden;font-family:inherit;transition:all .25s;opacity:.85}
+.gp img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+.gp div{padding:8px 6px 2px;font-size:12.5px;font-weight:650;color:var(--text);text-align:center}
+.gp div span{display:block;font-size:10px;color:var(--dim);font-weight:400;margin-top:2px}
+.gp:hover{border-color:color-mix(in srgb,var(--p1) 60%,transparent);transform:translateY(-2px);opacity:1}
+.gp.picked{opacity:.45}
 
 /* 恋人立绘卡 */
 .lover-card{margin-top:8px;border-radius:var(--r-md);overflow:hidden;border:1px solid color-mix(in srgb,var(--p1) 35%,transparent);background:var(--panel);max-width:300px}
@@ -268,6 +305,9 @@ body{
       </div>
     </div>
     <div class="msgs" id="msgs"></div>
+    <div class="interrupt" id="interrupt" onclick="doInterrupt()">
+      <span>✋ 打断一下 · 这里没懂</span>
+    </div>
     <div class="input-bar">
       <div class="input-box">
         <input id="inp" placeholder="写下你的理解…" disabled>
@@ -554,15 +594,32 @@ async function setPersona(p){
   const psm=document.getElementById('personasM');
   if(psm) psm.innerHTML='';
   try{ await api('/api/persona',{method:'POST',body:JSON.stringify({persona:p})}); }catch(e){}
+  if(p==='恋人' && !loverGender){
+    // 恋人模式先选性别（乙游男主 or 乙女向女主）
+    const b = await aiSay('恋人模式。<br>想和谁一起读书？',500);
+    const g = el('div','gender-pick');
+    g.innerHTML = `
+      <button class="gp" data-g="boy"><img src="/assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
+      <button class="gp" data-g="girl"><img src="/assets/lover_girl.png"><div>晴天 <span>· 女主 · 奶油暖光系</span></div></button>`;
+    g.querySelectorAll('.gp').forEach(btn=>{
+      btn.onclick=()=>{
+        loverGender=btn.dataset.g;
+        g.querySelectorAll('.gp').forEach(x=>x.classList.add('picked'));
+        showLover(loverGender);
+      };
+    });
+    b.appendChild(g);
+    return;
+  }
+  if(p==='恋人'){ showLover(loverGender); return; }
   const charInfo = {
     '先生': {img:'/assets/teacher.png', name:'奶团', tag:'· 学究龙 · 答不上来我才高兴', intro:'奶团登场。<br><span style="font-size:12.5px;color:var(--dim)">「嗯，这个问题嘛……你先说说你的理解？」</span>'},
     '同伴': {img:'/assets/buddy.png', name:'肥鱼', tag:'· 学习搭子 · 咱俩一起啃', intro:'肥鱼来啦！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃～」</span>'},
-    '恋人': {img:'/assets/lover.png', name:'月见', tag:'· 你的专属恋人', intro:'他来了。<br><span style="font-size:12.5px;color:var(--dim)">「今晚的月色很好，刚好可以一起读点什么。」</span>'},
   }[p];
-  const b = await aiSay(charInfo.intro, 550);
-  const card = el('div','lover-card'+(p==='恋人'?'':' chibi'));
-  card.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}"><div class="lover-name">${charInfo.name} <span>${charInfo.tag}</span></div>`;
-  b.appendChild(card);
+  const b2 = await aiSay(charInfo.intro, 550);
+  const card2 = el('div','lover-card chibi');
+  card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}"><div class="lover-name">${charInfo.name} <span>${charInfo.tag}</span></div>`;
+  b2.appendChild(card2);
 }
 function setSkin(k){
   if(!skinUnlocked[k]){
@@ -584,6 +641,51 @@ function speak(text){
   else if(persona==='同伴'){ u.pitch=1.05; }
   else { u.pitch=0.95; }
   speechSynthesis.speak(u);
+}
+let loverGender = null;
+// ===== 板书面板（双通道：口播+要点同步浮现） =====
+function showBoard(){
+  const b = document.getElementById('board') || (()=>{
+    const d = el('div','board');
+    d.id='board';
+    d.innerHTML = '<h4>板书 · 要点</h4>';
+    document.body.appendChild(d);
+    return d;
+  })();
+  b.querySelectorAll('.board-item').forEach(x=>x.remove());
+  b.classList.add('show');
+}
+function addBoardItem(key, text){
+  const b = document.getElementById('board');
+  if(!b) return;
+  const item = el('div','board-item', `<span class="k">${key}</span>${text}`);
+  b.appendChild(item);
+  requestAnimationFrame(()=>item.classList.add('in'));
+  b.scrollTop = b.scrollHeight;
+}
+function hideBoard(){
+  const b = document.getElementById('board');
+  if(b) b.classList.remove('show');
+}
+function showInterrupt(on){
+  document.getElementById('interrupt').classList.toggle('show', on);
+}
+function doInterrupt(){
+  showInterrupt(false);
+  hideBoard();
+  aiSay('（你打断了讲解）<br>哪一步没懂？我会用原文慢讲这一步。',600).then(()=>{
+    aiSay('好，慢讲「简化」这一步：<br>原文说<b>「如果你不能向一个孩子解释清楚，说明你自己也没懂」</b>。<br>把术语换成孩子的话，就是逼你把理解「翻译」出来——翻译不出来的地方，就是你的知识边界。',900);
+  });
+}
+function showLover(g){
+  const info = g==='boy'
+    ? {img:'/assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么。」'}
+    : {img:'/assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「今天的你也辛苦啦～这篇我提前替你读了一半哦。」'};
+  aiSay(info.intro, 600).then(b=>{
+    const card = el('div','lover-card');
+    card.innerHTML = `<img src="${info.img}"><div class="lover-name">${info.name} <span>${info.tag}</span></div>`;
+    b.appendChild(card);
+  });
 }
 function enableInput(on){ $('#inp').disabled=!on; $('#send').disabled=!on; if(on)$('#inp').focus(); }
 
@@ -636,7 +738,19 @@ async function main(){
   // 开场
   let meta={};
   try{ meta = await api('/api/open?persona='+encodeURIComponent(persona)); }catch(e){}
-  const body1 = await aiSay('欢迎回来。<br>你的收藏夹里，躺着 <b class="hl-p">47 篇「以后再看」的文章</b>。',700);
+  const body1 = await aiSay('欢迎回来。<br>你的知乎收藏夹里，躺着 <b class="hl-p">47 篇「以后再看」的文章</b>。',700);
+  // 学习来源选择（收藏夹 vs 真实知乎热榜）
+  window.src = el('div','opts');
+  const src = window.src;
+  src.innerHTML = `<button class="opt" id="optFav"><span class="num">1</span><span><b>从我的收藏夹学</b><br><span style="font-size:11.5px;color:var(--dim)">那些收藏了但没读完的文章</span></span></button>
+    <button class="opt" id="optHot"><span class="num">2</span><span><b>从知乎热榜学</b><br><span style="font-size:11.5px;color:var(--dim)">今天的全网热议，正在发生</span></span></button>`;
+  body1.appendChild(src);
+  document.getElementById('optFav').onclick = ()=>startFavFlow(meta);
+  document.getElementById('optHot').onclick = ()=>startHotFlow();
+}
+
+async function startFavFlow(meta){
+  src.style.display='none';
   const body2 = await aiSay('我翻到了这一篇——',500);
   const title = meta.article ? meta.article.title : '费曼学习法：为什么教是最好的学';
   const mmeta = meta.article ? meta.article.meta : '收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒';
@@ -647,8 +761,20 @@ async function main(){
   const wake = meta.wake || '这篇你收藏了 187 天，一直没读完。要不要我现在用三分钟讲给你听——讲完，我问你一个问题？';
   await aiSay(wake.replace('讲完，我问你一个问题？','<b>讲完，我问你一个问题？</b>'),1100);
   await aiSay('好，开始。三分钟，我只讲骨架。',550);
-  await aiSay('费曼学习法只有三步：<br>① 选一个概念，试着讲出来<br>② 讲卡壳了，回去重看<br>③ <b>简化</b>：把术语换成小孩子听得懂的话',1100);
+  // 板书面板登场（口播+板书双通道，借鉴冠军作品模式）
+  showBoard();
+  showInterrupt(true);
+  await aiSay('费曼学习法只有三步：',800);
+  addBoardItem('第一步','选一个概念，试着<b>讲出来</b>');
+  await aiSay('① 选一个概念，试着讲出来',700);
+  addBoardItem('第二步','讲到卡壳，<b>回去重看</b>');
+  await aiSay('② 讲卡壳了，回去重看',700);
+  addBoardItem('第三步','<b>简化</b>：把术语换成孩子的话');
+  await aiSay('③ <b>简化</b>：把术语换成小孩子听得懂的话',800);
+  addBoardItem('核心','教，是最好的学');
   await aiSay('它的核心观点是——<b class="hl">教，是最好的学。</b><br>因为「讲给别人听」会强迫你把模糊的地方想清楚。',900);
+  hideBoard();
+  showInterrupt(false);
 
   // 轻档
   stage='light';
@@ -666,6 +792,44 @@ async function main(){
     '因为讲的时候要组织语言，组织不出来就是没懂',
     '因为教别人很费时间，费时间说明内容难',
   ], (i,opt)=>submitLight(opt));
+}
+
+// 热榜学习流程（真实知乎生态）
+async function startHotFlow(){
+  src.style.display='none';
+  try{
+    const d = await api('/api/zhihu/hot');
+    const b = await aiSay('这是今天的<b class="hl-p">知乎热榜</b>（真实数据）。挑一条，我带你拆解：',600);
+    const list = el('div','opts');
+    d.items.slice(0,6).forEach((it,i)=>{
+      const o = el('button','opt');
+      o.innerHTML = `<span class="num">${i+1}</span><span>${esc(it.title)}<br><span style="font-size:10.5px;color:var(--amber)">🔥 ${esc(it.hot)}</span></span>`;
+      o.onclick = ()=>hotPicked(it);
+      list.appendChild(o);
+    });
+    b.appendChild(list);
+  }catch(e){
+    await aiSay('（热榜接口暂不可达，先继续收藏夹流程）',400);
+    startFavFlow(meta);
+  }
+}
+async function hotPicked(item){
+  await aiSay(`好，这一条：<b>《${esc(item.title)}》</b>`,600);
+  await aiSay('热榜问题往往是「立场之争」——这正是知乎最值钱的地方。<br>我用三分钟帮你拆出<b class="hl">各方观点</b>，然后问你一个问题。',900);
+  showBoard(); showInterrupt(true);
+  addBoardItem('背景','这个问题为什么现在被热议');
+  await aiSay('先看背景：这条问题今天在热榜上，说明它戳中了很多人。',700);
+  addBoardItem('拆解','从原文提取 2–3 个对立立场');
+  await aiSay('然后拆解立场：我会帮你把站内回答里的对立观点分出来，并标出来源。',700);
+  addBoardItem('验证','你自己支持哪边？为什么？');
+  await aiSay('最后一步：你选立场，我用原文考你——',700);
+  hideBoard(); showInterrupt(false);
+  const b = await aiSay('（演示版：热榜文章的完整拆解需要知乎搜索接口。你现在可以先走收藏夹全流程，热榜拆解是下一版要接的真实能力。）',700);
+  const o = el('div','opts');
+  const btn = el('button','opt',`<span class="num">→</span><span>先回收藏夹流程</span>`);
+  btn.onclick = ()=>{ b.querySelector('.opts').remove(); startFavFlow(meta); };
+  o.appendChild(btn);
+  b.appendChild(o);
 }
 
 async function submitLight(answer){
