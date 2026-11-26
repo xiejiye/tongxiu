@@ -809,6 +809,22 @@ function setSkin(k){
 }
 // 恋人模式语音：浏览器 TTS 读 AI 回复
 let ttsEnabled = false;
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  var clean = text.replace(/<[^>]+>/g,'').replace(/【[^】]*】/g,'');
+  clean = clean.split(String.fromCharCode(10)).join('，').split(String.fromCharCode(13)).join('');
+  var parts = clean.match(/.{1,60}[，。！？；：]/g) || [clean];
+  parts.forEach(function(seg,i){
+    var u = new SpeechSynthesisUtterance(seg);
+    u.lang='zh-CN';
+    if(persona==='恋人'){ u.pitch=1.35; u.rate=0.9; }
+    else if(persona==='同伴'){ u.pitch=1.08; u.rate=0.98; }
+    else { u.pitch=0.95; u.rate=0.95; }
+    speechSynthesis.speak(u);
+  });
+}
+
 function toggleVoice(){
   ttsEnabled = !ttsEnabled;
   const b = document.getElementById('voiceToggle');
@@ -816,15 +832,21 @@ function toggleVoice(){
   b.classList.toggle('active', ttsEnabled);
   aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
 }
-function speak(text){
-  if(!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g,'').replace(/【[^】]*】/g,''));
-  u.lang='zh-CN'; u.rate=0.95;
-  if(persona==='恋人'){ u.pitch=1.35; u.rate=0.88; } // 温柔音色
-  else if(persona==='同伴'){ u.pitch=1.05; }
-  else { u.pitch=0.95; }
-  speechSynthesis.speak(u);
+
+function toggleVoice(){
+  ttsEnabled = !ttsEnabled;
+  const b = document.getElementById('voiceToggle');
+  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
+  b.classList.toggle('active', ttsEnabled);
+  aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
+}
+
+function toggleVoice(){
+  ttsEnabled = !ttsEnabled;
+  const b = document.getElementById('voiceToggle');
+  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
+  b.classList.toggle('active', ttsEnabled);
+  aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
 }
 let loverGender = null;
 // ===== 板书面板（双通道：口播+要点同步浮现） =====
@@ -1044,6 +1066,7 @@ async function hotPicked(item){
     showBoard(); showInterrupt(true);
     addBoardItem('背景', (d.background||'').slice(0,60));
     await aiSay(`<b>为什么值得关注：</b>${esc(d.background||'')}`,900);
+    if(ttsEnabled || persona==='恋人') speak(d.background||'');
     const b2 = await aiSay('站内站外的<b class="hl">对立立场</b>（标注真实来源）：',700);
     (d.stances||[]).forEach(st=>{
       const q = el('div','quote');

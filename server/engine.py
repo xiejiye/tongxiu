@@ -257,7 +257,7 @@ async def ask_mid(article: Article, persona: str, backend: str = "auto") -> Dict
         _article_msg(article),
         {"role": "user", "content": p["ask_mid"]},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     return _parse_json(text, {
         "options": [
             "看懂原文就够了，不需要复述",
@@ -281,7 +281,7 @@ async def judge_mid(article: Article, persona: str, choice: int, reason: str,
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     result = _parse_json(text, {"pass": choice in wrong_indexes, "feedback": "判断正确。", "quote_para": 5, "quote": article.para(5)})
     result.setdefault("pass", choice in wrong_indexes)
     result.setdefault("quote_para", 5)
@@ -297,7 +297,7 @@ async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Di
         _article_msg(article),
         {"role": "user", "content": prompt},
     ]
-    text = await chat_once(messages, backend=backend)
+    text = await chat_once(messages, model="zh-hackathon-model-1", backend=backend)
     return _parse_json(text, {
         "prompt": f"用你自己的话，把《{article.title}》的核心讲给我听。",
         "blind_spot_hint": "最关键的一个要点",
