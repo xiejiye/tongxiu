@@ -935,21 +935,49 @@ async function startHotFlow(){
 }
 async function hotPicked(item){
   await aiSay(`好，这一条：<b>《${esc(item.title)}》</b>`,600);
-  await aiSay('热榜问题往往是「立场之争」——这正是知乎最值钱的地方。<br>我用三分钟帮你拆出<b class="hl">各方观点</b>，然后问你一个问题。',900);
-  showBoard(); showInterrupt(true);
-  addBoardItem('背景','这个问题为什么现在被热议');
-  await aiSay('先看背景：这条问题今天在热榜上，说明它戳中了很多人。',700);
-  addBoardItem('拆解','从原文提取 2–3 个对立立场');
-  await aiSay('然后拆解立场：我会帮你把站内回答里的对立观点分出来，并标出来源。',700);
-  addBoardItem('验证','你自己支持哪边？为什么？');
-  await aiSay('最后一步：你选立场，我用原文考你——',700);
-  hideBoard(); showInterrupt(false);
-  const b = await aiSay('（演示版：热榜文章的完整拆解需要知乎搜索接口。你现在可以先走收藏夹全流程，热榜拆解是下一版要接的真实能力。）',700);
-  const o = el('div','opts');
-  const btn = el('button','opt',`<span class="num">→</span><span>先回收藏夹流程</span>`);
-  btn.onclick = ()=>{ b.querySelector('.opts').remove(); startFavFlow(meta); };
-  o.appendChild(btn);
-  b.appendChild(o);
+  const loading = await aiSay('正在搜索全网观点，并用 AI 拆解立场…',1200);
+  try{
+    const d = await api('/api/zhihu/breakdown',{method:'POST',body:JSON.stringify({title:item.title,backend})});
+    loading.querySelector('.bubble').innerHTML = `✅ 已搜索 <b class="hl">${d.search_count}</b> 条真实来源`;
+    showBoard(); showInterrupt(true);
+    addBoardItem('背景', (d.background||'').slice(0,60));
+    await aiSay(`<b>为什么值得关注：</b>${esc(d.background||'')}`,900);
+    const b2 = await aiSay('站内站外的<b class="hl">对立立场</b>（标注真实来源）：',700);
+    (d.stances||[]).forEach(st=>{
+      const q = el('div','quote');
+      q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(st.name||'')} · ${esc(st.source||'')}</span></div><div class="q-text">${esc(st.summary||'')}</div>`;
+      b2.appendChild(q);
+    });
+    hideBoard(); showInterrupt(false);
+    const b3 = await aiSay(`现在，轮到你：<br><b>${esc(d.question||'你支持哪边？')}</b>`,900);
+    const opts = el('div','opts');
+    (d.stances||[]).forEach((st,i)=>{
+      const o = el('button','opt');
+      o.innerHTML = `<span class="num">${i+1}</span><span>我站「${esc(st.name||'')}」</span>`;
+      o.onclick = ()=>stancePicked(st, d);
+      opts.appendChild(o);
+    });
+    b3.appendChild(opts);
+  }catch(e){
+    loading.querySelector('.bubble').innerHTML = '（拆解服务暂不可达，先回收藏夹流程）';
+    const o = el('div','opts');
+    const btn = el('button','opt',`<span class="num">→</span><span>先回收藏夹流程</span>`);
+    btn.onclick = ()=>{ startFavFlow(meta); };
+    o.appendChild(btn);
+    loading.appendChild(o);
+  }
+}
+async function stancePicked(stance, d){
+  await aiSay(`你站了「${esc(stance.name||'')}」。`,500);
+  const b = await aiSay('我引用一条真实来源来检验你的立场：',700);
+  const src = (d.sources||[])[0];
+  if(src){
+    const q = el('div','quote');
+    q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(src.site||'来源')} · 原文摘要</span></div><div class="q-text">${esc(src.snippet||'')}</div>`;
+    q.onclick = ()=>{ if(src.url) window.open(src.url,'_blank'); };
+    b.appendChild(q);
+  }
+  await aiSay('立场没有标准答案，但<b class="hl">依据必须有出处</b>——这就是知乎的「观点溯源」。<br><br>（演示闭环：真实搜索 → AI 拆立场 → 你选立场 → 原文溯源。完整版会把你的立场写进技能卡。）',900);
 }
 
 async function submitLight(answer){

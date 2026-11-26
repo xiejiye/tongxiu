@@ -254,6 +254,51 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
     raise ModelError(f"all backends failed: {last_err}")
 
 
+async def web_search(query: str, limit: int = 8) -> List[Dict]:
+    """看山工作台托管 MCP 全网搜索（真实数据源，含知乎内容）"""
+    url = "https://xiaohuanxiong.com/api/web/mcp/web_search/v1/mcp"
+    token = await asyncio.to_thread(_kanshan_token)
+    H = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+         "Accept": "application/json, text/event-stream"}
+
+    def _sse(text):
+        out = []
+        for l in text.split(chr(10)):
+            if l.startswith("data:"):
+                try: out.append(json.loads(l[5:].strip()))
+                except Exception: pass
+        return out
+
+    async with httpx.AsyncClient(timeout=90) as client:
+        r = await client.post(url, headers=H,
+            json={"jsonrpc":"2.0","id":1,"method":"initialize",
+                  "params":{"protocolVersion":"2024-11-05","capabilities":{},
+                            "clientInfo":{"name":"tongxiu","version":"1"}}})
+        sid = r.headers.get("mcp-session-id","")
+        r2 = await client.post(url, headers={**H, "Mcp-Session-Id":sid},
+            json={"jsonrpc":"2.0","id":2,"method":"tools/call",
+                  "params":{"name":"web_search","arguments":{"Query":query}}})
+        results = []
+        for m in _sse(r2.text):
+            if "result" in m:
+                for c in m["result"].get("content", []):
+                    text = c.get("text","")
+                    try:
+                        data = json.loads(text)
+                        web = data.get("Result",{}).get("WebResults",[])
+                        for w in web:
+                            results.append({
+                                "title": w.get("Title",""),
+                                "url": w.get("Url",""),
+                                "site": w.get("SiteName",""),
+                                "snippet": (w.get("Snippet") or "")[:400],
+                            })
+                    except Exception:
+                        if text.strip():
+                            results.append({"title":"","url":"","site":"","snippet":text[:400]})
+        return results[:limit]
+
+
 async def chat_once(messages: List[Dict], model: str = "zhida-fast-1p5",
                     backend: str = "auto") -> str:
     """非流式调用，返回完整文本"""

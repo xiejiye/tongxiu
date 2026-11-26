@@ -249,6 +249,47 @@ async def set_persona(body: Dict):
     return {"ok": True, "persona": p}
 
 
+@app.post("/api/zhihu/breakdown")
+async def breakdown(body: Dict):
+    """热榜话题拆解：真实搜索 + AI 提炼对立观点（知乎生态闭环）"""
+    from models import web_search, chat_once
+    title = body.get("title", "")
+    q = body.get("query", "") or title
+    try:
+        results = await web_search(f"知乎 {title} 观点 争议", 8)
+    except Exception:
+        results = []
+    snippets = chr(10).join(f"- [{r['site']}] {r['title']}: {r['snippet']}" for r in results[:6])
+    prompt = f"""这是一条知乎热榜话题：{title}
+以下是全网搜索结果（含媒体与知乎相关内容）：
+{snippets or '（搜索结果暂不可用）'}
+
+请完成三件事：
+1. 用 60 字以内概括这个话题为什么值得关注
+2. 提炼 2-3 个对立立场，每个立场用一句话概括 + 标注它来自哪条结果
+3. 给用户一个「选择你的立场」的问题
+
+输出 JSON：{{"background":"...","stances":[{{"name":"立场名","summary":"一句话","source":"来源站点"}}],"question":"选择立场的问题"}}
+"""
+    try:
+        text = await chat_once([{"role": "user", "content": prompt}], backend=body.get("backend", "kanshan"))
+        import re as _re, json as _j
+        st, en = text.find("{"), text.rfind("}")
+        breakdown = _j.loads(text[st:en+1]) if st != -1 and en > st else None
+    except Exception:
+        breakdown = None
+    if not breakdown:
+        breakdown = {
+            "background": "这个话题今天在知乎热榜上引发大量讨论。",
+            "stances": [
+                {"name": "支持方", "summary": "（演示占位）", "source": "zhihu.com"},
+                {"name": "反对方", "summary": "（演示占位）", "source": "zhihu.com"},
+            ],
+            "question": "你更支持哪边？为什么？",
+        }
+    return {"query": q, "search_count": len(results), "sources": results[:6], **breakdown}
+
+
 # 静态前端（若存在 web/）
 import os
 if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
@@ -259,3 +300,5 @@ if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
+
