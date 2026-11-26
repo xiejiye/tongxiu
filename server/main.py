@@ -290,6 +290,30 @@ async def breakdown(body: Dict):
     return {"query": q, "search_count": len(results), "sources": results[:6], **breakdown}
 
 
+@app.post("/api/zhihu/stance-judge")
+async def stance_judge(body: Dict):
+    """立场验证：用户选了立场+理由，AI 引用真实来源检验（苏格拉底式追问）"""
+    from models import chat_once
+    stance = body.get("stance", "")
+    reason = body.get("reason", "")
+    sources = body.get("sources", [])
+    src_text = chr(10).join(
+        f"- [{s.get('site','')}] {s.get('title','')}: {s.get('snippet','')[:150]}" for s in sources[:4])
+    prompt = f"""用户在知乎热榜话题上选择了立场「{stance}」，理由：{reason}
+
+以下是真实来源的摘要：
+{src_text or '（无）'}
+
+你的任务：扮演苏格拉底式追问者。指出他理由里「没有依据支撑的部分」或「被他自己忽略的反方依据」，引用上面真实来源的一句话（标注来源站点）。不要评判对错，只追问依据。
+用 100 字以内，直接说人话。"""
+    try:
+        reply = await chat_once([{"role": "user", "content": prompt}],
+                                backend=body.get("backend", "kanshan"))
+    except Exception:
+        reply = "你的立场没问题。不过注意：观点要有出处——上面那些真实来源里，有没有一条能支撑你这句话？"
+    return {"reply": reply.strip()}
+
+
 # 静态前端（若存在 web/）
 import os
 if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
@@ -300,5 +324,7 @@ if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
+
 
 

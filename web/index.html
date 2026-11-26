@@ -969,15 +969,32 @@ async function hotPicked(item){
 }
 async function stancePicked(stance, d){
   await aiSay(`你站了「${esc(stance.name||'')}」。`,500);
-  const b = await aiSay('我引用一条真实来源来检验你的立场：',700);
-  const src = (d.sources||[])[0];
-  if(src){
-    const q = el('div','quote');
-    q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(src.site||'来源')} · 原文摘要</span></div><div class="q-text">${esc(src.snippet||'')}</div>`;
-    q.onclick = ()=>{ if(src.url) window.open(src.url,'_blank'); };
-    b.appendChild(q);
+  stage='stance';
+  stanceCtx = {stance: stance, d: d};
+  await aiSay(`<b>为什么？</b>写一句你的理由——我会像先生一样追问你的依据。`,700);
+  enableInput(true);
+}
+let stanceCtx = null;
+async function judgeStance(v){
+  enableInput(false); stage='idle';
+  try{
+    const r = await api('/api/zhihu/stance-judge',{method:'POST',body:JSON.stringify({
+      stance: stanceCtx.stance.name, reason: v, sources: stanceCtx.d.sources, backend})});
+    const b = await aiSay(esc(r.reply||''),1000);
+    // 附一条真实来源可点
+    const src = (stanceCtx.d.sources||[])[0];
+    if(src){
+      const q = el('div','quote');
+      q.innerHTML = `<div class="q-head"><span class="q-tag">${esc(src.site||'来源')} · 点按打开原文</span></div><div class="q-text">${esc(src.snippet||'')}</div>`;
+      q.onclick = ()=>{ if(src.url) window.open(src.url,'_blank'); };
+      b.appendChild(q);
+    }
+    await aiSay('立场没有标准答案，但<b class="hl">依据必须有出处</b>——这就是知乎的「观点溯源」。<br>已生成一张「立场卡」，记入你的观点资产。',800);
+    lightNode('批判性思维');
+    updateXP(15);
+  }catch(e){
+    await aiSay('（追问服务暂不可达）但记住：观点要有出处。',600);
   }
-  await aiSay('立场没有标准答案，但<b class="hl">依据必须有出处</b>——这就是知乎的「观点溯源」。<br><br>（演示闭环：真实搜索 → AI 拆立场 → 你选立场 → 原文溯源。完整版会把你的立场写进技能卡。）',900);
 }
 
 async function submitLight(answer){
@@ -1061,6 +1078,7 @@ async function send(){
   $('#inp').value='';
   enableInput(false);
   if(stage==='light'){ await submitLight(v); return; }
+  if(stage==='stance'){ await judgeStance(v); return; }
   if(stage==='heavy'){
     stage='idle';
     let d;
