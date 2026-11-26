@@ -96,6 +96,18 @@ def main():
              f"{seeded.get('seeded_skills') if seeded else '?'} 项技能 / "
              f"Lv{seeded.get('level') if seeded else '?'}")
 
+        # ---------- 2.5 预热：把关键功能的缓存填好 ----------
+        # 演示时评委不会等 40s，所以上台前必须预热
+        t0 = time.time()
+        warm = pg.evaluate(f"""fetch('/api/warmup',{{
+            method:'POST',
+            headers:{{'Content-Type':'application/json','X-Client-Id':'{cid}'}},
+            body:'{{}}'}}).then(r=>r.json()).catch(()=>null)""")
+        cost = time.time() - t0
+        ok_warm = bool(warm and warm.get("results"))
+        step("关键功能预热", ok_warm, cost,
+             str((warm or {}).get("results", {}))[:60])
+
         # ---------- 3. 认知阶梯：核心叙事 ----------
         t0 = time.time()
         pg.evaluate("loadLadder()")

@@ -2069,9 +2069,19 @@ async function showLevelUp(newLevel){
     }
   }catch(e){}
 
+  // 认知权限：等级真正解锁的能力
+  let permLine = '<b>深度</b>现在能读到的层级上限提高了';
+  try{
+    const pm = await api('/api/permissions');
+    if(pm && pm.max_layer){
+      const nxt = (pm.locked || [])[0];
+      permLine = `<b>能读到 L${pm.max_layer}</b>${nxt ? ` · 还差 ${nxt.gap} 级解锁「${nxt.name}」` : ' · 已解锁全部层级'}`;
+    }
+  }catch(e){}
+
   const rows = [
+    permLine,
     badgeLine || '<b>思维方式</b>继续读，认知徽章会长出来',
-    '<b>深度</b>现在能读到的层级上限提高了',
     '<b>皮肤池</b>越往上升，越容易掉传世级',
   ];
   showCardOverlay(`恭喜升到 Lv.${newLevel}`, rows, true, null,
@@ -2359,10 +2369,15 @@ async function openDepth(layer) {
     // 新钩子可能进了队列，刷新侧栏计数
     try { loadOpenLoops(); } catch(e) {}
   } catch (e) {
+    const msg = String(e.message || e);
+    // 等级门禁：给的是「还差多少」，不是「不许看」
+    const isLocked = msg.indexOf('422') === -1 && msg.indexOf('需要 Lv') >= 0;
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">第 ${layer} 层</div>
-      <div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(String(e.message || e))}</span><br><br>免费模型有时会抽风，再点一次通常就好了。</div>
-      <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>
+      ${isLocked ? `<div class="depth-insight">${esc(msg)}<br><br>
+        <span style="color:var(--faint);font-size:12px">这一层要能读，先得能读懂前面几层——这是能力，不是权限。</span></div>`
+        : `<div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(msg)}</span><br><br>免费模型有时会抽风，再点一次通常就好了。</div>
+      <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>`}
     </div>`;
     const r = document.getElementById('dRetry');
     if (r) r.onclick = () => openDepth(layer);
@@ -2449,8 +2464,19 @@ async function openDepthForTopic(topic, layer) {
   }, 8000);
 
   try {
-    // ★ 长标题会让模型处理变慢（实测 81s）。先压到核心概念再问，快很多
-    const shortTopic = (topic.length > 26) ? topic.slice(0, 26) : topic;
+    // ★ 长标题会让模型处理变慢（实测 81s）。压到只留核心问句
+    // 例：「费曼学习法是不是被高估了？——认知心理学怎么看「教」的幻觉」
+    //  → 取问号前那段（那才是真问题），而不是硬切前 26 字
+    let shortTopic = topic;
+    if (topic.length > 22) {
+      const q = topic.indexOf('？');
+      const dash = topic.indexOf('——');
+      let cut = -1;
+      if (q > 4 && q < 40) cut = q + 1;
+      else if (dash > 4 && dash < 40) cut = dash;
+      shortTopic = cut > 0 ? topic.slice(0, cut) : topic.slice(0, 22);
+      shortTopic = shortTopic.replace(/[？?，,\s]+$/, '');
+    }
     const d = await api('/api/ladder/depth', {method:'POST', body:{topic: shortTopic, layer}});
     if (!d.ok) throw new Error(d.error || '生成失败');
     body.innerHTML = `<div class="depth-card">
@@ -3415,9 +3441,11 @@ async function main(){
     '305 天过去了，你学会了几篇？</span>', 700);
   const body2 = await aiSay(
     '我是你的<b class="hl-p">认知修炼系统</b>。<br>' +
-    '挑一篇收藏，我讲给你听，然后考你——<br>' +
-    '学会的，变成你技能树上的一片叶子。<br>' +
-    '<span style="font-size:12px;color:var(--dim)">讲不通的，我指出来；学会的，还能写成回答发回知乎。</span>', 600);
+    '不只会讲给你听——<br>' +
+    '我会告诉你<b>这篇你读到了第几层</b>，<br>' +
+    '会指出<b>你收藏的两篇其实是同一件事</b>，<br>' +
+    '还会在你忘的时候，<b>按遗忘曲线把知识叫回来</b>。<br>' +
+    '<span style="font-size:12px;color:var(--dim)">浅层看故事，深层看结构。我们做后者。</span>', 600);
   // 小狐狸向导：挂在产品定义那条气泡下面
   if(isReturning){
     foxTip(body2, '你的修炼进度<b>已经从服务器恢复了</b>——换个设备、刷新页面都不会丢。要不要继续上次没学完的？', 'study');

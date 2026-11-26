@@ -331,3 +331,53 @@ def engagement_signals(session: Dict) -> Dict:
         # 综合「沉迷质量分」：深度推进权重最高
         "quality_score": depth_progress * 3 + len(domains) * 2 + restated,
     }
+
+# ============ 认知权限：等级真正解锁能力 ============
+
+# 每一级解锁什么「能力」，不是解锁「优惠」
+LEVEL_PERMISSIONS = [
+    (1,  "能读第一层", "看懂了发生了什么"),
+    (3,  "能读第二层", "知道为什么有效"),
+    (6,  "能读第三层", "看见它在系统里的位置"),
+    (10, "能读第四层", "敢推翻自己原来的理解"),
+    (15, "能设置深读目标", "自己决定要钻到哪一层"),
+    (20, "能导出认知档案", "你的思想史可以带走"),
+]
+
+
+def permissions_for(level: int) -> Dict:
+    """等级决定「你能读到第几层」——这是真实能力，不是装饰
+
+    为什么这样设计：如果等级只给皮肤，用户很快就不在乎了。
+    但如果等级决定「你能不能读懂 L4」，那就变成了真需求。
+    """
+    try:
+        lv = max(1, int(level))
+    except (TypeError, ValueError):
+        lv = 1
+
+    unlocked = []
+    locked = []
+    for need_lv, name, desc in LEVEL_PERMISSIONS:
+        item = {"level": need_lv, "name": name, "desc": desc}
+        if lv >= need_lv:
+            unlocked.append(item)
+        else:
+            item["gap"] = need_lv - lv
+            locked.append(item)
+
+    # 能读到第几层：前 4 条权限依次对应 L1~L4
+    # Lv1→L1, Lv3→L2, Lv6→L3, Lv10→L4
+    LAYER_GATES = [1, 3, 6, 10]
+    max_layer = 1
+    for idx, need_lv in enumerate(LAYER_GATES):
+        if lv >= need_lv:
+            max_layer = idx + 1
+    max_layer = min(4, max(1, max_layer))
+
+    return {
+        "level": lv,
+        "unlocked": unlocked,
+        "locked": locked[:2],
+        "max_layer": max(1, max_layer),
+    }

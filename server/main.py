@@ -1083,6 +1083,30 @@ async def ladder_depth(body: Dict):
     except (TypeError, ValueError):
         layer = 1
 
+    # ★ 等级门禁：等级不够读不到更深层——但每层给一次「试读」
+    # 为什么给试读：门禁的目的是「让人想升级」，不是「让人第一次就碰壁」。
+    # 试读一次后他会知道 L4 长什么样，这比锁死更有驱动力。
+    import ladder as _ladder2
+    _perm = _ladder2.permissions_for(SESSION.get("level", 3))
+    if layer > _perm["max_layer"]:
+        _tries = SESSION.setdefault("layer_trials", {})
+        _key = str(layer)
+        if _tries.get(_key, 0) >= 1:
+            _gate = _ladder2.LEVEL_PERMISSIONS[_perm["max_layer"]][0] if _perm["max_layer"] < len(_ladder2.LEVEL_PERMISSIONS) else 10
+            return {
+                "ok": False,
+                "locked": True,
+                "error": f"第 {layer} 层需要 Lv{_gate}（你现在 Lv{SESSION.get('level', 3)}）",
+                "max_layer": _perm["max_layer"],
+                "level": SESSION.get("level", 3),
+                "need": _gate,
+            }
+        _tries[_key] = _tries.get(_key, 0) + 1
+        SESSION["layer_trials"] = _tries
+        _trial = True
+    else:
+        _trial = False
+
     # 读者已掌握的知识（用来制造更精准的失调）
     prior = [it.get("skill") for it in (SESSION.get("learned") or [])
              if it.get("skill")][:5]
@@ -1110,7 +1134,9 @@ async def ladder_depth(body: Dict):
     r["open_questions"] = _ins.queue_stats(_queue)["open"]
 
     st = _ladder.ladder_state(SESSION["learned"])
-    return {"ok": True, **r, "ladder": st}
+    return {"ok": True, **r, "ladder": st, "trial": _trial,
+            "level": SESSION.get("level", 3),
+            "max_layer": _perm["max_layer"]}
 
 
 @app.post("/api/ladder/extensions")
@@ -1201,6 +1227,45 @@ async def insight_gaps_ep(body: Dict = None):
     if (d or {}).get("gaps"):
         SESSION["gaps_seen"] = (SESSION.get("gaps_seen") or 0) + 1
     return {"ok": True, **(d or {"gaps": []})}
+
+
+@app.post("/api/warmup")
+async def warmup(body: Dict = None):
+    """演示前预热：把关键功能的缓存填好，避免现场第一次点击等 30s
+
+    为什么需要：模型首次调用在 15-40s，缓存命中后 1-2s。
+    演示时评委不会等你 40s。所以上台前先跑一遍这条路径。
+    """
+    import asyncio as _aio
+    body = body or {}
+    topic = (body.get("topic") or "费曼学习法").strip()
+    results = {}
+
+    tasks = [
+        ("depth_l2", lambda: engine_depth_read(topic, 2, [])),
+        ("extensions", lambda: engine_extensions(topic, [], 2)),
+    ]
+    for name, fn in tasks:
+        try:
+            r = await _aio.wait_for(fn(), timeout=120)
+            results[name] = "ok" if r else "empty"
+        except Exception as e:
+            results[name] = f"fail: {str(e)[:40]}"
+
+    return {"ok": True, "results": results, "topic": topic}
+
+
+@app.get("/api/permissions")
+async def permissions_ep():
+    """认知权限：等级决定你能读到第几层——这是真能力，不是装饰
+
+    和其他产品「升级给皮肤」不同：我们的等级决定「你能不能读懂 L4」。
+    """
+    import ladder as _ladder
+    lv = SESSION.get("level", 3)
+    r = _ladder.permissions_for(lv)
+    return {"ok": True, **r,
+            "layers_meta": {str(k): v for k, v in _ladder.DEPTH_LAYERS.items()}}
 
 
 @app.get("/api/badges")
