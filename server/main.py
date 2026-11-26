@@ -511,41 +511,6 @@ async def stance_judge(body: Dict):
         reply = "你的立场没问题。不过注意：观点要有出处——上面那些真实来源里，有没有一条能支撑你这句话？"
     return {"reply": reply.strip(), "round": round_no}
 
-@app.get("/api/oauth/login")
-async def oauth_login():
-    """发起授权：返回跳转 URL"""
-    if not zhihu_oauth.credentials_ready():
-        return {"ready": False, "message": "App ID/App Key 由赛事页面分配，提交窗口开放后配置即启用"}
-    sid = zhihu_oauth.new_session()
-    url = zhihu_oauth.build_authorize_url(sid)
-    return {"ready": True, "authorize_url": url, "session": sid}
-
-
-@app.get("/api/oauth/callback")
-async def oauth_callback(authorization_code: str = "", code: str = ""):
-    """回调：换 token + 拉用户信息 + 收藏列表"""
-    c = authorization_code or code
-    if not c:
-        return {"ok": False, "error": "missing code"}
-    try:
-        token_data = await zhihu_oauth.exchange_token(c)
-        at = token_data.get("access_token", "")
-        user = await zhihu_oauth.fetch_user(at)
-        favs = await zhihu_oauth.fetch_favlists(at)
-        return {"ok": True, "user": user, "favlists": favs}
-    except Exception as e:
-        return {"ok": False, "error": str(e)[:200]}
-
-
-@app.get("/api/oauth/status")
-async def oauth_status():
-    """前端查凭证状态"""
-    return {"ready": zhihu_oauth.credentials_ready(),
-            "has_access_secret": bool(zhihu_oauth.ZHIHU_ACCESS_SECRET)}
-
-
-
-
 # ================= 知乎 OAuth 与收藏夹 =================
 import zhihu_auth
 
@@ -567,23 +532,55 @@ async def zhihu_mock_session():
 
 
 @app.get("/api/zhihu/oauth-callback")
-async def zhihu_oauth_callback(authorization_code: str = "", code: str = ""):
-    """OAuth 回调：换 token → 拉收藏 → 建会话"""
+async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", state: str = ""):
+    """OAuth 回调：换 token → 拉真实收藏 → 建会话（收藏即插即用）"""
     auth_code = authorization_code or code
     if not auth_code:
-        return {"error": "missing code"}
+        return {"ok": False, "error": "missing code"}
     try:
         token_data = await zhihu_auth.exchange_code(auth_code)
         oauth_token = token_data.get("access_token", "")
         profile = await zhihu_auth.get_profile(oauth_token)
+
         favorites = []
+        fav_error = ""
         try:
             favorites = await zhihu_auth.get_favorites(oauth_token)
-        except Exception:
-            pass
-        return {"ok": True, "profile": profile, "favorites": favorites[:20]}
+        except Exception as _fe:
+            fav_error = str(_fe)[:120]
+
+        # 建立会话：后续 /api/zhihu/my-favorites?sid=xxx 就能拿到真实收藏
+        sid = state or zhihu_auth.new_session()
+        zhihu_auth.save_session(sid, profile, favorites, mock=False)
+
+        # 把真实收藏注入产品流程（第一篇自动成为当前文章候选）
+        if favorites:
+            SESSION["real_favorites"] = favorites
+            SESSION["real_user"] = profile
+
+        return {
+            "ok": True,
+            "sid": sid,
+            "profile": profile,
+            "favorites": favorites[:20],
+            "count": len(favorites),
+            "fav_error": fav_error,
+            "mock": False,
+        }
     except Exception as e:
-        return {"error": str(e)}
+        return {"ok": False, "error": str(e)[:200]}
+
+
+@app.get("/api/zhihu/favorites-status")
+async def zhihu_favorites_status():
+    """前端查：现在是真实收藏还是演示数据"""
+    real = SESSION.get("real_favorites") or []
+    return {
+        "oauth_ready": zhihu_auth.oauth_configured(),
+        "mode": "real" if real else "mock",
+        "count": len(real),
+        "user": SESSION.get("real_user"),
+    }
 
 
 @app.get("/api/zhihu/my-favorites")
@@ -645,11 +642,28 @@ async def zhihu_pick_article(body: Dict):
             art = a
             break
     if not art:
-        art = Article(
-            title=title or "你收藏的文章",
-            url="",
-            content=(excerpt or "") + "。这篇文章的核心观点藏在收藏它的理由里：你当时觉得「以后再看」，说明它戳中了你某个没解决的问题。试着把它的核心讲出来——讲不出来，就是还没懂。",
-        )
+        # 真实收藏：尝试抓原文正文（知乎文章页可抓）
+        url = body.get("url", "")
+        full = ""
+        # 1) 优先用 OAuth 拉到的真实摘要（官方 API，无 403 风险）
+        summary = body.get("summary") or excerpt or ""
+        if len(summary) > 200:
+            full = summary
+        # 2) 退一步尝试抓网页正文（知乎文章页有反爬，多数会 403）
+        if not full and url:
+            try:
+                from models import fetch_page_text
+                full = await fetch_page_text(url, max_len=6000)
+            except Exception:
+                full = ""
+        if full and len(full) > 300:
+            content = full
+            source_note = "real"
+        else:
+            content = (excerpt or "") + "。这篇文章的核心观点藏在收藏它的理由里：你当时觉得「以后再看」，说明它戳中了你某个没解决的问题。试着把它的核心讲出来——讲不出来，就是还没懂。"
+            source_note = "excerpt"
+        art = Article(title=title or "你收藏的文章", url=url, content=content)
+        SESSION["article_source"] = source_note
     SESSION["article"] = art
     SESSION["article_meta"] = {"days_ago": days, "read_pct": pct}
     return {"ok": True, "title": art.title, "paragraphs": len(art.paragraphs)}

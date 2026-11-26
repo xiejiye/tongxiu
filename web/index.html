@@ -262,6 +262,23 @@ body{
 :root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
 
 /* 皮肤选择器：点击弹出网格 */
+/* 吉祥物 · 小狐狸向导 */
+.splash-fox{width:104px;height:104px;object-fit:contain;margin-bottom:14px;
+  animation:foxBob 2.6s ease-in-out infinite;filter:drop-shadow(0 8px 24px rgba(124,140,255,.35))}
+@keyframes foxBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+.fox-guide{display:flex;align-items:flex-start;gap:10px;margin:14px 0 4px}
+.fox-guide img{width:56px;height:56px;object-fit:contain;flex-shrink:0;
+  filter:drop-shadow(0 4px 12px rgba(124,140,255,.3))}
+.fox-tip{flex:1;padding:10px 13px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(124,140,255,.1),rgba(167,139,250,.06));
+  border:1px solid color-mix(in srgb,var(--p1) 26%,transparent);
+  font-size:12.5px;line-height:1.65;color:var(--dim)}
+.fox-tip b{color:var(--fg)}
+.fox-tip .fox-name{font-size:10.5px;color:var(--p1);font-weight:700;letter-spacing:1px;
+  display:block;margin-bottom:4px}
+.fox-cheer{width:44px;height:44px;object-fit:contain;vertical-align:middle;
+  filter:drop-shadow(0 3px 10px rgba(124,140,255,.3))}
+
 /* 补救文章卡片 */
 .rescue-box{margin-top:10px;padding:12px 13px;border-radius:12px;
   background:linear-gradient(135deg,rgba(251,191,36,.08),rgba(251,146,60,.05));
@@ -438,6 +455,7 @@ body{
 
 <!-- Splash -->
 <div class="splash" id="splash">
+  <img src="/assets/kanshan/kanshan_guide.png" alt="" class="splash-fox">
   <div class="splash-logo">修炼系统</div>
   <div class="splash-slogan">收藏了 47 篇，学会 0 篇</div>
   <div class="splash-dot"><i></i><i></i><i></i></div>
@@ -1108,6 +1126,18 @@ function renderMindMap(mm, mode){
   $('#mmClose').onclick = ()=>$('#mmOverlay').classList.remove('show');
 }
 
+// 小狐狸向导：在关键时刻给一句提示（不是装饰，是真的引导）
+function foxTip(bubble, text, mood){
+  const img = mood === 'cheer' ? '/assets/kanshan/kanshan_cheer.png'
+            : mood === 'study' ? '/assets/kanshan/kanshan_study.png'
+            : '/assets/kanshan/kanshan_guide.png';
+  const wrap = el('div','fox-guide');
+  wrap.innerHTML = `<img src="${img}" alt=""><div class="fox-tip">
+    <span class="fox-name">小狐狸 · 向导</span>${text}</div>`;
+  if(bubble) bubble.appendChild(wrap);
+  return wrap;
+}
+
 // 补救文章卡片（验证失败后的出路）
 async function showRescue(bubble, gap, answer){
   const box = el('div','rescue-box');
@@ -1510,11 +1540,13 @@ async function main(){
     '最早的一篇，是 <b style="color:var(--amber)">305 天前</b>收的。<br><br>' +
     '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
     '305 天过去了，你学会了几篇？</span>', 700);
-  await aiSay(
+  const body2 = await aiSay(
     '我是你的<b class="hl-p">修炼系统</b>。<br>' +
     '挑一篇收藏，我讲给你听，然后考你——<br>' +
     '学会的，变成你技能树上的一片叶子。<br>' +
     '<span style="font-size:12px;color:var(--dim)">讲不通的，我指出来；学会的，还能写成回答发回知乎。</span>', 600);
+  // 小狐狸向导：挂在产品定义那条气泡下面
+  foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'guide');
   // 学习来源选择（收藏夹 vs 真实知乎热榜）
   window.src = el('div','opts');
   const src = window.src;
@@ -1527,13 +1559,24 @@ async function main(){
 
 async function startFavFlow(meta){
   src.style.display='none';
-  // 拉真实（演示）收藏夹，用户自己挑一篇
-  let favs=[];
+  // 拉收藏夹：优先真实（OAuth 已接通时），否则演示数据
+  let favs=[], favMode='mock';
   try{
-    const s = await api('/api/zhihu/mock-session',{method:'POST'});
-    favs = s.favorites||[];
+    const st = await api('/api/zhihu/favorites-status');
+    if(st.mode === 'real' && st.count > 0){
+      const s = await api('/api/zhihu/my-favorites');
+      favs = s.favorites||[];
+      favMode = 'real';
+    }
   }catch(e){}
-  const b0 = await aiSay('这是你的收藏夹——<b class="hl-p">'+(favs.length||5)+' 篇「以后再看」</b>。挑一篇，我现在就带你读完：',700);
+  if(!favs.length){
+    try{
+      const s = await api('/api/zhihu/mock-session',{method:'POST'});
+      favs = s.favorites||[];
+    }catch(e){}
+  }
+  const srcLabel = favMode==='real' ? '你的知乎收藏夹（已授权）' : '你的收藏夹（演示数据）';
+  const b0 = await aiSay(srcLabel+'——<b class="hl-p">'+(favs.length||5)+' 篇「以后再看」</b>。挑一篇，我现在就带你读完：',700);
   const list = el('div','opts');
   const items = favs.length? favs : [];
   items.forEach((f,i)=>{
@@ -1799,7 +1842,7 @@ async function send(){
       '<b>原文锚点</b>第 3 段「如果你不能向一个孩子解释清楚，说明你自己也没懂。」',
       '<b>你的理解</b>'+esc(v.length>56?v.slice(0,56)+'…':v),
       '<b>AI 指出的盲区</b>'+esc((d.blind_spot||'').length>56?(d.blind_spot||'').slice(0,56)+'…':(d.blind_spot||'')),
-    ], false, previewRare, ()=>{
+    ], false, previewRare, async ()=>{
       lightNode(d.tree_name || '费曼学习法');
       // 每完成一篇验证：随机掉落一款未解锁皮肤
       const drop = rollSkinDrop();
@@ -1807,7 +1850,8 @@ async function send(){
         skinUnlocked[drop.k] = true;
         const T = SKIN_TIERS[drop.tier];
         const rareWord = drop.tier==='legendary' ? '✨ 传世级皮肤！' : drop.tier==='exquisite' ? '🌟 华彩皮肤！' : '🎨 新皮肤';
-        aiSay(`${rareWord}「${drop.name}」· ${T.label}（${drop.desc}）已解锁，右上角圆点切换。`,800);
+        const cheerB = await aiSay(`${rareWord}「${drop.name}」· ${T.label}（${drop.desc}）已解锁，右上角圆点切换。`,800);
+        foxTip(cheerB, '诶，掉了个好东西！<b>越往上升，越容易掉传世级</b>——继续修炼吧。', 'cheer');
         renderSkinPop();
       }
       addCard((d.tree_name||'费曼学习法'), [

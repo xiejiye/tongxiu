@@ -29,6 +29,28 @@ class OAuthError(Exception):
     pass
 
 
+def credentials_ready() -> bool:
+    """别名：App ID/Key/Redirect 是否就绪"""
+    return oauth_configured()
+
+
+def new_session(mock: bool = False) -> str:
+    """创建一个 OAuth 会话 id（用于 state 参数防 CSRF）"""
+    import secrets
+    sid = secrets.token_urlsafe(16)
+    _sessions[sid] = {"sid": sid, "mock": mock, "created": time.time(),
+                      "user": None, "favorites": []}
+    return sid
+
+
+def save_session(sid: str, user: Dict, favorites: List[Dict], mock: bool = False) -> Dict:
+    """回调成功后写入会话（真实数据）"""
+    sess = {"sid": sid, "mock": mock, "created": time.time(),
+            "user": user, "favorites": favorites}
+    _sessions[sid] = sess
+    return sess
+
+
 def oauth_configured() -> bool:
     return bool(ZHIHU_OAUTH_APP_ID and ZHIHU_OAUTH_APP_KEY and ZHIHU_OAUTH_REDIRECT_URI)
 
@@ -89,12 +111,26 @@ async def get_favorites(oauth_token: str, limit: int = 50) -> List[Dict]:
             raise OAuthError(f"collections HTTP {r.status_code}")
         data = r.json().get("Data", {})
         items = data.get("Items", [])
-        return [{
-            "title": it.get("Title", ""),
-            "url": it.get("Url", ""),
-            "type": it.get("ContentType", ""),
-            "excerpt": it.get("Summary", "")[:200],
-        } for it in items]
+        out = []
+        for it in items:
+            # 知乎返回的时间戳 → 距今天数
+            days = None
+            for k in ("Created", "Updated", "CreatedTime"):
+                ts = it.get(k)
+                if isinstance(ts, (int, float)) and ts > 0:
+                    days = max(0, int((time.time() - (ts / 1000 if ts > 1e12 else ts)) / 86400))
+                    break
+            out.append({
+                "title": it.get("Title", ""),
+                "url": it.get("Url", ""),
+                "type": it.get("ContentType", "article"),
+                "excerpt": (it.get("Summary") or "")[:200],
+                "days_ago": days if days is not None else 30,
+                # 阅读进度知乎不提供，用「未读完」的默认值，前端会显示成"读了一半"
+                "read_pct": it.get("ReadProgress", 0),
+                "real": True,
+            })
+        return out
 
 
 # ================= Mock 演示账号 =================

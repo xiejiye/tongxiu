@@ -113,6 +113,23 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("OAuth链路完整性")
+def test_oauth_chain():
+    """OAuth 三件事都要对：状态查询可用、无坏路由、mock 会话兜底"""
+    st = httpx.get(f"{BASE}/api/zhihu/favorites-status", timeout=20).json()
+    assert "oauth_ready" in st and "mode" in st, "状态接口字段缺失"
+
+    # 旧的坏路由必须已删除（引用了不存在的 zhihu_oauth 模块）
+    bad = httpx.get(f"{BASE}/api/oauth/login", timeout=20)
+    assert bad.status_code == 404, f"坏路由仍存在: {bad.status_code}"
+
+    # mock 会话兜底必须可用（评委无账号也能体验）
+    ms = httpx.post(f"{BASE}/api/zhihu/mock-session", timeout=20).json()
+    assert len(ms.get("favorites", [])) >= 3, "mock 收藏太少"
+
+    return f"ready={st['oauth_ready']} mode={st['mode']} mock={len(ms['favorites'])}篇"
+
+
 @t("补救文章推荐")
 def test_rescue():
     """验证失败后有出路：推荐 2-3 篇该补读的真实文章"""
@@ -164,7 +181,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
-                 "test_rescue", "test_publish_draft", "test_personas"]:
+                 "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)
     passed = sum(1 for _, ok, _ in results if ok)
