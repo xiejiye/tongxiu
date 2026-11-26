@@ -466,10 +466,15 @@ async def api_ask_heavy(persona: str = "先生", backend: str = "auto"):
 
 @app.post("/api/judge/heavy")
 async def api_judge_heavy(req: HeavyAnswerReq):
-    r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend)
+    hist = SESSION.get("history") or []
+    r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend, history=hist)
     reply_text = r.get("reply", "")
     r.setdefault("blind_spot", reply_text)
     r.setdefault("summary", "")
+    # 记录这轮对话（供切换人格后继续）
+    hist.append({"role": "user", "content": req.answer})
+    hist.append({"role": "ai", "content": reply_text})
+    SESSION["history"] = hist[-20:]
     SESSION["xp"] += 40
     SESSION["cards"].append({
         "title": f"{SESSION['article'].title} · 已掌握",
@@ -519,8 +524,14 @@ async def set_persona(body: Dict):
     p = body.get("persona", "先生")
     if p not in ("先生", "同伴", "恋人"):
         raise HTTPException(400, "unknown persona")
+    prev = SESSION.get("persona", "先生")
     SESSION["persona"] = p
-    return {"ok": True, "persona": p}
+    # 保留对话历史，让新人格知道前面聊过什么
+    hist = SESSION.get("history") or []
+    if prev != p and hist:
+        hist.append({"role": "ai", "content": f"（{prev} 刚刚和你聊过上面这些，现在换成「{p}」继续）"})
+        SESSION["history"] = hist[-20:]
+    return {"ok": True, "persona": p, "history_len": len(SESSION.get("history") or [])}
 
 
 import time as _time

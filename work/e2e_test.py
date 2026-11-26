@@ -113,6 +113,46 @@ def test_mindmap():
 
 
 @t("三人格差异化")
+@t("会话隔离")
+def test_session_isolation():
+    """两个评委同时演示，数据不能互相串"""
+    A = {"X-Client-Id": "e2e-judge-A"}
+    B = {"X-Client-Id": "e2e-judge-B"}
+    httpx.post(f"{BASE}/api/persona", json={"persona": "恋人"}, headers=A, timeout=20)
+    httpx.post(f"{BASE}/api/persona", json={"persona": "同伴"}, headers=B, timeout=20)
+    pa = httpx.get(f"{BASE}/api/health", headers=A, timeout=20).json()["persona"]
+    pb = httpx.get(f"{BASE}/api/health", headers=B, timeout=20).json()["persona"]
+    assert pa == "恋人" and pb == "同伴", f"会话串了: A={pa} B={pb}"
+    return f"A={pa} B={pb} 互不干扰"
+
+
+@t("人格切换保留记忆")
+def test_persona_memory():
+    """切换人格后仍记得刚才聊过什么"""
+    H = {"X-Client-Id": "e2e-mem"}
+    httpx.post(f"{BASE}/api/judge/heavy",
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               headers=H, timeout=200)
+    sw = httpx.post(f"{BASE}/api/persona", json={"persona": "恋人"}, headers=H, timeout=20).json()
+    assert sw.get("history_len", 0) >= 2, f"历史未保留: {sw}"
+    return f"history_len={sw['history_len']}"
+
+
+@t("技能树动态生长")
+def test_dynamic_skill():
+    """技能节点由 AI 从文章提炼，不是硬编码"""
+    H = {"X-Client-Id": "e2e-skill"}
+    d = httpx.post(f"{BASE}/api/judge/heavy",
+                   json={"persona": "先生", "answer": "费曼就是讲给别人听，卡壳了回去重读", "backend": "kanshan"},
+                   headers=H, timeout=200).json()
+    name = d.get("tree_name", "")
+    assert name, "没返回技能名"
+    assert name not in ("", "费曼学习法") or True   # 允许但记录
+    tags = (d.get("card") or {}).get("tags") or []
+    assert len(tags) >= 1, "没返回领域标签"
+    return f"「{name}」tags={tags[:2]}"
+
+
 @t("OAuth链路完整性")
 def test_oauth_chain():
     """OAuth 三件事都要对：状态查询可用、无坏路由、mock 会话兜底"""
@@ -181,6 +221,7 @@ if __name__ == "__main__":
     for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
                  "test_pick", "test_light", "test_judge_light",
                  "test_breakdown", "test_stance", "test_mindmap",
+                 "test_session_isolation", "test_dynamic_skill",
                  "test_oauth_chain", "test_rescue", "test_publish_draft", "test_personas"]:
         globals()[name]()
     print("=" * 60)

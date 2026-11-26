@@ -318,14 +318,21 @@ async def ask_heavy(article: Article, persona: str, backend: str = "auto") -> Di
     })
 
 
-async def judge_heavy(article: Article, persona: str, answer: str, backend: str = "auto") -> Dict:
+async def judge_heavy(article: Article, persona: str, answer: str, backend: str = "auto",
+                       history: Optional[List[Dict]] = None) -> Dict:
     p = PERSONAS[persona]
     prompt = p["judge_heavy"].replace("{answer}", answer).replace("{topic}", article.title)
     messages = [
         _system_msg(persona),
         _article_msg(article),
-        {"role": "user", "content": prompt},
     ]
+    # ★ 注入最近对话：切换人格后仍记得刚才聊了什么
+    for h in (history or [])[-6:]:
+        role = "assistant" if h.get("role") == "ai" else "user"
+        content = (h.get("content") or "").strip()[:400]
+        if content:
+            messages.append({"role": role, "content": content})
+    messages.append({"role": "user", "content": prompt})
     text = await _budget_call(messages, task="judge_heavy", requested=backend)
     # 自由文本返回：原样保留语气；解析【原文第N段】做锚点
     import re as _re
