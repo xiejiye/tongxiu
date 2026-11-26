@@ -160,12 +160,18 @@ TX_PAID_DAILY_LIMIT=30
 ## 测试
 
 ```bash
-python work/e2e_test.py          # 29 项，评委视角全链路（顺利路径 + 并发写）
-python work/oauth_flow_test.py   # 7 项，OAuth 全链路（mock HTTP，不需真凭证）
-python work/failpath_test.py     # 12 项，失败路径（断网/畸形数据/冷启动）
+python work/e2e_test.py            # 29 项，评委视角全链路（顺利路径 + 并发写）
+python work/oauth_flow_test.py     #  7 项，OAuth 全链路（mock HTTP，不需真凭证）
+python work/failpath_test.py       # 12 项，失败路径（断网/畸形数据/冷启动）
+python work/judge_walkthrough.py   # 21 项，评委 5 分钟真实操作路径
 ```
 
-> 三套测试共 **48 项**。`failpath_test.py` 必须用浏览器（Playwright）跑——
+> 四套测试共 **69 项**。
+>
+> `judge_walkthrough.py` 是最贴近真实评审的一份：它从零打开网址，
+> 逐步走完「引导 → 收藏夹 → 选文章 → 切人格 → 技术面板 → 演示填数 →
+> 知识地图 → 复习 → 换皮肤」，每步记录耗时和页面状态，
+> 任何一步让评委卡住都会被标成 WARN。`failpath_test.py` 必须用浏览器（Playwright）跑——
 > 因为要验证的是「失败时用户看到什么」，HTTP 层测不出来。
 
 覆盖：健康检查 / 热榜 / 缓存 / 收藏 / 选文章 / 三档出题判卷 / 拆解 / 立场追问 / 导图 /
