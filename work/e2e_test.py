@@ -1,0 +1,144 @@
+# -*- coding: utf-8 -*-
+"""同修 · 评委视角端到端测试（真实模型全链路）"""
+import httpx
+import time
+import json
+import sys
+
+BASE = "http://127.0.0.1:8000"
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, ok, detail))
+    print(f"{'PASS' if ok else 'FAIL'} | {name} | {detail[:100]}")
+
+
+def t(name):
+    def deco(fn):
+        def wrapper():
+            t0 = time.time()
+            try:
+                detail = fn()
+                check(name, True, detail + f" [{round(time.time()-t0,1)}s]")
+            except Exception as e:
+                check(name, False, f"{type(e).__name__}: {str(e)[:120]}")
+        return wrapper
+    return deco
+
+
+@t("健康检查")
+def test_health():
+    d = httpx.get(f"{BASE}/api/health", timeout=10).json()
+    assert d["ok"]
+    return "ok"
+
+
+@t("热榜真实数据")
+def test_hot():
+    d = httpx.get(f"{BASE}/api/zhihu/hot", timeout=20).json()
+    assert len(d["items"]) >= 10
+    return f"{len(d['items'])} 条，首条: {d['items'][0]['title'][:30]}"
+
+
+@t("热榜缓存生效")
+def test_hot_cache():
+    d1 = httpx.get(f"{BASE}/api/zhihu/hot", timeout=20).json()
+    d2 = httpx.get(f"{BASE}/api/zhihu/hot", timeout=20).json()
+    assert d2.get("cached") is True or d1.get("cached") is True
+    return "第二次请求命中缓存"
+
+
+@t("收藏夹演示会话")
+def test_fav():
+    d = httpx.post(f"{BASE}/api/zhihu/mock-session", timeout=15).json()
+    assert len(d["favorites"]) >= 5
+    return f"{len(d['favorites'])} 篇收藏"
+
+
+@t("选文章进引擎")
+def test_pick():
+    d = httpx.post(f"{BASE}/api/zhihu/pick-article",
+                   json={"title": "费曼学习法：为什么教是最好的学"}, timeout=15).json()
+    assert d["ok"]
+    return f"{d['title'][:20]} 段数 {d['paragraphs']}"
+
+
+@t("轻档动态出题（真模型）")
+def test_light():
+    d = httpx.get(f"{BASE}/api/ask/light?backend=kanshan", timeout=120).json()
+    assert d.get("question")
+    return d["question"][:60]
+
+
+@t("轻档判卷通过")
+def test_judge_light():
+    d = httpx.post(f"{BASE}/api/judge/light",
+                   json={"persona": "先生",
+                         "answer": "因为讲的时候要组织语言，组织不出来就是没懂",
+                         "hit_keywords": ["组织", "讲", "卡壳"], "backend": "kanshan"},
+                   timeout=120).json()
+    assert "pass" in d
+    return f"pass={d.get('pass')} xp={d.get('xp')}"
+
+
+@t("热榜拆解（真搜索+真模型）")
+def test_breakdown():
+    d = httpx.post(f"{BASE}/api/zhihu/breakdown",
+                   json={"title": "如何看待国产可口可乐不再标生产日期", "backend": "kanshan"},
+                   timeout=180).json()
+    assert d.get("search_count", 0) >= 5
+    assert len(d.get("stances", [])) >= 2
+    return f"搜索{d['search_count']}条 立场{len(d['stances'])}个"
+
+
+@t("立场追问（真模型）")
+def test_stance():
+    d = httpx.post(f"{BASE}/api/zhihu/stance-judge",
+                   json={"stance": "知情权受损派", "reason": "看不到生产日期不放心",
+                         "sources": [{"site": "x", "title": "y", "snippet": "z"}],
+                         "backend": "kanshan"}, timeout=180).json()
+    assert d.get("reply")
+    return d["reply"][:60]
+
+
+@t("思维导图生成（真模型）")
+def test_mindmap():
+    d = httpx.post(f"{BASE}/api/mindmap", json={"backend": "kanshan"}, timeout=180).json()
+    mm = d.get("mindmap", {})
+    assert mm.get("root")
+    assert len(mm.get("children", [])) >= 2
+    return f"根:{mm['root'][:20]} 分支{len(mm['children'])}个"
+
+
+@t("三人格差异化")
+def test_personas():
+    replies = []
+    for p in ["先生", "同伴", "恋人"]:
+        d = httpx.post(f"{BASE}/api/judge/heavy",
+                       json={"persona": p, "answer": "费曼就是讲给别人听，卡壳重读", "backend": "kanshan"},
+                       timeout=180).json()
+        replies.append(d.get("blind_spot") or d.get("reply") or "")
+    # 三人格回复应不同（至少有一对不同）
+    assert len(set(replies)) >= 2, "三人格回复完全相同"
+    return "先生/同伴/恋人语气各异"
+
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("同修 · 评委视角 E2E 测试")
+    print("=" * 60)
+    for name in ["test_health", "test_hot", "test_hot_cache", "test_fav",
+                 "test_pick", "test_light", "test_judge_light",
+                 "test_breakdown", "test_stance", "test_mindmap", "test_personas"]:
+        globals()[name]()
+    print("=" * 60)
+    passed = sum(1 for _, ok, _ in results if ok)
+    total = len(results)
+    print(f"结果: {passed}/{total} 通过")
+    if passed < total:
+        print("失败项:")
+        for name, ok, detail in results:
+            if not ok:
+                print(f"  - {name}: {detail}")
+    sys.exit(0 if passed == total else 1)

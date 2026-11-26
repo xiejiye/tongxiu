@@ -125,8 +125,11 @@ ZHihu_HOT_URL = "https://api.zhihu.com/topstory/hot-list?limit=20"
 
 @app.get("/api/zhihu/hot")
 async def zhihu_hot():
-    """真实知乎热榜（评委可见的知乎生态内容）"""
+    """真实知乎热榜（5 分钟缓存，防额度耗尽）"""
     import httpx as _hx
+    _now = _time.time()
+    if "hot" in _CACHE and _now - _CACHE["hot"][0] < 300:
+        return {**_CACHE["hot"][1], "cached": True}
     async with _hx.AsyncClient(timeout=15) as client:
         r = await client.get(ZHihu_HOT_URL, headers={"User-Agent":"osee2un95ZhXOSakT"})
     items=[]
@@ -138,7 +141,9 @@ async def zhihu_hot():
             "hot": it.get("detail_text",""),
             "metrics": t.get("metrics_area",""),
         })
-    return {"items": items}
+    data = {"items": items}
+    _CACHE["hot"] = (_now, data)
+    return {**data, "cached": False}
 
 
 @app.post("/api/mindmap")

@@ -407,7 +407,7 @@ body{
           <svg width="66" height="66">
             <defs><linearGradient id="lvGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c8cff"/><stop offset="100%" stop-color="#4ade80"/></linearGradient></defs>
             <circle cx="33" cy="33" r="28" stroke="var(--panel-strong)" stroke-width="5" fill="none"/>
-            <circle id="lvArc" cx="33" cy="33" r="28" stroke="url(#lvGrad)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="44" style="transition:stroke-dashoffset 1s cubic-bezier(.2,0,0,1)"/>
+            <circle id="lvArc" cx="33" cy="33" r="28" stroke="#7c8cff" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="44" style="transition:stroke-dashoffset 1s cubic-bezier(.2,0,0,1);filter:drop-shadow(0 0 4px rgba(124,140,255,.5))"/>
           </svg>
           <div class="num"><b id="lvl">3</b><span>LV</span></div>
         </div>
@@ -614,7 +614,7 @@ function treeSVG(){
     const isLit=lit(n);
     nodes+=`<g class="node-core">
       ${isLit?`<circle class="pulse-ring" cx="${x}" cy="${y}" r="12" fill="none" stroke="var(--green)" stroke-width="2"/>`:''}
-      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${n==='费曼学习法'?10:7}" stroke-width="1.5"/>
+      <circle class="${isLit?'node-lit':'node-dim'}" cx="${x}" cy="${y}" r="${n==='费曼学习法'?10:7}" stroke-width="1.5" ${!isLit&&n==='费曼学习法'?'stroke="var(--p1)" stroke-dasharray="3 2"':''} opacity="${isLit?1:(n==='费曼学习法'?0.9:0.55)}"/>
       <text class="node-lbl${isLit?' lit':''}" x="${x}" y="${y+24}" text-anchor="middle">${n}</text>
     </g>`;
   }
