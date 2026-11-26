@@ -16,9 +16,9 @@ ZHIHU_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
 ZHIDA_BASE = "https://developer.zhihu.com/v1/chat/completions"
 
 # OpenAI 兼容后端（默认指向看山工作台的本地中继，若中继不在则走其他 base_url）
-OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:47617/v1")
+OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:8787/v1")
 OPENAI_KEY = os.environ.get("TX_OPENAI_KEY", "")
-OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "zh-hackathon-model-2")
+OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "deepseek-v4-pro")
 
 MOCK_FALLBACK = os.environ.get("TX_MOCK_FALLBACK", "1") == "1"
 
