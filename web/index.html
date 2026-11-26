@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>同修 · 收藏夹是坟场，技能树是资产</title>
+<style>
+:root{
+  --bg:#0b1020;
+  --panel:#141a2e;
+  --panel2:#1a2140;
+  --line:#2a3358;
+  --text:#e8ecf7;
+  --dim:#8b94b5;
+  --blue:#5b8cff;
+  --green:#4ade80;
+  --amber:#fbbf24;
+  --pink:#f472b6;
+  --red:#f87171;
+  --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:flex;height:100vh;width:100vw}
+/* 主聊天区 */
+.chat-wrap{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.header{
+  padding:14px 20px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;background:var(--panel);
+  z-index:10;
+}
+.header .title{font-size:17px;font-weight:700;letter-spacing:.5px}
+.header .sub{font-size:12px;color:var(--dim)}
+.badge{
+  font-size:11px;padding:4px 12px;border-radius:20px;border:1px solid var(--line);
+  color:var(--dim);cursor:pointer;user-select:none;transition:all .2s;
+}
+.badge:hover{border-color:var(--blue);color:var(--blue)}
+.badge.on{color:#0b1020;background:var(--blue);border-color:var(--blue);font-weight:700}
+.msgs{
+  flex:1;overflow-y:auto;padding:20px 16px 40px;
+  display:flex;flex-direction:column;gap:14px;
+  scroll-behavior:smooth;
+}
+.msg{display:flex;flex-direction:column;max-width:82%;animation:fadeIn .35s ease}
+.msg.ai{align-self:flex-start}
+.msg.user{align-self:flex-end}
+.msg .who{font-size:11px;color:var(--dim);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.msg.user .who{justify-content:flex-end}
+.bubble{
+  padding:10px 14px;border-radius:var(--radius);font-size:14.5px;line-height:1.65;
+  background:var(--panel2);border:1px solid var(--line);
+  position:relative;white-space:pre-wrap;word-break:break-word;
+}
+.msg.user .bubble{background:var(--blue);color:#fff;border-color:var(--blue)}
+.quote{
+  margin-top:8px;padding:8px 10px;border-left:3px solid var(--green);
+  background:rgba(74,222,128,.08);font-size:12.5px;color:var(--dim);border-radius:4px;
+  cursor:pointer;transition:background .2s;
+}
+.quote:hover{background:rgba(74,222,128,.16)}
+.quote b{color:var(--green)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{
+  padding:8px 14px;border-radius:20px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-size:13.5px;cursor:pointer;
+  transition:all .2s;
+}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.chip:disabled{opacity:.5;cursor:not-allowed}
+.input-bar{
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);background:var(--panel);
+  display:flex;gap:10px;
+}
+#inp{
+  flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  padding:10px 14px;color:var(--text);font-size:14px;outline:none;font-family:inherit;
+}
+#inp:focus{border-color:var(--blue)}
+#inp:disabled{opacity:.45}
+.btn{
+  padding:10px 18px;border-radius:12px;border:none;cursor:pointer;
+  font-size:14px;font-weight:700;font-family:inherit;transition:all .15s;
+}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:not(:disabled):hover{filter:brightness(1.1)}
+/* 右侧资产面板 */
+.side{
+  width:320px;border-left:1px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;padding:18px 16px;gap:16px;overflow-y:auto;
+}
+.side h3{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.skillcard{
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:13px;animation:popIn .4s cubic-bezier(.175,.885,.32,1.275);
+}
+.skillcard .t{font-size:13.5px;font-weight:700;margin-bottom:7px}
+.skillcard .row{font-size:12px;color:var(--dim);line-height:1.6;margin-bottom:5px}
+.skillcard .row b{color:var(--green)}
+.level{margin-top:auto}
+.level .bar-wrap{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:7px}
+.level .bar{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));width:0%;transition:width .6s cubic-bezier(.2,0,0,1)}
+.level .lbl{font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+.tree{display:flex;flex-wrap:wrap;gap:8px}
+.node{
+  padding:7px 11px;border-radius:10px;font-size:12px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--dim);transition:all .35s;
+}
+.node.lit{background:var(--green);border-color:var(--green);color:#0b1020;font-weight:700;
+  box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+/* 加载与动画 */
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes blink{50%{opacity:0}}
+.typing::after{content:"▍";animation:blink 1s infinite}
+.pulse{animation:pulse 1.2s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.5)}50%{box-shadow:0 0 0 6px rgba(251,191,36,0)}}
+/* 连接状态点 */
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px;animation:pulse 2s infinite}
+.dot.off{background:var(--red);animation:none}
+@media(max-width:820px){
+  .side{display:none}
+  .msg{max-width:92%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="chat-wrap">
+    <div class="header">
+      <div>
+        <div class="title">同修</div>
+        <div class="sub"><span class="dot" id="netdot"></span>收藏夹是坟场，技能树是资产</div>
+      </div>
+      <div style="flex:1"></div>
+      <span class="badge on" data-p="先生" onclick="setPersona('先生')">先生</span>
+      <span class="badge" data-p="同伴" onclick="setPersona('同伴')">同伴</span>
+      <span class="badge" data-p="恋人" onclick="setPersona('恋人')">恋人</span>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="input-bar">
+      <input id="inp" placeholder="输入你的回答…" disabled>
+      <button class="btn primary" id="send" onclick="send()" disabled>发送</button>
+    </div>
+  </div>
+  <div class="side">
+    <h3>技能卡</h3>
+    <div id="cards"><div style="font-size:12px;color:var(--dim)">完成验证后点亮你的第一张卡</div></div>
+    <h3>技能树</h3>
+    <div class="tree" id="tree"></div>
+    <div class="level">
+      <div class="lbl"><span>等级 Lv.<span id="lvl">3</span></span><span id="xpTxt">120 / 160 经验</span></div>
+      <div class="bar-wrap"><div class="bar" id="xpBar" style="width:75%"></div></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:7px">距 Lv.4「请先生讲一篇新文」还差 <span id="xpRemain">40</span> 经验</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ 状态 ============
+const API = location.origin.includes('127.0.0.1:8000') || location.origin.includes('localhost:8000')
+  ? '' : 'http://127.0.0.1:8000';
+let persona = '先生';
+let xp = 120, level = 3;
+let backend = 'auto';
+let stage = 'idle';
+let hitKeywords = [];
+const P_STYLE = {
+  '先生': {name:'先生', emoji:'🎩'},
+  '同伴': {name:'阿修', emoji:'🧢'},
+  '恋人': {name:'他', emoji:'🌙'}
+};
+
+// ============ DOM helpers ============
+const MS = document.getElementById('msgs');
+const INP = document.getElementById('inp');
+const SEND = document.getElementById('send');
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: {'Content-Type': 'application/json'},
+    ...opts,
+  });
+  if (!r.ok) throw new Error(path + ' -> HTTP ' + r.status);
+  return r.json();
+}
+
+function addMsg(who, html) {
+  const m = el('div', 'msg ' + who);
+  const w = el('div', 'who', who === 'user' ? '我' : P_STYLE[persona].emoji + ' ' + P_STYLE[persona].name);
+  m.appendChild(w);
+  const b = el('div', 'bubble'); b.innerHTML = html;
+  m.appendChild(b);
+  MS.appendChild(m);
+  MS.scrollTop = MS.scrollHeight;
+  return b;
+}
+function userSay(t) { addMsg('user', esc(t)); }
+async function aiSay(html, ms = 750) {
+  const b = addMsg('ai', '');
+  b.classList.add('typing');
+  await sleep(ms);
+  b.classList.remove('typing');
+  b.innerHTML = html;
+  MS.scrollTop = MS.scrollHeight;
+  return b;
+}
+function chips(parent, options) {
+  const c = el('div', 'chips');
+  options.forEach(o => {
+    const ch = el('button', 'chip', o.label);
+    ch.onclick = () => { c.querySelectorAll('.chip').forEach(x => x.disabled = true); o.cb(); };
+    c.appendChild(ch);
+  });
+  parent.appendChild(c);
+}
+function quote(parent, para, text) {
+  const q = el('div', 'quote', `<b>原文 · 第${para}段</b><br>${esc(text.slice(0, 80))}${text.length > 80 ? '…' : ''}`);
+  q.title = '点击查看原文';
+  q.onclick = () => aiSay(`这是原文第 ${para} 段的完整引用：<br><span style="font-size:12.5px;color:var(--dim)">${esc(text)}</span>`, 400);
+  parent.appendChild(q);
+}
+
+// ============ 资产面板 ============
+function addCard(title, rows) {
+  const holder = $('#cards');
+  const c = el('div', 'skillcard');
+  c.appendChild(el('div', 't', title));
+  rows.forEach(r => c.appendChild(el('div', 'row', r)));
+  if (holder.querySelector('div[style]')) holder.innerHTML = '';
+  holder.appendChild(c);
+}
+function lightNode(name) {
+  document.querySelectorAll('.node').forEach(n => {
+    if (n.textContent === name) n.classList.add('lit');
+  });
+}
+function renderTree() {
+  const t = $('#tree');
+  ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'].forEach(n => {
+    t.appendChild(el('div', 'node', n));
+  });
+}
+function setXP(gain) {
+  if (gain > 0) {
+    xp += gain;
+    while (xp >= 160) { xp -= 160; level++; }
+    $('#xpTxt').textContent = `${xp} / 160 经验`;
+    $('#xpBar').style.width = (xp / 160 * 100) + '%';
+    $('#lvl').textContent = level;
+    $('#xpRemain').textContent = 160 - xp;
+  }
+}
+function enableInput(on) {
+  INP.disabled = !on; SEND.disabled = !on;
+  if (on) INP.focus();
+}
+
+async function setPersona(p) {
+  persona = p;
+  document.querySelectorAll('.badge').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  try { await api('/api/persona', {method:'POST', body:JSON.stringify({persona:p})}); } catch(e) {}
+  aiSay(`（你切换到了「${p}」人格）`, 350);
+}
+
+// ============ 主流程 ============
+async function main() {
+  renderTree();
+  let articleMeta = {};
+  try {
+    const d = await api('/api/open?persona=' + encodeURIComponent(persona));
+    articleMeta = d;
+  } catch (e) {
+    // API 不在时走纯前端兜底
+    aiSay('⚠️ 后端未连接，当前为纯前端演示模式。', 300);
+  }
+
+  await aiSay('👋 欢迎回来。你的收藏夹里躺着 47 篇「以后再看」的文章。', 650);
+  await aiSay('我翻到了这一篇——', 450);
+
+  if (articleMeta.article) {
+    const b = await aiSay('');
+    b.innerHTML = `<b style="color:var(--amber)">《${esc(articleMeta.article.title)}》</b><br><span style="font-size:12.5px;color:var(--dim)">${esc(articleMeta.article.meta)}</span>`;
+    quote(b, articleMeta.article.key_quote.para, articleMeta.article.key_quote.text);
+  } else {
+    const b = await aiSay('');
+    b.innerHTML = `<b style="color:var(--amber)">《费曼学习法：为什么教是最好的学》</b><br><span style="font-size:12.5px;color:var(--dim)">你收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒</span>`;
+    quote(b, 3, '如果你不能向一个孩子解释清楚，说明你自己也没懂。');
+  }
+
+  await aiSay(articleMeta.wake || '这篇你收藏了 187 天，一直没读完。要不要我现在用三分钟讲给你听——讲完，我问你一个问题？', 1000);
+  await aiSay('好，开始。三分钟，我只讲骨架。', 500);
+  await aiSay('费曼学习法只有三步：<br>① 选一个概念，试着讲出来<br>② 讲卡壳了，回去重看<br>③ 简化：把术语换成小孩子听得懂的话', 1000);
+  await aiSay('它的核心观点是——<b style="color:var(--green)">教，是最好的学。</b>因为「讲给别人听」会强迫你把模糊的地方想清楚。', 800);
+
+  // 轻档
+  stage = 'light';
+  try {
+    const d = await api('/api/ask/light?persona=' + encodeURIComponent(persona) + '&backend=' + backend);
+    hitKeywords = d.hit_keywords || [];
+    await aiSay(`现在，第一问（轻档验证）：<br><b>${esc(d.question)}</b>`, 800);
+  } catch (e) {
+    await aiSay('现在，第一问（轻档验证）：<br><b>用自己的话说一句：为什么「教」比「学」更能暴露你没懂的地方？</b>', 800);
+    hitKeywords = ['组织','讲','卡壳'];
+  }
+  enableInput(true);
+  const qb = await aiSay('（演示提示：可以直接输入，或点一个示范回答）', 500);
+  chips(qb, [
+    {label:'A. 因为讲的时候要组织语言，组织不出来就是没懂', cb:()=>submitLight('因为讲的时候要组织语言，组织不出来就是没懂')},
+    {label:'B. 因为教别人很费时间，费时间说明内容难', cb:()=>submitLight('因为教别人很费时间，费时间说明内容难')},
+  ]);
+}
+
+async function submitLight(answer) {
+  enableInput(false); stage = 'idle';
+  userSay(answer);
+  try {
+    const d = await api('/api/judge/light', {
+      method:'POST',
+      body:JSON.stringify({persona, answer, hit_keywords:hitKeywords, backend}),
+    });
+    if (d.pass) {
+      await aiSay(`✅ 答对了。<b>${esc(d.feedback)}</b>`, 650);
+      await aiSay('<span style="color:var(--green)">＋10 经验</span>', 350);
+      setXP(10);
+      stageTwo();
+    } else {
+      await aiSay('❌ 不对。看原文——', 550);
+      const b = await aiSay('');
+      quote(b, d.quote_para, d.quote);
+      await aiSay(`${esc(d.feedback)}<br>再试一次：`, 650);
+      stage = 'light';
+      enableInput(true);
+    }
+  } catch (e) {
+    // 兜底：关键词判定
+    if (/组织|讲|卡壳|表达|输出|语言/.test(answer)) {
+      await aiSay('✅ 说到了点上——<b>组织语言本身就是检验</b>。', 650);
+      await aiSay('<span style="color:var(--green)">＋10 经验</span>', 350);
+      setXP(10);
+      stageTwo();
+    } else {
+      await aiSay('❌ 不对。重点是<b>讲不出来</b>这件事暴露了理解断层。再试一次：', 650);
+      stage = 'light';
+      enableInput(true);
+    }
+  }
+}
+
+async function stageTwo() {
+  stage = 'idle';
+  let q;
+  try {
+    q = await api('/api/ask/mid?persona=' + encodeURIComponent(persona) + '&backend=' + backend);
+  } catch (e) {
+    q = {
+      options: ['费曼技巧就是给别人讲课','简化术语是费曼技巧的核心动作','卡壳就回头重学，再讲一遍'],
+      wrong_indexes: [0, 2],
+    };
+  }
+  const b = await aiSay('第二问（中档验证）：下面三个说法，<b>哪个是误区？</b>', 650);
+  const options = q.options || [];
+  const wrong = q.wrong_indexes || [];
+  options.forEach((opt, i) => {
+    const c = el('button', 'chip', (i + 1) + '. ' + esc(opt));
+    c.onclick = () => submitMid(i, opt, wrong);
+    b.appendChild(c);
+  });
+}
+
+async function submitMid(choice, opt, wrong) {
+  userSay('我选 ' + (choice + 1) + '：' + opt);
+  try {
+    const d = await api('/api/judge/mid', {
+      method:'POST',
+      body:JSON.stringify({persona, choice, reason:opt, wrong_indexes:wrong, backend}),
+    });
+    if (d.pass) {
+      await aiSay(`✅ 正确。<b>${esc(d.feedback)}</b>`, 650);
+      await aiSay('<span style="color:var(--green)">＋20 经验</span>', 350);
+      setXP(20);
+      stageThree();
+    } else {
+      await aiSay('❌ 再看仔细。', 550);
+      const b = await aiSay('');
+      quote(b, d.quote_para, d.quote);
+      await aiSay(`${esc(d.feedback)}<br>再选一次：`, 650);
+      const options = ['费曼技巧就是给别人讲课','简化术语是费曼技巧的核心动作','卡壳就回头重学，再讲一遍'];
+      options.forEach((opt2, i2) => {
+        const c = el('button', 'chip', (i2 + 1) + '. ' + esc(opt2));
+        c.onclick = () => submitMid(i2, opt2, wrong);
+        b.appendChild(c);
+      });
+    }
+  } catch (e) {
+    if (wrong.includes(choice)) {
+      await aiSay('✅ 正确。费曼技巧的本质不是「讲课」，而是「简化到孩子能懂」。', 650);
+      await aiSay('<span style="color:var(--green)">＋20 经验</span>', 350);
+      setXP(20);
+      stageThree();
+    } else {
+      await aiSay('❌ 再选一次。', 500);
+      stageTwo();
+    }
+  }
+}
+
+async function stageThree() {
+  stage = 'heavy';
+  try {
+    const d = await api('/api/ask/heavy?persona=' + encodeURIComponent(persona) + '&backend=' + backend);
+    await aiSay(`第三问（重档验证）：<b>${esc(d.prompt)}</b>`, 750);
+  } catch (e) {
+    await aiSay('第三问（重档验证）：<b>用你自己的话，把费曼技巧讲给我听。</b><br>我会像学生一样提问——你哪里答不上来，哪里就是你的盲区。', 750);
+  }
+  enableInput(true);
+}
+
+async function send() {
+  const v = INP.value.trim();
+  if (!v) return;
+  userSay(v);
+  INP.value = '';
+  enableInput(false);
+
+  if (stage === 'light') { await submitLight(v); return; }
+  if (stage === 'heavy') {
+    stage = 'idle';
+    try {
+      const d = await api('/api/judge/heavy', {
+        method:'POST',
+        body:JSON.stringify({persona, answer:v, backend}),
+      });
+      await aiSay(`我听到了你的版本。<b>我指一个盲区：</b>${esc(d.blind_spot)}`, 900);
+      const b = await aiSay('');
+      quote(b, d.quote_para, d.quote);
+      await aiSay('🎉 <b>验证完成！</b>你读完了一篇收藏 187 天的文章，并且通过了三档验证。', 650);
+      await aiSay('<span style="color:var(--green)">＋40 经验</span>　<span style="color:var(--blue)">技能卡已生成</span>', 350);
+      setXP(40);
+      addCard('费曼学习法 · 已掌握', [
+        `<b>原文锚点</b>：第${d.quote_para}段「${esc(d.quote.slice(0, 40))}…」`,
+        `<b>你的理解</b>：${esc(v.slice(0, 50))}…`,
+        `<b>AI 指出的盲区</b>：${esc(d.blind_spot.slice(0, 50))}…`,
+      ]);
+      lightNode('费曼学习法');
+      await aiSay('技能树的「费曼学习法」节点已点亮。<br>—— 开场三十秒 + 核心闭环演示结束。可以切换人格试试，同一篇文，三种讲法。', 800);
+    } catch (e) {
+      await aiSay('我听到了你的版本。<b>我指一个盲区：</b>你讲了「讲」和「回头重学」，但漏了第三步「简化」。', 900);
+      await aiSay('🎉 <b>验证完成！</b>', 600);
+      await aiSay('<span style="color:var(--green)">＋40 经验</span>　<span style="color:var(--blue)">技能卡已生成</span>', 350);
+      setXP(40);
+      addCard('费曼学习法 · 已掌握', [
+        `<b>原文锚点</b>：第3段「如果你不能向一个孩子解释清楚…」`,
+        `<b>你的理解</b>：${esc(v.slice(0, 50))}…`,
+        `<b>AI 指出的盲区</b>：漏了「简化」——去掉术语重新组织`,
+      ]);
+      lightNode('费曼学习法');
+      await aiSay('技能树节点已点亮。演示结束。', 700);
+    }
+    return;
+  }
+}
+
+// 网络状态指示
+async function checkNet() {
+  try {
+    await api('/api/health');
+    $('#netdot').classList.remove('off');
+  } catch (e) {
+    $('#netdot').classList.add('off');
+  }
+}
+checkNet();
+setInterval(checkNet, 15000);
+
+main();
+</script>
+</body>
+</html>

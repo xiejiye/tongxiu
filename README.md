@@ -32,3 +32,10 @@
 - 11.26 立项迭代（当前）
 - 12.04 前完成 v0（验证引擎接真实 LLM + OAuth 演示账号）
 - 12.05–12.07 提交窗口（提报占位 → 部署 → 录屏 → 计划书）
+
+## 版本
+
+- **v0.1（当前）**：前后端合一的第一版。FastAPI 后端（模型抽象层三后端 + 三档验证引擎 + 三人格）+ H5 前端（开场三十秒 + 完整闭环）。
+  - 启动：`cd server && python -m uvicorn main:app --host 127.0.0.1 --port 8000`，浏览器开 `http://127.0.0.1:8000/`
+  - 环境变量：`ZHIHU_ACCESS_SECRET`（知乎直答 API）、`TX_OPENAI_BASE/TX_OPENAI_KEY/TX_OPENAI_MODEL`（OpenAI 兼容后端，默认指向看山工作台本地中继）
+  - 无 key 时自动走 Mock 后端，演示不白屏

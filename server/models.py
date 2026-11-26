@@ -1,0 +1,194 @@
+# -*- coding: utf-8 -*-
+"""
+同修 · 模型抽象层
+三后端：知乎直答 API / OpenAI 兼容（本地中继或任意 key）/ Mock 兜底
+"""
+import os
+import json
+import time
+import asyncio
+from typing import AsyncGenerator, Dict, List, Optional
+
+import httpx
+
+# ---------- 配置 ----------
+ZHIHU_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
+ZHIDA_BASE = "https://developer.zhihu.com/v1/chat/completions"
+
+# OpenAI 兼容后端（默认指向看山工作台的本地中继，若中继不在则走其他 base_url）
+OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:47617/v1")
+OPENAI_KEY = os.environ.get("TX_OPENAI_KEY", "")
+OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "zh-hackathon-model-2")
+
+MOCK_FALLBACK = os.environ.get("TX_MOCK_FALLBACK", "1") == "1"
+
+
+class ModelError(Exception):
+    pass
+
+
+def _zhida_payload(messages: List[Dict], model: str, stream: bool) -> Dict:
+    return {
+        "model": model,
+        "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
+        "stream": stream,
+    }
+
+
+async def _zhida_chat(messages: List[Dict], model: str, stream: bool):
+    """知乎直答官方接口"""
+    if not ZHIHU_SECRET:
+        raise ModelError("ZHIHU_ACCESS_SECRET 未配置")
+    headers = {
+        "Authorization": f"Bearer {ZHIHU_SECRET}",
+        "X-Request-Timestamp": str(int(time.time())),
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=180) as client:
+        if stream:
+            async with client.stream(
+                "POST", ZHIDA_BASE, headers=headers,
+                json=_zhida_payload(messages, model, True),
+            ) as resp:
+                if resp.status_code != 200:
+                    body = (await resp.aread())[:300]
+                    raise ModelError(f"zhida HTTP {resp.status_code}: {body}")
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                    if delta.get("content"):
+                        yield delta["content"]
+        else:
+            resp = await client.post(
+                ZHIDA_BASE, headers=headers,
+                json=_zhida_payload(messages, model, False),
+            )
+            if resp.status_code != 200:
+                raise ModelError(f"zhida HTTP {resp.status_code}: {resp.text[:300]}")
+            data = resp.json()
+            choice = (data.get("choices") or [{}])[0]
+            msg = choice.get("message") or {}
+            # 深度档位带思考过程，返回内容时优先 content
+            yield msg.get("content") or ""
+
+
+async def _openai_chat(messages: List[Dict], stream: bool, model: Optional[str] = None):
+    """OpenAI 兼容后端（看山中继 / 任意 OpenAI 协议服务）"""
+    base = OPENAI_BASE.rstrip("/")
+    url = f"{base}/chat/completions"
+    m = model or OPENAI_MODEL
+    headers = {"Content-Type": "application/json"}
+    if OPENAI_KEY:
+        headers["Authorization"] = f"Bearer {OPENAI_KEY}"
+    body = {
+        "model": m,
+        "messages": messages,
+        "stream": stream,
+    }
+    async with httpx.AsyncClient(timeout=180) as client:
+        if stream:
+            async with client.stream("POST", url, headers=headers, json=body) as resp:
+                if resp.status_code != 200:
+                    text = (await resp.aread())[:300]
+                    raise ModelError(f"openai HTTP {resp.status_code}: {text}")
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                    if delta.get("content"):
+                        yield delta["content"]
+        else:
+            resp = await client.post(url, headers=headers, json=body)
+            if resp.status_code != 200:
+                raise ModelError(f"openai HTTP {resp.status_code}: {resp.text[:300]}")
+            data = resp.json()
+            choice = (data.get("choices") or [{}])[0]
+            msg = choice.get("message") or {}
+            yield msg.get("content") or ""
+
+
+def _mock_reply(messages: List[Dict]) -> str:
+    """Mock 兜底：规则化回复，保证 demo 不白屏"""
+    last = messages[-1]["content"] if messages else ""
+    if "讲" in last and "费曼" in last:
+        return (
+            "费曼学习法有三步：选一个概念讲出来；卡壳了回头重看；最后简化，"
+            "把术语换成孩子听得懂的话。它的核心观点是——教，是最好的学。"
+        )
+    if "为什么" in last:
+        return (
+            "因为「讲给别人听」会强迫你把模糊的地方想清楚：组织语言本身就是检验，"
+            "讲不出来，就是没懂。"
+        )
+    if "误区" in last:
+        return "① 是误区——费曼技巧的本质不是「讲课」，而是「简化到孩子能懂」。"
+    return "说得不错。记住：卡壳的地方，就是你的知识边界。"
+
+
+async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
+                      backend: str = "auto") -> AsyncGenerator[str, None]:
+    """
+    统一流式入口。backend: auto|zhida|openai|mock
+    auto 按顺序尝试 zhida -> openai -> mock
+    """
+    order = {"auto": ["zhida", "openai", "mock"],
+             "zhida": ["zhida", "mock"],
+             "openai": ["openai", "mock"],
+             "mock": ["mock"]}.get(backend, ["zhida", "openai", "mock"])
+
+    last_err = None
+    for b in order:
+        try:
+            if b == "zhida":
+                async for piece in _zhida_chat(messages, model, True):
+                    yield piece
+                return
+            elif b == "openai":
+                async for piece in _openai_chat(messages, True, model):
+                    yield piece
+                return
+            elif b == "mock":
+                # Mock 也模拟流式
+                reply = _mock_reply(messages)
+                for i in range(0, len(reply), 12):
+                    yield reply[i:i + 12]
+                    await asyncio.sleep(0.02)
+                return
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            continue
+    raise ModelError(f"all backends failed: {last_err}")
+
+
+async def chat_once(messages: List[Dict], model: str = "zhida-fast-1p5",
+                    backend: str = "auto") -> str:
+    """非流式调用，返回完整文本"""
+    out = []
+    async for piece in chat_stream(messages, model, backend):
+        out.append(piece)
+    return "".join(out)
+
+
+if __name__ == "__main__":
+    async def _test():
+        print("== mock test ==")
+        async for p in chat_stream([{"role": "user", "content": "为什么教比学更暴露问题"}], backend="mock"):
+            print(p, end="", flush=True)
+        print()
+
+    asyncio.run(_test())

@@ -1,0 +1,175 @@
+# -*- coding: utf-8 -*-
+"""同修 · FastAPI 服务"""
+import asyncio
+from typing import Dict, List, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from engine import (DEMO_ARTICLE, ask_light, judge_light, ask_mid,
+                    judge_mid, ask_heavy, judge_heavy)
+from models import chat_stream
+
+app = FastAPI(title="同修", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 简单状态（demo 级，正式版换 Redis/DB）
+SESSION: Dict = {
+    "persona": "先生",
+    "xp": 120,
+    "level": 3,
+    "cards": [],
+    "tree_lit": set(),
+    "article": DEMO_ARTICLE,
+}
+
+
+class Msg(BaseModel):
+    role: str
+    content: str
+
+
+class ChatReq(BaseModel):
+    messages: List[Msg]
+    model: Optional[str] = "zhida-thinking-1p5"
+    backend: Optional[str] = "auto"
+
+
+class AnswerReq(BaseModel):
+    persona: str = "先生"
+    answer: str
+    hit_keywords: Optional[List[str]] = None
+    backend: str = "auto"
+
+
+class MidAnswerReq(BaseModel):
+    persona: str = "先生"
+    choice: int
+    reason: str = ""
+    wrong_indexes: List[int] = []
+    backend: str = "auto"
+
+
+class HeavyAnswerReq(BaseModel):
+    persona: str = "先生"
+    answer: str
+    backend: str = "auto"
+
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True, "persona": SESSION["persona"], "xp": SESSION["xp"],
+            "level": SESSION["level"], "cards": len(SESSION["cards"])}
+
+
+@app.post("/api/chat")
+async def chat(req: ChatReq):
+    """通用流式聊天（人格切换等）"""
+    msgs = [m.model_dump() for m in req.messages]
+
+    async def gen():
+        async for piece in chat_stream(msgs, req.model or "zhida-thinking-1p5",
+                                       req.backend or "auto"):
+            yield piece
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.get("/api/open")
+async def open_session(persona: str = "先生"):
+    """开场：返回演示文章 + 唤醒台词"""
+    a = SESSION["article"]
+    return {
+        "persona": persona,
+        "wake": (f"这篇你收藏了 187 天，一直没读完。"
+                 f"要不要我现在用三分钟讲给你听——讲完，我问你一个问题？"),
+        "article": {
+            "title": a.title,
+            "url": a.url,
+            "meta": "收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒",
+            "key_quote": {"para": 3, "text": a.para(3)},
+        },
+    }
+
+
+@app.get("/api/ask/light")
+async def api_ask_light(persona: str = "先生", backend: str = "auto"):
+    r = await ask_light(SESSION["article"], persona, backend)
+    return r
+
+
+@app.post("/api/judge/light")
+async def api_judge_light(req: AnswerReq):
+    r = await judge_light(SESSION["article"], req.persona, req.answer,
+                          req.hit_keywords or [], req.backend)
+    if r.get("pass"):
+        SESSION["xp"] += 10
+    return {**r, "xp_gain": 10 if r.get("pass") else 0, "xp": SESSION["xp"]}
+
+
+@app.get("/api/ask/mid")
+async def api_ask_mid(persona: str = "先生", backend: str = "auto"):
+    r = await ask_mid(SESSION["article"], persona, backend)
+    return r
+
+
+@app.post("/api/judge/mid")
+async def api_judge_mid(req: MidAnswerReq):
+    r = await judge_mid(SESSION["article"], req.persona, req.choice, req.reason,
+                        req.wrong_indexes, req.backend)
+    if r.get("pass"):
+        SESSION["xp"] += 20
+    return {**r, "xp_gain": 20 if r.get("pass") else 0, "xp": SESSION["xp"]}
+
+
+@app.get("/api/ask/heavy")
+async def api_ask_heavy(persona: str = "先生", backend: str = "auto"):
+    r = await ask_heavy(SESSION["article"], persona, backend)
+    return r
+
+
+@app.post("/api/judge/heavy")
+async def api_judge_heavy(req: HeavyAnswerReq):
+    r = await judge_heavy(SESSION["article"], req.persona, req.answer, req.backend)
+    SESSION["xp"] += 40
+    SESSION["cards"].append({
+        "title": f"{SESSION['article'].title} · 已掌握",
+        "rows": [
+            f"原文锚点：第{r.get('quote_para', 3)}段「{r.get('quote', '')[:40]}…」",
+            f"你的理解：{req.answer[:60]}…",
+            f"AI 指出的盲区：{r.get('blind_spot', '')[:60]}…",
+        ],
+    })
+    SESSION["tree_lit"].add("费曼学习法")
+    return {**r, "xp_gain": 40, "xp": SESSION["xp"],
+            "card": SESSION["cards"][-1], "tree_lit": sorted(SESSION["tree_lit"])}
+
+
+@app.post("/api/persona")
+async def set_persona(body: Dict):
+    p = body.get("persona", "先生")
+    if p not in ("先生", "同伴", "恋人"):
+        raise HTTPException(400, "unknown persona")
+    SESSION["persona"] = p
+    return {"ok": True, "persona": p}
+
+
+# 静态前端（若存在 web/）
+import os
+if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
+    app.mount("/", StaticFiles(directory=os.path.join(
+        os.path.dirname(__file__), "..", "web"), html=True), name="web")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
