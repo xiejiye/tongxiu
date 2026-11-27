@@ -1058,7 +1058,9 @@ async def ladder_state_ep():
     return {
         "ok": True,
         **st,
-        "layers_meta": {str(k): v for k, v in _ladder.DEPTH_LAYERS.items()},
+        # 只暴露前端需要的字段；focus 是给模型的 prompt 指令，不该外泄
+        "layers_meta": {str(k): {kk: vv for kk, vv in v.items() if kk != "focus"}
+                        for k, v in _ladder.DEPTH_LAYERS.items()},
         "suggest_layer": suggest,
         "signals": sig,
     }
@@ -1319,7 +1321,8 @@ async def permissions_ep():
     lv = SESSION.get("level", 3)
     r = _ladder.permissions_for(lv)
     return {"ok": True, **r,
-            "layers_meta": {str(k): v for k, v in _ladder.DEPTH_LAYERS.items()}}
+            "layers_meta": {str(k): {kk: vv for kk, vv in v.items() if kk != "focus"}
+                            for k, v in _ladder.DEPTH_LAYERS.items()}}
 
 
 @app.get("/api/badges")

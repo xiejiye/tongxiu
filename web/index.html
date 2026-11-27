@@ -676,6 +676,16 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .mm-tool.wide{padding:5px 13px}
 .mm-tools-sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 
+/* ===== 阶梯空状态：不能只说"还没有"，要给行动 ===== */
+.ladder-empty{padding:14px 14px 13px;border-radius:11px;text-align:left;
+  background:rgba(255,255,255,.025);border:1px dashed var(--line)}
+.le-t{font-size:11.5px;color:var(--dim);margin-bottom:5px;line-height:1.5}
+.le-d{font-size:10.5px;color:var(--faint);margin-bottom:10px;line-height:1.5}
+.le-btn{width:100%;padding:9px 0;border-radius:9px;border:none;cursor:pointer;
+  background:var(--pgrad);color:#0b0f19;font-size:12px;font-weight:650;
+  font-family:inherit;transition:filter .2s}
+.le-btn:hover{filter:brightness(1.08)}
+
 /* ===== 升级礼物 ===== */
 .gift-wrap{display:flex;flex-direction:column;gap:5px;margin-bottom:7px}
 .gift-mini{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:8px;
@@ -1273,7 +1283,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <div class="side-sec">
       <h3>认知阶梯</h3>
-      <div id="ladderPanel"><div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div></div>
+      <div id="ladderPanel"><div class='ladder-empty'><div class='le-t'>还空着——这里亮起来需要你读完第一层</div><div class='le-d'>选一篇，我先讲骨架再问你一题；答完这层，四层阶梯就出现了</div><button class='le-btn' onclick='try{startFirstRead()}catch(e){}'>从收藏里挑一篇 →</button></div></div>
       <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
     </div>
     <div class="side-sec">
@@ -2469,7 +2479,7 @@ function renderLadder(st) {
 
   const learned = st.total || 0;
   if (!learned) {
-    box.innerHTML = '<div class="empty-hint">读第一篇文章后<br>这里会显示你爬到第几层</div>';
+    box.innerHTML = `<div class='ladder-empty'><div class='le-t'>还空着——因为你还没读第一篇</div><div class='le-d'>选一篇，我先讲骨架再问你一题——读完这一层，这里就会亮</div><button class='le-btn' onclick='try{startFirstRead()}catch(e){}'>从收藏里挑一篇 →</button></div>`;
     return;
   }
 
@@ -2996,6 +3006,52 @@ async function showGrowth() {
       <div class="depth-insight">${esc(String(e.message || e))}<br><br>
         <span style="color:var(--faint);font-size:12px">读第一篇后这里就会开始记录。</span></div>
     </div>`;
+  }
+}
+
+// 空状态按钮：直接带用户走完"选一篇 → 读第一层"
+// 为什么需要它：新用户看到空面板只被告知"还没有"，
+// 不知道下一步点哪里 —— 这一步流失最贵，因为他是第一次来。
+async function startFirstRead() {
+  // 点了要有反应：静默会让人以为按钮坏了
+  const _btn = document.querySelector('.le-btn');
+  if (_btn) { _btn.textContent = '正在挑一篇…'; _btn.style.opacity = '.7'; }
+
+  try {
+    // 情况一：首屏引导选项还在 → 直接点（最省事，走完整流程）
+    const fav = document.getElementById('optFav');
+    if (fav) { fav.click(); return; }
+  } catch (e) {}
+
+  // 情况二：引导已经走过（tx_guided=1），入口按钮不在了。
+  // 这时不能假装什么都没发生 —— 直接从后端拉一篇收藏，就地开读。
+  try {
+    const st = await api('/api/zhihu/favorites-status');
+    let favs = [];
+    if (st.mode === 'real' && st.count > 0) {
+      const s2 = await api('/api/zhihu/my-favorites');
+      favs = s2.favorites || [];
+    }
+    if (!favs.length) {
+      const s3 = await api('/api/zhihu/mock-session', {method:'POST'});
+      favs = s3.favorites || [];
+    }
+    if (favs.length) {
+      const one = favs[0];
+      const title = one.title || '';
+      if (title) {
+        // 走和正常流程完全同一个入口（pickFavorite 会选文章 + 开讲 + 显示板书面板）
+        if (typeof pickFavorite === 'function') {
+          await pickFavorite(one);
+        } else {
+          openDepth(1);
+        }
+        return;
+      }
+    }
+    aiSay('收藏夹还没加载出来，稍等一下再点一次。', 400);
+  } catch (e) {
+    aiSay('加载收藏夹时出了点问题：' + (e.message || e) + '。再点一次试试。', 400);
   }
 }
 
@@ -3888,6 +3944,10 @@ async function pickFavorite(f){
     hitKeywords=['组织','讲','卡壳'];
   }
   enableInput(true);
+  // ★ 选了文章就要刷新认知阶梯：否则侧栏永远停在"还空着——因为你还没读第一篇"
+  // 实测漏了这一句：pick-article 成功、问答也开始了，但阶梯面板一动不动。
+  try { loadLadder(); } catch(e) {}
+  try { loadGifts(); } catch(e) {}
   const qb = await aiSay('可以直接输入，也可以点一个示范回答试试判卷：',500);
   optsInto(qb, [
     '因为讲的时候要组织语言，组织不出来就是没懂',
