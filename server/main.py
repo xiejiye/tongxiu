@@ -264,15 +264,16 @@ async def chat(req: ChatReq):
 async def open_session(persona: str = "先生"):
     """开场：返回演示文章 + 唤醒台词"""
     a = SESSION["article"]
-    am = SESSION.get("article_meta", {"days_ago": 187, "read_pct": 12})
+    am = SESSION.get("article_meta", {"days_ago": 62, "read_pct": 8})
     return {
         "persona": persona,
-        "wake": (f"这篇你收藏了 {am.get('days_ago', 187)} 天，一直没读完。"
+        "wake": (f"这篇你收藏了 {am.get('days_ago', 62)} 天，一直没读完。"
                  f"要不要我现在用三分钟讲给你听——讲完，我问你一个问题？"),
         "article": {
             "title": a.title,
             "url": a.url,
-            "meta": "收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒",
+            "meta": (f"收藏于 {am.get('days_ago', 62)} 天前 · "
+                     f"阅读进度 {am.get('read_pct', 8)}%"),
             "key_quote": {"para": 3, "text": a.para(3)},
         },
     }
@@ -289,7 +290,7 @@ async def next_article():
         "article": {
             "title": a.title,
             "url": a.url,
-            "meta": "收藏于 62 天前 · 阅读进度 8%" if SESSION["round"] == 1 else "收藏于 187 天前 · 阅读进度 12% · 阅读时长 42 秒",
+             "meta": "收藏于 62 天前 · 阅读进度 8%" if SESSION["round"] == 1 else "收藏于 14 天前 · 阅读进度 12%",
             "key_quote": {"para": 1, "text": a.para(1)},
         },
     }
