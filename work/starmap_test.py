@@ -35,6 +35,18 @@ with sync_playwright() as pw:
     pg.evaluate("restoreFromServer()")
     pg.wait_for_timeout(2000)
 
+    # 首屏必须同时引导三套体验，不能把星图埋在侧栏（评委会错过）
+    pg.evaluate("""(()=>{
+      const sp=[...document.querySelectorAll('#msgs span')]
+        .find(x=>x.textContent.includes('认知星图')); if(sp) sp.click();
+    })()""")
+    pg.wait_for_timeout(1800)
+    chk("首屏可直达星图",
+        pg.evaluate("document.getElementById('starMap').classList.contains('show')"),
+        "点开场白里的「认知星图」引导")
+    pg.evaluate("closeStarMap()")
+    pg.wait_for_timeout(300)
+
     pg.click("#btnStarMap")
     pg.wait_for_timeout(2200)
     st = pg.evaluate("""(()=>({

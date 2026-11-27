@@ -4559,13 +4559,16 @@ async function main(){
     '会指出<b>你收藏的两篇其实是同一件事</b>，<br>' +
     '还会在你忘的时候，<b>按遗忘曲线把知识叫回来</b>。<br>' +
     '<span style="font-size:12px;color:var(--dim)">浅层看故事，深层看结构。我们做后者。</span><br>' +
-    '<span style="font-size:11.5px;color:var(--p1)">→ 想先看全貌？点右边「沉浸式回顾」，9 屏刷完你的认知剖面。</span>', 600);
+    '<span style="font-size:11.5px;color:var(--p1)">→ 想先看全貌？点右边「沉浸式回顾」，9 屏刷完你的认知剖面。</span><br>' +
+    '<span style="font-size:11.5px;color:var(--p2)">→ 想看结构？点这句打开「认知星图」，你的技能怎么连成网。</span>', 600);
   // 产品定义气泡里的引导可点：直接开沉浸流
   if(body2){
     body2.style.cursor='pointer';
     body2.onclick=(e)=>{
       if(e.target.closest('a,button')) return;
-      openImmersion();
+      // 按点中哪行引导决定开哪个体验（第三套体验不能被埋在侧栏）
+      if(e.target.textContent.includes('认知星图')) openStarMap();
+      else openImmersion();
     };
   }
   // 小狐狸向导：挂在产品定义那条气泡下面
