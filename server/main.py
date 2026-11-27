@@ -1210,10 +1210,19 @@ async def insight_chain_ep(body: Dict = None):
     import hashlib as _hl
     key = _hl.md5(("|".join(str(x.get("topic", "")) for x in learned[:8])).encode()).hexdigest()[:10]
     _cache = SESSION.get("chain_cache") or {}
-    if key in _cache:
+
+    # ★ 用户主动「换一组」：跳过缓存，并把上次的配对告诉模型别再选
+    _refresh = bool(body.get("refresh"))
+    if _refresh:
+        _prev_pair = _cache.get(key) or {}
+        if _prev_pair.get("a"):
+            body = dict(body)
+            body["avoid"] = [_prev_pair.get("a"), _prev_pair.get("b")]
+    elif key in _cache:
         return {"ok": True, **_cache[key], "cached": True}
 
-    d = await engine_insight_chain(learned, backend=(body.get("backend") or "auto"))
+    d = await engine_insight_chain(learned, backend=(body.get("backend") or "auto"),
+                                   avoid=body.get("avoid"))
     if not d:
         return {"ok": False, "error": "这次没找到足够扎实的共性（硬凑不如不凑）"}
 

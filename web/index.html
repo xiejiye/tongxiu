@@ -2734,7 +2734,7 @@ function flashInsight(text, sub) {
 // ============ 洞察链 / 认知缺口 / 问题队列 ============
 
 // 洞察链：找出「其实是同一个原理」——最爽的一刻
-async function showInsightChain() {
+async function showInsightChain(refresh) {
   const ov = document.getElementById('depthOverlay');
   const body = document.getElementById('depthBody');
   const ribbon = document.getElementById('depthRibbon');
@@ -2768,7 +2768,7 @@ async function showInsightChain() {
   }, 7000);
 
   try {
-    const d = await api('/api/insight/chain', {method:'POST', body:{}});
+    const d = await api('/api/insight/chain', {method:'POST', body: refresh ? {refresh:true} : {}});
     if (!d.ok) throw new Error(d.error || '没找到');
 
     try { kanshanWaiting(false); } catch(e) {}
@@ -2785,6 +2785,15 @@ async function showInsightChain() {
       <div class="depth-oneline">${esc(d.upgrade)}</div>
       ${d.next_question ? `<div class="depth-hook">${esc(d.next_question)}</div>` : ''}
     </div>`;
+
+    // 「换一组」：缓存本来会让同一批 learned 永远返回同一条，
+    // 但用户连点两次会以为功能坏了 —— 给他主动换的权力。
+    const _actBox2 = document.getElementById('depthActions');
+    if (_actBox2) {
+      _actBox2.innerHTML = `<button class="ladder-go act-ghost" id="chainMore">换一组</button>`;
+      const _cm = document.getElementById('chainMore');
+      if (_cm) _cm.onclick = () => showInsightChain(true);
+    }
   } catch (e) {
     try { kanshanWaiting(false); } catch(e2) {}
     body.innerHTML = `<div class="depth-card">

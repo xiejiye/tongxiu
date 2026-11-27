@@ -648,12 +648,21 @@ async def extensions(article_title: str, skills: List[str], layer: int,
 
 # ============ 洞察链 / 认知缺口 ============
 
-async def insight_chain(learned: List[Dict], backend: str = "auto") -> Dict:
-    """在学过的文章之间找「同一个底层原理」"""
+async def insight_chain(learned: List[Dict], backend: str = "auto",
+                        avoid: List[str] = None) -> Dict:
+    """在学过的文章之间找「同一个底层原理」
+
+    avoid: 上次已经用过的配对（用户点「换一组」时传入），让这次别再重复
+    """
     import insight as _ins
     if len(learned or []) < 2:
         return {}
     prompt = _ins.build_chain_prompt(learned)
+    if avoid:
+        _av = "、".join(str(x) for x in avoid if x)
+        if _av:
+            prompt += (chr(10) + chr(10) + "【不要再用这一组】" + _av
+                       + chr(10) + "请换另一对文章，找一条**不同**的共享结构。")
     messages = [
         {"role": "system", "content": "你擅长看见不同领域背后同一条结构。你不说废话。"},
         {"role": "user", "content": prompt},
