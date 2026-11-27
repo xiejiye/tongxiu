@@ -42,6 +42,18 @@ def build_stream(session: Dict) -> List[Dict]:
     learned = session.get("learned") or []
     cards: List[Dict] = []
 
+    # ---- 0. 冷启动：还没有学习记录 ----
+    # 评委第一眼点进来不该看到空白。直接给他一个动作。
+    if not learned:
+        return [{
+            "kind": "cold",
+            "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
+            "title": "你收藏的文章，" + chr(10) + "正在等你读懂",
+            "body": "点下面的按钮，一键填入两周的真实学习数据——"
+                    "你会看到自己的认知是怎么一层层长出来的。",
+            "hook": "只需一秒，然后往下刷",
+        }]
+
     # ---- 1. 开场：一句反问，把用户拉进来 ----
     total = len(learned)
     cards.append({

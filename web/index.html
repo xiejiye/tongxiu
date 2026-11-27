@@ -939,7 +939,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* ===== 次要区块限高：侧栏不该被技能卡/轨迹/记忆面板撑到 3 屏 =====
    评委第一眼要看到的是「认知阶梯 + 洞察链」，不是滚动条 */
-#cards{max-height:112px;overflow-y:auto;padding-right:4px}
+#cards{max-height:96px;overflow-y:auto;padding-right:4px}
 #cards > *{margin-bottom:7px}
 /* 技能卡的正文行是 .row，限 2 行省略，避免硬切半句 */
 #cards .skillcard .row{display:-webkit-box;-webkit-line-clamp:2;
@@ -955,7 +955,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
    底部一批节点被切掉（截图里只剩顶部三个点）。
    改为让容器跟随内容，只保留底部渐隐作为"还有更多"的暗示。 */
 .tree-wrap{position:relative}
-.tree-wrap svg{display:block;width:100%;height:auto;max-height:270px}
+.tree-wrap svg{display:block;width:100%;height:auto;max-height:250px}
 .tree-wrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;
   pointer-events:none;background:linear-gradient(transparent,var(--bg))}
 /* 细滚动条，不打断视觉 */
@@ -3224,14 +3224,29 @@ function renderImmersion() {
   document.getElementById('immBar').style.width =
     Math.round(((immIdx+1)/IMM.length)*100) + '%';
   document.getElementById('immPrev').disabled = immIdx === 0;
-  document.getElementById('immNext').textContent =
-    immIdx >= IMM.length-1 ? '写我的回答 →' : '往下刷 ↓';
+  const curKind = (IMM[immIdx] || {}).kind;
+  const nb = document.getElementById('immNext');
+  if (curKind === 'cold') nb.textContent = '一键填入演示数据 →';
+  else nb.textContent = immIdx >= IMM.length-1 ? '写我的回答 →' : '往下刷 ↓';
 }
 function immMove(d) {
   if (!IMM) return;
   const ni = Math.min(IMM.length-1, Math.max(0, immIdx+d));
   if (ni === immIdx) {
-    if (d>0 && immIdx === IMM.length-1) { closeImmersion(); try{ showPublish(); }catch(e){} }
+    if (d>0 && immIdx === IMM.length-1) {
+      if ((IMM[immIdx] || {}).kind === 'cold') {
+        // 冷启动：点按钮 = 填入演示数据，然后原地重新加载沉浸流
+        const nb2 = document.getElementById('immNext');
+        nb2.textContent = '正在填入…'; nb2.disabled = true;
+        api('/api/demo/seed', {method:'POST', body:{}}).then(async ()=>{
+          try { await restoreFromServer(); } catch(e) {}
+          nb2.disabled = false;
+          await openImmersion();   // 重新拉流，这次是完整 8 屏
+        }).catch(()=>{ nb2.textContent = '失败，再试一次'; nb2.disabled = false; });
+      } else {
+        closeImmersion(); try{ showPublish(); }catch(e){}
+      }
+    }
     return;
   }
   const cards = document.querySelectorAll('#immStage .imm-card');

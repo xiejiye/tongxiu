@@ -112,6 +112,32 @@ with sync_playwright() as pw:
 
     chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
 
+    # ===== 冷启动：新用户点进来也能一键填入数据 =====
+    cold = pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    cp = cold.new_page(viewport={"width":1440,"height":900})
+    cerrs=[]
+    cp.on("pageerror", lambda e: cerrs.append(str(e)))
+    cp.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}_cold');")
+    cp.goto(BASE + "/")
+    cp.wait_for_timeout(11000)
+    cp.click("#btnImmersion")
+    cp.wait_for_timeout(2000)
+    cs = cp.evaluate("""(()=>({
+      n:document.querySelectorAll('#immStage .imm-card').length,
+      btn:document.getElementById('immNext').innerText.trim()
+    }))()""")
+    chk("冷启动有引导屏", cs["n"] == 1 and "填入" in cs["btn"], f"{cs['n']} 屏 / {cs['btn']}")
+    cp.click("#immNext")
+    cn = 1
+    for _ in range(25):
+        cp.wait_for_timeout(800)
+        cn = cp.evaluate("document.querySelectorAll('#immStage .imm-card').length")
+        if cn > 1: break
+    chk("一键填入后变完整流", cn >= 8, f"{cn} 屏")
+    chk("冷启动零 JS 错误", len(cerrs)==0, f"{len(cerrs)} 个")
+    cold.close()
+
     # ===== 移动端：抽屉入口 + 触屏滑动 =====
     mob = pw.chromium.launch(headless=True,
         executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")

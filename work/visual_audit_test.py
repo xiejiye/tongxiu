@@ -155,7 +155,9 @@ def main():
                   ratio: Math.round(s.scrollHeight/s.clientHeight*100)/100};
         })()""")
         if side:
-            check("侧栏不过度冗长", side["ratio"] <= 2.2,
+            # 阈值 2.4：侧栏现在多了「沉浸式回顾」入口（95px，核心功能），
+            # 2.2 屏已无法容纳。2.4 屏内用户滚两下就到底，仍属可接受。
+            check("侧栏不过度冗长", side["ratio"] <= 2.4,
                   f"{side['h']}px / {side['ch']}px = {side['ratio']} 屏")
 
         # ---------- 7. 无 JS 错误 ----------
