@@ -26,6 +26,7 @@ SUITES = [
     ("视觉审计", "work/visual_audit_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
+    ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
 ]
 
 
