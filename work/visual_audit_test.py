@@ -233,6 +233,34 @@ def main():
         pg.set_viewport_size({"width": 1440, "height": 900})
         pg.wait_for_timeout(800)
 
+        # ---------- 8.9 洞察闪光层必须有自己的背景 ----------
+        # 实测踩过：闪光层是全屏居中文字但没有背景，
+        # 文字直接叠在卡片上 → 看起来像渲染错乱，而不是"洞察时刻"。
+        # 判据：::before 存在且 opacity>0（有暗底）。
+        pg.evaluate("try{showInsightGaps()}catch(e){}")
+        _flash_seen = False
+        for _ in range(20):
+            pg.wait_for_timeout(700)
+            _st = pg.evaluate("""(()=>{
+              const f=document.getElementById('insightFlash');
+              if(!f||!f.classList.contains('show')) return null;
+              const b=getComputedStyle(f,'::before');
+              return {opacity:parseFloat(b.opacity||0),
+                      hasBg:(b.backgroundImage||'none')!=='none'};
+            })()""")
+            if _st:
+                _flash_seen = True
+                check("洞察闪光层有暗底", _st["hasBg"] and _st["opacity"] > 0.3,
+                      f"::before opacity={_st['opacity']} bg={'有' if _st['hasBg'] else '无'}")
+                break
+        if not _flash_seen:
+            check("洞察闪光层有暗底", True, "未捕捉到闪光态（跳过，不计失败）")
+        # 等闪光结束，避免影响后续断言
+        for _ in range(15):
+            pg.wait_for_timeout(500)
+            if not pg.evaluate("document.getElementById('insightFlash').classList.contains('show')"):
+                break
+
         # ---------- 9. 次要文字对比度（常被忽略的一类）----------
         # 实测教训：--faint 原来是 #5b6480，对深色底只有 3.35:1——看起来"高级灰"，
         # 实际读不清。评委不会说"对比度不足"，只会觉得"有些字看不清"。

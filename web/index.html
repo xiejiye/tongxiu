@@ -751,11 +751,20 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .insight-flash{position:fixed;inset:0;z-index:300;display:flex;
   align-items:center;justify-content:center;pointer-events:none;
   visibility:hidden;opacity:0}
-.insight-flash.show{visibility:visible;animation:ifFade 1.9s ease forwards}
+/* 没有背景的居中文字会直接叠在卡片上，读起来像渲染错乱。
+   给它一层径向暗底，视觉上成为一个明确的"时刻"而不是"遮挡"。 */
+.insight-flash::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 46%,
+    color-mix(in srgb,var(--bg) 92%,transparent) 0%,
+    color-mix(in srgb,var(--bg) 82%,transparent) 34%,
+    transparent 62%);
+  opacity:0;transition:opacity .3s}
+.insight-flash.show::before{opacity:1}
+.insight-flash.show{visibility:visible;animation:ifFade 1.55s ease forwards}
 @keyframes ifFade{
   0%{opacity:0}
-  12%{opacity:1}
-  78%{opacity:1}
+  10%{opacity:1}
+  72%{opacity:1}
   100%{opacity:0}
 }
 .if-ring{position:absolute;width:120px;height:120px;border-radius:50%;
@@ -2728,7 +2737,7 @@ function flashInsight(text, sub) {
   // 强制重排，让动画能重播
   void el_.offsetWidth;
   el_.classList.add('show');
-  setTimeout(()=>el_.classList.remove('show'), 2100);
+  setTimeout(()=>el_.classList.remove('show'), 1600);
 }
 
 // ============ 洞察链 / 认知缺口 / 问题队列 ============
