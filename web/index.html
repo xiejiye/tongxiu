@@ -434,6 +434,18 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ladder-head b{font-size:12.5px;font-weight:700}
 .ladder-ev{font-size:10.5px;color:var(--faint);margin-left:auto}
 .ladder-rows{display:flex;flex-direction:column;gap:3px}
+/* ---- 阶梯纵深：竖线标"挖到多深"，行向右缩进表示"往下走" ---- */
+.ladder{position:relative;padding-left:2px}
+/* 竖线在 293px 宽的侧栏里太细看不见 → 换成每行左侧的色条，
+   用"色条长度 = 已挖深度"表达，比一根线更清楚 */
+.ladder::before{display:none}
+.ladder-row::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:3px;border-radius:2px;transition:all .35s}
+.ladder-row.done::before{height:70%;background:color-mix(in srgb,var(--p1) 70%,transparent)}
+.ladder-row.cur::before{height:88%;background:var(--amber);
+  box-shadow:0 0 10px color-mix(in srgb,var(--amber) 55%,transparent)}
+.ladder-row.locked::before{height:40%;background:rgba(255,255,255,.12)}
+.ladder-row{transition:all .35s cubic-bezier(.2,0,0,1);position:relative;z-index:1}
 /* 四层必须完整显示，不能被父容器裁切 */
 #ladderPanel{max-height:none;overflow:visible}
 .ladder-row{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:8px;
@@ -479,7 +491,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* ===== 认知阶梯：让「爬了多高」看得见 ===== */
 .ladder{rdisplay:flex;flex-direction:column;gap:7px}
-.ladder-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;background:var(--panel);border:1px solid transparent;transition:all .35s cubic-bezier(.2,0,0,1);position:relative}
+.ladder-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;
+  background:var(--panel);border:1px solid transparent;
+  transition:all .35s cubic-bezier(.2,0,0,1);position:relative;z-index:1;
+  margin-left:12px}
 .ladder-row.done{background:linear-gradient(90deg,color-mix(in srgb,var(--p1) 14%,transparent),transparent);border-color:color-mix(in srgb,var(--p1) 26%,transparent)}
 .ladder-row.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 15%,transparent),transparent);border-color:color-mix(in srgb,var(--amber) 40%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--amber) 20%,transparent),0 3px 14px color-mix(in srgb,var(--amber) 14%,transparent)}
 .ladder-row.locked{opacity:.42}
@@ -488,7 +503,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ladder-row.cur::after{content:"";position:absolute;inset:-1px;border-radius:12px;pointer-events:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--amber) 45%,transparent),0 0 18px color-mix(in srgb,var(--amber) 22%,transparent);animation:curGlow 2.6s ease-in-out infinite}
 @keyframes curPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 @keyframes curGlow{0%,100%{opacity:.45}50%{opacity:.95}}
-.ladder-num{width:20px;height:20px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;background:var(--panel-strong);color:var(--faint)}
+.ladder-num{width:20px;height:20px;border-radius:8px;display:flex;align-items:center;
+  justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;
+  background:var(--panel-strong);color:var(--faint);transition:all .35s}
+.ladder-row.done .ladder-num{background:color-mix(in srgb,var(--p1) 24%,transparent);
+  color:var(--p1);font-size:10px}
+.ladder-row.cur .ladder-num{background:var(--amber);color:var(--bg);font-weight:800}
+.ladder-row.locked .ladder-num{background:transparent;border:1px dashed var(--line);
+  color:var(--faint);opacity:.6}
 .ladder-row.done .ladder-num{background:color-mix(in srgb,var(--p1) 60%,transparent);color:#fff}
 .ladder-row.cur .ladder-num{background:var(--amber);color:#1a1200}
 .ladder-txt{flex:1;min-width:0}
@@ -2525,14 +2547,19 @@ function renderLadder(st) {
   const cur = st.suggest_layer || Math.min(4, highest + 1);
   const layers = st.layers || {};
 
-  let html = '<div class="ladder">';
+  // 贯穿竖线：标出"你挖到多深"。用 absolute 定位在 .ladder 内
+  const drillPct = Math.max(6, Math.min(100, Math.round(((highest + 0.45) / 4) * 100)));
+  let html = `<div class="ladder" style="--drill:${drillPct}%">`;
   for (let i = 1; i <= 4; i++) {
     const n = layers[String(i)] || 0;
     const isDone = n > 0 && i <= highest;
     const isCur = i === cur && !isDone;
     const cls = isDone ? 'done' : (isCur ? 'cur' : 'locked');
     const meta = LADDER_LAYERS[i];
-    html += `<div class="ladder-row ${cls}" data-layer="${i}">
+    // 每层向右多缩一点：视觉上是"往下挖"，不是一个平铺列表
+    // 评委扫一眼就该看出这四层有纵深关系
+    const indent = (i - 1) * 7;
+    html += `<div class="ladder-row ${cls}" data-layer="${i}" style="margin-left:${indent}px">
       <div class="ladder-num">${isDone ? '✓' : i}</div>
       <div class="ladder-txt">
         <b>${meta.name}</b>
