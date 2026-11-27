@@ -104,6 +104,59 @@ with sync_playwright() as pw:
 
     chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
 
+    # ===== 移动端：抽屉入口 + 触屏滑动 =====
+    mob = pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    mctx = mob.new_context(viewport={"width":390,"height":844},
+                           device_scale_factor=2, has_touch=True, is_mobile=True)
+    mp = mctx.new_page()
+    merrs=[]
+    mp.on("pageerror", lambda e: merrs.append(str(e)))
+    mp.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}_m');")
+    mp.goto(BASE + "/")
+    mp.wait_for_timeout(11000)
+    mp.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}_m'}},body:'{{}}'}})")
+    mp.wait_for_timeout(2000)
+    mp.evaluate("restoreFromServer()")
+    mp.wait_for_timeout(2000)
+    mp.click("#mobFab")
+    mp.wait_for_timeout(1000)
+    mi = mp.evaluate("""(()=>{
+      const b=document.getElementById('mob_btnImmersion');
+      return b?{ok:true,vis:b.offsetHeight>0}:{ok:false};
+    })()""")
+    chk("移动端抽屉有沉浸入口", mi.get("ok") and mi.get("vis"), f"{mi}")
+
+    mp.evaluate("document.getElementById('mob_btnImmersion').click()")
+    mp.wait_for_timeout(2000)
+    mshown = mp.evaluate("document.getElementById('immersion').classList.contains('show')")
+    chk("移动端沉浸流能打开", mshown, f"显示={mshown}")
+
+    # 按钮文字不许竖排
+    mbtn = mp.evaluate("""(()=>{
+      const n=document.getElementById('immNext'), p=document.getElementById('immPrev');
+      return {n:n.innerText.trim(), p:p.innerText.trim(),
+              hint:document.querySelector('.imm-hint').innerText.trim()};
+    })()""")
+    chk("按钮文字不竖排", "往下刷" in mbtn["n"] and "上一屏" in mbtn["p"],
+        f"{mbtn['n']} / {mbtn['p']}")
+    chk("手机提示不说滚轮", "滚轮" not in mbtn["hint"], mbtn["hint"])
+
+    # 触屏滑动
+    mbefore = mp.evaluate("document.getElementById('immCount').textContent")
+    mp.evaluate("""(()=>{
+      const r=document.getElementById('immersion');
+      const t1=new Touch({identifier:1,target:r,clientX:195,clientY:600});
+      r.dispatchEvent(new TouchEvent('touchstart',{touches:[t1],bubbles:true}));
+      const t2=new Touch({identifier:1,target:r,clientX:195,clientY:300});
+      r.dispatchEvent(new TouchEvent('touchend',{changedTouches:[t2],bubbles:true}));
+    })()""")
+    mp.wait_for_timeout(700)
+    mafter = mp.evaluate("document.getElementById('immCount').textContent")
+    chk("触屏上滑能继续", mbefore != mafter, f"{mbefore} → {mafter}")
+    chk("移动端零 JS 错误", len(merrs)==0, f"{len(merrs)} 个")
+    mob.close()
+
     pg.screenshot(path="tmp/shots/105_immersion.png")
     b.close()
 
