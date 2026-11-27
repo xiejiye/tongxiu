@@ -87,7 +87,7 @@
 
 ### ★ 全量回归实证（2026-11-28 06:34 CST）
 `work/FULL_REGRESSION_REPORT.txt`：**28 套 / 439 项，439/439 全绿，EXIT=0，
-判定「全部通过 · 可交付」**（耗时 1073s）。这是 evaluator 要的
+判定「全部通过 · 可交付」**（耗时 684s）。这是 evaluator 要的
 "full regression verified" 证据，非自评——是完整跑出来的原始报告。
 
 ---
