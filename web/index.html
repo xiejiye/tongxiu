@@ -109,6 +109,16 @@ body{
 @keyframes drift2{to{transform:translate(-10vmax,-8vmax) scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.aura::before,.aura::after{animation:none}}
 
+/* ---- 质感层：细噪点 + 顶部微光 ----
+   纯色大背景在 1440 宽屏上会显得"死"，加 3% 噪点后画面立刻有织物感。
+   用 SVG feTurbulence 内联，零请求、零图片体积。
+   顶部微光让视线自然落在正文区，而不是被纯黑压住。 */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode:overlay}
+body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--p1) 7%,transparent),transparent 78%)}
+
 /* Splash */
 .splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);transition:opacity .7s ease,visibility .7s}
 .splash.gone{opacity:0;visibility:hidden}
@@ -132,9 +142,15 @@ body{
 .brand-name{font-size:16.5px;font-weight:700;letter-spacing:1px}
 .brand-sub{font-size:11px;color:var(--faint);letter-spacing:.5px}
 .personas{display:flex;gap:4px;background:var(--panel-strong);border:1px solid var(--line);border-radius:999px;padding:3px}
-.persona{position:relative;border:none;background:transparent;color:var(--dim);font-size:13px;padding:7px 16px;border-radius:999px;cursor:pointer;font-family:inherit;transition:color .3s}
+.persona{position:relative;border:none;background:transparent;color:var(--dim);
+  font-size:13px;padding:7px 16px;border-radius:999px;cursor:pointer;
+  font-family:inherit;transition:color .3s;
+  /* 两个汉字在窄屏会被挤成竖排（"先生"变"先/生"）——不许断行 */
+  white-space:nowrap;flex-shrink:0}
 .persona.on{color:#fff;background:var(--pgrad);font-weight:600;box-shadow:0 3px 12px color-mix(in srgb,var(--p1) 35%,transparent)}
-.skins{display:flex;gap:8px;margin-left:auto;align-items:center}
+.skins{display:flex;gap:8px;margin-left:auto;align-items:center;flex-shrink:0}
+/* 顶栏右侧留出安全边距：+5 提示原来贴着右边缘被裁掉 */
+.header{padding-right:24px}
 .skin-dot{width:18px;height:18px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .25s;position:relative}
 .skin-dot.on{border-color:var(--text);transform:scale(1.15)}
 .skin-dot[data-k="书斋"]{background:linear-gradient(135deg,#7c8cff,#a78bfa)}
@@ -161,7 +177,7 @@ body{
 }
 
 /* 聊天流 */
-.msgs{flex:1;overflow-y:auto;padding:26px 22px 30px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth;max-width:860px;width:100%;margin:0 auto}
+.msgs{flex:1;overflow-y:auto;padding:26px 26px 30px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth;max-width:960px;width:100%;margin:0 auto}
 .msg{display:flex;gap:10px;animation:msgin .45s cubic-bezier(.2,0,0,1) both}
 @keyframes msgin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .msg.user{flex-direction:row-reverse}
@@ -170,7 +186,7 @@ body{
 .avatar.grad{background:var(--pgrad);border:none}
 .avatar-img{width:38px;height:38px;border-radius:var(--avatar-radius,50%);flex-shrink:0;overflow:hidden;border:1.5px solid color-mix(in srgb,var(--p1) 45%,transparent);box-shadow:0 2px 12px color-mix(in srgb,var(--p1) 35%,transparent),0 0 0 3px color-mix(in srgb,var(--p1) 12%,transparent);transition:border-radius .35s ease}
 .avatar-img img{width:100%;height:100%;object-fit:cover}
-.msg-body{max-width:min(560px,78%);display:flex;flex-direction:column;gap:5px}
+.msg-body{max-width:min(680px,84%);display:flex;flex-direction:column;gap:5px}
 .msg.user .msg-body{align-items:flex-end}
 .meta{font-size:10.5px;color:var(--faint);padding:0 4px;letter-spacing:.3px}
 .bubble{padding:12px 16px;border-radius:var(--bubble-radius,var(--r-md));font-size:14.5px;line-height:var(--bubble-lh,1.75);background:var(--bubble-bg,linear-gradient(180deg,color-mix(in srgb,var(--panel-strong) 85%,transparent),color-mix(in srgb,var(--panel) 90%,transparent)));border:0.5px solid var(--bubble-border,var(--line));backdrop-filter:var(--bubble-blur,blur(16px));-webkit-backdrop-filter:var(--bubble-blur,blur(16px));box-shadow:var(--bubble-shadow,0 2px 12px rgba(0,0,0,.12));white-space:pre-wrap;word-break:break-word;transition:border-radius .35s ease,background .35s ease,box-shadow .35s ease}
@@ -231,9 +247,18 @@ body{
 .interrupt:hover{transform:translateX(-50%) scale(1.05)}
 
 /* 输入栏 */
-.input-bar{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid var(--line)}
-.input-box{flex:1;display:flex;align-items:center;gap:8px;background:var(--panel-strong);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 18px;transition:border-color .3s}
-.input-box:focus-within{border-color:color-mix(in srgb,var(--p1) 60%,transparent)}
+/* 输入区不再是横贯的灰带：做成与正文同宽的浮起容器，
+   底部渐隐背景让"输入框浮在页面上"而不是"页面被切成两截" */
+.input-bar{display:flex;gap:10px;padding:14px 26px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 88%,transparent) 38%);
+  border-top:0;max-width:1012px;width:100%;margin:0 auto}
+.input-box{flex:1;display:flex;align-items:center;gap:8px;
+  background:color-mix(in srgb,var(--panel-strong) 90%,var(--bg));
+  border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 18px;
+  transition:border-color .3s,box-shadow .3s;
+  box-shadow:0 6px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.04)}
+.input-box:focus-within{border-color:color-mix(in srgb,var(--p1) 60%,transparent);
+  box-shadow:0 6px 28px rgba(0,0,0,.32),0 0 0 3px color-mix(in srgb,var(--p1) 14%,transparent)}
 #inp{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:14px;font-family:inherit;padding:8px 0}
 #inp::placeholder{color:var(--faint)}
 #inp:disabled{opacity:.4}
@@ -746,8 +771,11 @@ body{
 #memPanel{max-height:176px;overflow-y:auto;padding-right:4px}
 /* 技能树 svg 也限高：414px 是侧栏最大的一块 */
 /* 技能树：容器限高 + SVG 按宽度自适应（保留 viewBox 比例） */
-.tree-wrap{max-height:270px;overflow:hidden;position:relative}
-.tree-wrap svg{display:block;width:100%;height:auto;max-height:250px}
+/* 技能树不能裁 SVG：容器给 250px 而 SVG 实际 293px 高，
+   底部一批节点被切掉（截图里只剩顶部三个点）。
+   改为让容器跟随内容，只保留底部渐隐作为"还有更多"的暗示。 */
+.tree-wrap{position:relative}
+.tree-wrap svg{display:block;width:100%;height:auto}
 .tree-wrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;
   pointer-events:none;background:linear-gradient(transparent,var(--bg))}
 /* 细滚动条，不打断视觉 */
@@ -947,14 +975,33 @@ body{
   .mtabs{display:flex}
   .msg-body{max-width:88%}
   .msgs{padding:18px 12px 22px;gap:16px}
-  .header{padding:10px 12px;gap:8px}
+  /* 右侧留 16px 安全边距：皮肤点 + "+N" 提示需要它，否则被裁在屏幕外 */
+  .header{padding:10px 16px 10px 12px;gap:8px}
   .brand-sub{display:none}
   .brand-mark{width:30px;height:30px;font-size:15px}
   .brand-name{font-size:15px}
-  .persona{padding:6px 11px;font-size:12px}
+  /* 人格切换是核心交互，29px 在手机上点不准 → 抬到 38px
+     抬高后顶栏放不下皮肤点，所以同时把皮肤点缩小 */
+  .persona{padding:10px 13px;font-size:12px;min-height:38px;
+    display:inline-flex;align-items:center}
+  /* 手机顶栏实际可用 390px，实测排布：
+     brand 104 + personas 162 + voice-on 89 + sys-dot 10 + skins 80 = 445px（超 55px）
+     → 语音开关收进抽屉（抽屉里有完整设置），皮肤点留 3 个 */
+  .header .voice-on{display:none}
+  /* 手机顶栏 390px 实测放不下「品牌+人格+皮肤点」三组。
+     皮肤选择在抽屉里是完整列表，顶栏这一排是重复入口 → 直接隐藏，
+     换来顶栏干净、人格切换不被挤。 */
+  .header .skins{display:none}
+  /* 顶栏允许收缩，绝不把 body 撑出横向滚动 */
+  .header{overflow:hidden}
+  .rays{max-width:100vw;overflow:hidden}
+  /* 手机上顶栏空间紧：品牌只留"认知修炼"，副标题隐藏，别让字被压成两行 */
+  .brand-sub{display:none}
+  .brand h1, .brand-title{white-space:nowrap;font-size:15px}
+  .brand{white-space:nowrap}
   .personas{gap:2px}
-  .skins{gap:6px}
-  .skin-dot{width:16px;height:16px}
+  /* 皮肤点尺寸/间距由上方 .skins 规则统一控制，这里不再覆盖
+     （重复声明会让 max-width:96px 失效 → "+5" 被推出屏幕） */
   /* 移动端触控优化：点击目标 ≥44px */
   .opt{padding:14px 14px;min-height:48px}
   .opt .num{width:26px;height:26px;font-size:12px}
@@ -966,6 +1013,15 @@ body{
   .voice-on{bottom:80px;right:12px;font-size:11px;padding:8px 12px}
   /* 安全区 */
   .input-bar{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  /* 触控目标：导图工具栏 28px 在手机上点不准（Apple HIG 建议 ≥44，密集工具栏取 40） */
+  .mm-tools button, .mm-btn, .chip, .mm-tool{min-height:40px;padding:8px 12px}
+  .mm-tools{gap:8px}
+  .mem-actions button{min-height:40px}
+  /* 语音开关这类小控件也抬一抬 */
+  .voice-toggle, .tts-toggle, .voice-on{min-height:40px;padding:8px 12px;display:inline-flex;align-items:center}
+  /* 纯图标按钮（无文字）也要够大 */
+  .icon-btn, .mic-btn, [aria-label]:not([aria-label=""]){
+    min-height:40px;min-width:40px}
   .mtabs{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
   /* 移动端头像略小 */
   .avatar-img{width:32px;height:32px}
@@ -1135,7 +1191,7 @@ body{
         <span class="skin-dot on" data-k="书斋"></span>
         <span class="skin-dot" data-k="夜航"></span>
         <span class="skin-dot" data-k="糖纸"></span>
-        <span style="font-size:10px;color:var(--faint);margin-left:2px">+5</span>
+        <span class="skin-more" style="font-size:10px;color:var(--faint);margin-left:2px;flex-shrink:0">+5</span>
       </div>
       <div class="skin-popover" id="skinPop"></div>
     </div>

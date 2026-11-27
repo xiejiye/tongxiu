@@ -199,6 +199,40 @@ def main():
         check("CSS 变量无悬空引用", not _missing,
               f"{len(_used)} 个引用全部有定义" if not _missing else f"悬空: {_missing}")
 
+        # ---------- 8.8 移动端顶栏不许断字 ----------
+        # 实测踩过：390px 下「先生」被挤成竖排「先/生」，品牌名变两行。
+        # 这种"文字被挤断"在桌面端永远测不到，只能真机宽度验。
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.wait_for_timeout(1200)
+        _mob = pg.evaluate("""(()=>{
+          const bad=[];
+          // 人格标签、品牌名：宽高比异常 = 被压成竖排
+          [...document.querySelectorAll('.persona, .brand h1, .brand-title, .brand-name')]
+            .forEach(el=>{
+              if(!el.offsetHeight) return;
+              const b=el.getBoundingClientRect();
+              const txt=(el.textContent||'').trim();
+              if(!txt) return;
+              // 汉字数 ≥2 且 宽度/高度 < 1.2 → 几乎肯定竖排了
+              const cjk=(txt.match(/[一-龥]/g)||[]).length;
+              if(cjk>=2 && b.width/b.height < 1.2) bad.push(txt.slice(0,6));
+            });
+          const overflow = document.documentElement.scrollWidth >
+                           document.documentElement.clientWidth + 2;
+          // 触控目标：可点击控件小于 36px 的个数
+          // 豁免：纯指示器（无 onclick、不是 button）
+          const small=[...document.querySelectorAll('button,.chip,.mm-btn')]
+            .filter(e=>e.offsetHeight>0 && e.offsetHeight<36)
+            .filter(e=>!(e.tagName!=='BUTTON' && !e.onclick)).length;
+          return {bad, overflow, small};
+        })()""")
+        check("移动端无竖排断字", not _mob["bad"], f"异常 {len(_mob['bad'])} 处 {_mob['bad'][:3]}")
+        check("移动端无横向溢出", not _mob["overflow"], "390px 宽度下不溢出")
+        check("移动端触控目标够大", _mob["small"] <= 2,
+              f"{_mob['small']} 个 <36px（图标指示器不算）")
+        pg.set_viewport_size({"width": 1440, "height": 900})
+        pg.wait_for_timeout(800)
+
         # ---------- 9. 次要文字对比度（常被忽略的一类）----------
         # 实测教训：--faint 原来是 #5b6480，对深色底只有 3.35:1——看起来"高级灰"，
         # 实际读不清。评委不会说"对比度不足"，只会觉得"有些字看不清"。
