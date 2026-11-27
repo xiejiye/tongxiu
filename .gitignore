@@ -11,3 +11,4 @@ server/data/
 *.db
 *.db-wal
 *.db-shm
+tmp_api.log
