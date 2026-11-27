@@ -121,6 +121,32 @@ with sync_playwright() as pw:
     chk("移动端星图可用", mr["shown"] and mr["nodes"]>=10 and mr["closeOK"] and mr["layouts"]==3,
         f"{mr['nodes']}节点/{mr['layouts']}布局/关闭可点={mr['closeOK']}")
     chk("移动端零 JS 错误", len(merr)==0, f"{len(merr)} 个")
+
+    # 认知名片：按钮写"下载 PNG"就必须真下载 PNG（不是把 SVG 改名）
+    import os as _os
+    _dl = os.path.abspath("tmp/dl")
+    _os.makedirs(_dl, exist_ok=True)
+    _ctx = b.new_context(viewport={"width":1440,"height":900}, accept_downloads=True)
+    dp = _ctx.new_page()
+    derr=[]; dp.on("pageerror", lambda e: derr.append(str(e)))
+    dp.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}card');")
+    dp.goto(BASE+"/"); dp.wait_for_timeout(10000)
+    dp.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}card'}},body:'{{}}'}})")
+    dp.wait_for_timeout(1500)
+    dp.evaluate("restoreFromServer()"); dp.wait_for_timeout(1500)
+    dp.click("#btnCard"); dp.wait_for_timeout(2000)
+    try:
+        with dp.expect_download(timeout=20000) as _di:
+            dp.click("#cardDownload")
+        _d = _di.value
+        _p = os.path.join(_dl, _d.suggested_filename)
+        _d.save_as(_p)
+        _sig = open(_p,"rb").read(8).hex()
+        chk("名片下载真 PNG", _d.suggested_filename.endswith(".png") and _sig=="89504e470d0a1a0a",
+            f"{_d.suggested_filename} · 签名 {_sig[:16]}")
+    except Exception as _e:
+        chk("名片下载真 PNG", False, str(_e)[:60])
+    chk("名片零 JS 错误", len(derr)==0, f"{len(derr)} 个")
     b.close()
 
 print("=" * 62)

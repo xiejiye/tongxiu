@@ -3625,13 +3625,33 @@ async function openCognitionCard(){
   const plain=`【我的认知名片】${level} · ${skills}项技能/${arts}篇深读
 枢纽技能：${hub1.skill}（连接${hub1.cross}个领域）
 平均留存${pct}% · ${due}项待复习 · 还挂着一个没想通的问题`;
-  document.getElementById('cardDownload').onclick=()=>{
+  document.getElementById('cardDownload').onclick=async()=>{
+    // 按钮写着"下载 PNG"就必须真给 PNG——SVG 有些平台不认，发不出去。
+    // 用 canvas 栅格化：SVG → Blob URL → Image → Canvas → toBlob(PNG)。
     const s=art.querySelector('svg');
-    const xml=new XMLSerializer().serializeToString(s);
-    const blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob); a.download='我的认知名片.svg';
-    a.click(); URL.revokeObjectURL(a.href);
+    if(!s) return;
+    let svgXml=new XMLSerializer().serializeToString(s);
+    // SVG 必须自带 xmlns 才能作为独立图片加载（内联时浏览器会自动补，序列化后不会）
+    if(!svgXml.includes('xmlns=')) svgXml=svgXml.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+    try{
+      const url=URL.createObjectURL(new Blob([svgXml],{type:'image/svg+xml;charset=utf-8'}));
+      const img=new Image();
+      await new Promise((res,rej)=>{ img.onload=res; img.onerror=rej; img.src=url; });
+      const cv=document.createElement('canvas');
+      cv.width=1040; cv.height=1360;   // 2x 高清，发知乎/微信不糊
+      const ctx=cv.getContext('2d');
+      ctx.drawImage(img,0,0,cv.width,cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(function(blob){
+        if(!blob){ note.textContent='PNG 生成失败，请重试'; return; }
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob); a.download='我的认知名片.png';
+        a.click(); URL.revokeObjectURL(a.href);
+        note.textContent='PNG 已下载（2x 高清）✓';
+      },'image/png');
+    }catch(e){
+      note.textContent='PNG 生成失败：'+String(e.message||e).slice(0,40);
+    }
   };
   document.getElementById('cardCopy').onclick=async()=>{
     try{ await navigator.clipboard.writeText(plain); note.textContent='文案已复制 ✓'; }
