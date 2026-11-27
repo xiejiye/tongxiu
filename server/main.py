@@ -1111,6 +1111,21 @@ async def ladder_depth(body: Dict):
     prior = [it.get("skill") for it in (SESSION.get("learned") or [])
              if it.get("skill")][:5]
 
+    # ★ 关键：把**同一话题前几层实际写过的 insight** 传给模型
+    # 之前只传技能名（"以教促学"），模型根本不知道上一层讲了什么，
+    # 于是每层都在盲写 —— 实测 L4 的机制又绕回 L2 的「暴露盲点」，
+    # 用户读完会觉得"你说要更深，结果没更深"。这是最伤沉浸的缺陷。
+    _same_topic = [
+        it for it in (SESSION.get("learned") or [])
+        if it.get("topic") == topic and it.get("insight")
+        and int(it.get("layer") or 0) < layer
+    ]
+    _same_topic.sort(key=lambda x: int(x.get("layer") or 0))
+    if _same_topic:
+        prior = [f"第{it['layer']}层已讲过：{it['insight']}" for it in _same_topic[-2:]] + list(prior)
+    else:
+        prior = prior
+
     r = await engine_depth_read(topic, layer, prior, backend=(body.get("backend") or "auto"))
     if not r.get("insight"):
         return {"ok": False, "error": "模型没给出内容，稍后再试", "layer": layer}
@@ -1119,6 +1134,9 @@ async def ladder_depth(body: Dict):
     learned = SESSION.setdefault("learned", [])
     learned.append({
         "topic": topic, "layer": layer, "one_line": r.get("one_line", ""),
+        # 存 insight：下一层要拿它当 prior，避免"又讲一遍上一层的机制"
+        "insight": (r.get("insight") or "")[:600],
+        "hook": (r.get("hook") or "")[:300],
         "at": _time.time(),
     })
     SESSION["learned"] = learned[-80:]

@@ -55,25 +55,41 @@ DEPTH_LAYERS = {
     1: {
         "key": "phenomenon",
         "name": "现象层",
-        "desc": "发生了什么",
+        "desc": "发生了什么——具体是哪个动作在起作用",
+        "focus": ("描述层面。只回答「到底哪个动作带来了差别」。"
+                  "不要解释机制，不要谈系统，不要谈前提。"
+                  "要让读者说：哦，原来起作用的是这个动作。"),
         "hook": "大多数人停在这里",
     },
     2: {
         "key": "mechanism",
         "name": "机制层",
-        "desc": "为什么会这样",
+        "desc": "为什么会这样——这个动作通过什么通道生效",
+        "focus": ("因果层面。回答「为什么这个动作会有效，中间发生了什么」。"
+                  "要给出可命名的通道/环节/链条。"
+                  "禁止再描述动作本身，禁止谈社会结构。"
+                  "要让读者说：原来如此。"),
         "hook": "往下挖一层，就能看见别人看不见的东西",
     },
     3: {
         "key": "structure",
         "name": "结构层",
-        "desc": "它在更大的系统里处于什么位置",
+        "desc": "它在更大的系统里处于什么位置——谁因此获得或失去什么",
+        "focus": ("位置层面。回答「这件事嵌在什么系统里，这个位置带来什么"
+                  "权力、代价、筛选或关系变化」。要谈到人与人之间的关系、"
+                  "标准由谁定、谁被排除。"
+                  "禁止再讲因果链条，禁止讲抽象前提。"
+                  "要让读者说：串起来了，原来它不只是个技巧。"),
         "hook": "这一层开始，你会开始用不同的眼光看别的领域",
     },
     4: {
         "key": "paradigm",
         "name": "范式层",
-        "desc": "如果这条成立，什么旧认知必须被推翻",
+        "desc": "如果这条成立，什么旧认知必须被推翻——你原来信的前提错在哪",
+        "focus": ("前提层面。要指名一个具体的旧前提（不是「想得太浅」这种空话），"
+                  "说明它为什么不成立，以及换掉它之后看世界的方式有什么不同。"
+                  "禁止再描述动作、禁止再讲因果、禁止再谈系统位置。"
+                  "要让读者说：我原来的整个理解方式错了。"),
         "hook": "到了这里，你回头会发现自己原来想得太浅",
     },
 }
@@ -125,7 +141,21 @@ def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None
     lay = DEPTH_LAYERS[layer]
     prior = ""
     if prior_knowledge:
-        prior = f"\n\n这个读者已经知道：{'、'.join(prior_knowledge[:5])}"
+        _lines = []
+        for p in prior_knowledge[:5]:
+            p = str(p or "").strip()
+            if not p:
+                continue
+            # 带「第N层已讲过」标记的是上层实际内容，要显式禁止重复
+            if p.startswith("第") and "层已讲过" in p:
+                _lines.append("· " + p)
+            else:
+                _lines.append("· 读者已掌握：" + p)
+        if _lines:
+            prior = (chr(10) + chr(10) + "【已经讲过的内容 —— 不要再讲一遍】" + chr(10)
+                     + chr(10).join(_lines) + chr(10)
+                     + "★ 这一层必须比上面更深，不能换句话重复上面的机制。"
+                     + "如果这一层讲的东西，读者读完上面几层已经能推出来，说明你写浅了。")
 
     _hon = HONESTY_RULES.get(layer, ("", ""))
     _hon_txt = ""
@@ -133,7 +163,10 @@ def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None
         _hon_txt = (chr(10) + chr(10) + "【诚实性硬要求】" + chr(10)
                     + "· " + _hon[0] + chr(10) + "· " + _hon[1])
 
-    return f"""你要为话题「{topic}」写第 {layer} 层解读：{lay['name']}——{lay['desc']}。{prior}{_hon_txt}
+    return f"""你要为话题「{topic}」写第 {layer} 层解读：{lay['name']}——{lay['desc']}。
+
+【这一层只负责这一个维度】
+{lay.get('focus','')}{prior}{_hon_txt}
 
 【硬性要求】
 1. 开头必须指出「只看到上一层的人，会漏掉什么」——这是认知失调的触发器
@@ -141,6 +174,10 @@ def build_depth_prompt(topic: str, layer: int, prior_knowledge: List[str] = None
 3. 结尾留一个钩子：暗示下一层会推翻什么，但不剧透答案
 4. 300-450 字，中文，不用「首先其次最后」这种作文腔
 5. 禁止：空洞的排比、励志口号、AI 腔的「让我们来看看」
+6. ★ 人称：全程对「你」说话（第二人称）。不要出现「他/她/用户/读者」
+   —— 这篇是写给正在读的人本人，不是写给第三方看的分析报告。
+   反例：「他会把费曼法看成…」（错，像在评价别人）
+   正例：「你会把费曼法看成…」（对）
 
 【这一层的爽点】
 {lay['hook']}
