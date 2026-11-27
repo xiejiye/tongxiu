@@ -185,6 +185,20 @@ def main():
             check("正文对比度达标", contrast["ratio"] >= 4.5,
                   f"{contrast['ratio']}:1 (WCAG AA 需 ≥4.5)")
 
+        # ---------- 8.5 CSS 变量完整性（静默失效的一类）----------
+        # 实测踩过：--primary / --fg 两处引用但从未定义。
+        # var() 引用不存在的变量 → 整条声明作废 → 按钮变透明、文字变继承色，
+        # 浏览器 Console 一条警告都没有。这类 bug 只能静态扫。
+        _html_src = open("web/index.html", encoding="utf-8").read()
+        import re as _re
+        _defined = set(_re.findall(r"(--[a-z0-9-]+)\s*:", _html_src))
+        _used = set(_re.findall(r"var\((--[a-z0-9-]+)", _html_src))
+        _skip = {"--x","--y","--i","--d","--k","--p","--r","--c","--h",
+                 "--w","--s","--n","--j","--a","--b","--t","--v"}
+        _missing = sorted(_used - _defined - _skip)
+        check("CSS 变量无悬空引用", not _missing,
+              f"{len(_used)} 个引用全部有定义" if not _missing else f"悬空: {_missing}")
+
         # ---------- 9. 次要文字对比度（常被忽略的一类）----------
         # 实测教训：--faint 原来是 #5b6480，对深色底只有 3.35:1——看起来"高级灰"，
         # 实际读不清。评委不会说"对比度不足"，只会觉得"有些字看不清"。

@@ -122,20 +122,26 @@ def main():
         t0 = time.time()
         pg.click("#ladderGo")
         depth = ""
+        # ★ 判据修正（2026-11-27）：原来靠「漏掉/失调」两个关键词判断，但
+        #   (a) 「你之前漏掉的」是 CSS ::before 伪元素，inner_text() 抓不到
+        #   (b) 模型措辞会变（这次用「会以为…但真正起作用的不是…」），关键词法空等到超时
+        #   正确答案：检查结构化元素——.depth-upset 必须存在，.depth-insight 必须够长
         for _ in range(40):
-            pg.wait_for_timeout(2000)
+            pg.wait_for_timeout(1500)
             try:
                 depth = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            # 必须先排除等待态：进度文案里也有「漏掉」二字（「正在找你上一层漏掉了什么」）
             if depth and "⟳" in depth:
                 continue
-            if depth and ("漏掉" in depth or "失调" in depth) and len(depth) > 150:
+            has_upset = pg.locator("#depthBody .depth-upset").count() > 0
+            if has_upset and len(depth) > 150:
                 break
         cost = time.time() - t0
-        ok = ("漏掉" in depth or "失调" in depth) and len(depth) > 150
-        step("深度解读有认知失调", ok, cost, depth.replace(chr(10), " ")[:80])
+        has_upset = pg.locator("#depthBody .depth-upset").count() > 0
+        ok = has_upset and len(depth) > 150
+        step("深度解读有认知失调", ok, cost,
+             f"失调块={'有' if has_upset else '无'} · {len(depth)}字 · " + depth.replace(chr(10), " ")[:60])
         if cost > 45:
             issue(f"深度解读 {cost:.0f}s，超过 45s 人会走神")
         pg.evaluate("document.getElementById('depthClose').click()")
@@ -205,13 +211,13 @@ def main():
             pg.locator(".ext-card").first.click()
             deep = ""
             for _ in range(40):
-                pg.wait_for_timeout(2000)
+                pg.wait_for_timeout(1500)
                 try:
                     deep = pg.locator("#depthBody").inner_text()
                 except Exception:
                     continue
-                # 判定：正文完整（含洞察 + 足够长）就停
-                if deep and "⟳" not in deep and "漏掉" in deep and len(deep) > 150:
+                # 同步 4：靠结构化元素判断，不靠易变关键词
+                if deep and "⟳" not in deep and len(deep) > 150                         and pg.locator("#depthBody .depth-upset").count() > 0:
                     break
             # 稳定后再读一次：避免读到渲染中的半成品
             pg.wait_for_timeout(600)
@@ -220,8 +226,10 @@ def main():
             except Exception:
                 pass
             cost = time.time() - t0
-            ok = ("漏掉" in deep) and len(deep) > 150
-            step("点延伸能读到高维解读", ok, cost, deep.replace(chr(10), " ")[:70])
+            has_up = pg.locator("#depthBody .depth-upset").count() > 0
+            ok = has_up and len(deep) > 150
+            step("点延伸能读到高维解读", ok, cost,
+                 f"失调块={'有' if has_up else '无'} · {len(deep)}字 · " + deep.replace(chr(10), " ")[:55])
             if cost > 45:
                 issue(f"延伸解读 {cost:.0f}s，超过 45s")
             pg.evaluate("document.getElementById('depthClose').click()")

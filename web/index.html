@@ -9,7 +9,7 @@
   --bg:#080b14;--bg2:#0c1120;
   --panel:rgba(255,255,255,.045);--panel-strong:rgba(255,255,255,.075);
   --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.16);
-  --text:#eef1f8;--dim:#8a93ad;--faint:#7c86a3;  /* faint 从 #5b6480 提亮：原对比度 3.35 不达 WCAG AA */
+  --text:#eef1f8;--dim:#8a93ad;--faint:#7c86a3;--fg:var(--text);  /* 历史遗留别名，12 处引用 */  /* faint 从 #5b6480 提亮：原对比度 3.35 不达 WCAG AA */
   --glow1:rgba(93,120,255,.20);--glow2:rgba(34,211,238,.12);
   --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
@@ -480,9 +480,32 @@ body{
 
 /* 深度解读弹窗 */
 .depth-card{display:flex;flex-direction:column;gap:0}
+.depth-actions{display:flex;gap:9px;margin-top:14px;padding-top:12px;
+  border-top:1px solid var(--line);flex-shrink:0}
+.depth-actions:empty{display:none}
+.depth-actions .ladder-go{flex:1;margin:0;font-size:13px;padding:11px 14px}
+/* 注意：本站没有 --primary 变量（只有 --p1/--p2/--pgrad），
+   用不存在的变量会让整条 background 声明失效 → 按钮变透明看不见 */
+.depth-actions .act-main{background:var(--pgrad);
+  color:#0b0f19;font-weight:650;border:0;flex:1.25;
+  box-shadow:0 4px 16px color-mix(in srgb,var(--p1) 30%,transparent)}
+.depth-actions .act-main:hover{filter:brightness(1.08)}
+.depth-actions .act-ghost{background:transparent;color:var(--dim);
+  border:1px solid var(--line);flex:1}
+.depth-actions .act-ghost:hover{color:var(--text);border-color:var(--dim)}
 .depth-layer{display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:1.5px;color:var(--amber);margin-bottom:12px}
 .depth-upset{padding:13px 15px 14px;border-radius:12px;background:color-mix(in srgb,var(--red) 10%,transparent);border-left:2px solid var(--red);font-size:13px;line-height:1.75;color:var(--text);margin-bottom:15px}
 .depth-upset::before{content:"你之前漏掉的";display:block;font-size:10.5px;letter-spacing:1px;color:var(--red);margin-bottom:7px;opacity:.85;letter-spacing:1.5px}
+.depth-upset-split{padding:13px 15px 14px;display:flex;flex-direction:column}
+.depth-upset-split::before{content:none}
+.upset-row{display:flex;flex-direction:column;gap:5px}
+.upset-tag{font-size:9.5px;letter-spacing:1.4px;font-weight:600}
+.upset-tag.old{color:var(--faint)}
+.upset-tag.neu{color:var(--red)}
+.upset-old{font-size:12.5px;line-height:1.7;color:var(--faint);
+  text-decoration:line-through;text-decoration-thickness:1px}
+.upset-arrow{font-size:12px;color:var(--red);opacity:.55;margin:7px 0;line-height:1}
+.upset-new{font-size:13.5px;line-height:1.8;color:var(--text)}
 .depth-insight{font-size:14px;line-height:1.85;color:var(--text);margin-bottom:13px}
 .depth-evidence{font-size:12.5px;line-height:1.75;color:var(--dim);padding:10px 12px;border-radius:12px;background:var(--panel);border:1px dashed var(--line);margin-bottom:13px}
 .depth-oneline{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--p1) 12%,transparent);border:1px solid color-mix(in srgb,var(--p1) 28%,transparent);font-size:13.5px;font-weight:600;line-height:1.6;margin-bottom:13px}
@@ -657,6 +680,10 @@ body{
 .bp-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden;margin-bottom:6px}
 .bp-bar i{display:block;height:100%;border-radius:2px;transition:width .7s cubic-bezier(.2,0,0,1)}
 .bp-how{font-size:10px;color:var(--faint);opacity:.8}
+.badge-locked{margin-top:11px;padding:9px 12px;border-radius:9px;
+  background:rgba(255,255,255,.02);border:1px dashed var(--line);
+  font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.badge-locked span{font-size:10px;color:var(--faint)}
 .badge-note{margin-top:15px;padding:11px 13px;border-radius:12px;
   background:rgba(255,255,255,.025);border:1px dashed var(--line);
   font-size:10.5px;line-height:1.65;color:var(--faint)}
@@ -1024,8 +1051,11 @@ body{
   <div class="gcard" style="width:min(680px,94vw);max-width:min(680px,94vw)">
     <div class="gcard-inner" style="text-align:left;padding:24px 26px 20px">
       <div class="gcard-ribbon" id="depthRibbon">DEEPER · 再往下一层</div>
-      <div id="depthBody" style="max-height:64vh;overflow-y:auto;overflow-x:hidden;padding-right:6px"></div>
-      <button class="gcard-btn" id="depthClose" style="margin-top:14px">收下</button>
+      <div id="depthBody" style="max-height:58vh;overflow-y:auto;overflow-x:hidden;padding-right:6px"></div>
+      <!-- ★ 主行动区固定在底部：内容再长也不用滚动才找得到「再深一层」
+           实测教训：678px 内容塞进 576px 视野，按钮掉到滚动区外，评委看不到下一步 -->
+      <div id="depthActions" class="depth-actions"></div>
+      <button class="gcard-btn" id="depthClose" style="margin-top:10px">收下</button>
     </div>
   </div>
 </div>
@@ -1384,6 +1414,36 @@ function addSkillNode(name){
 const $ = s => document.querySelector(s);
 const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
+// ★ 认知失调的「冲击力」视觉化
+// 模型的 upset 通常是「你以为…但真正…」的转折结构。单段文字读起来只是"解释"，
+// 拆成「旧理解划掉 → 新理解点亮」才有"我原来想错了"的那一下冲击。
+const _TURN = ["但真正", "但其实", "但真正的", "真正起作用的不是", "却没有", "却没注意到",
+  "然而", "其实不是", "而真正", "真正的"];
+function splitUpset(t){
+  if (!t || t.length < 20) return null;
+  let best = -1, bestW = "";
+  for (const w of _TURN){
+    const i = t.indexOf(w);
+    // 转折点不能太靠前（"旧理解"会只剩几个字），也不能太靠后
+    if (i > 12 && i < t.length - 18 && (best < 0 || i < best)) { best = i; bestW = w; }
+  }
+  if (best < 0) return null;
+  const oldPart = t.slice(0, best).replace(/[，,。；;]$/, "");
+  const newPart = t.slice(best);
+  if (oldPart.length < 12 || newPart.length < 15) return null;
+  return {old: oldPart, neu: newPart};
+}
+function renderUpset(t){
+  const sp = splitUpset(t);
+  if (!sp) return `<div class="depth-upset">${esc(t)}</div>`;
+  return `<div class="depth-upset depth-upset-split">
+    <div class="upset-row"><span class="upset-tag old">你原来的理解</span>
+      <span class="upset-old">${esc(sp.old)}</span></div>
+    <div class="upset-arrow">↓</div>
+    <div class="upset-row"><span class="upset-tag neu">实际发生的是</span>
+      <span class="upset-new">${esc(sp.neu)}</span></div>
+  </div>`;
+}
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const now = ()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 
@@ -2367,6 +2427,8 @@ async function openDepth(layer) {
     if(!el_ || _di >= _ds.length){ clearInterval(_dt); return; }
     el_.textContent = _ds[_di];
   }, 8000);
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2376,7 +2438,7 @@ async function openDepth(layer) {
 
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">第 ${d.layer} 层 · ${d.layer_name} · ${d.pleasure ? d.pleasure.label : ''}</div>
-      <div class="depth-upset">${esc(d.upset)}</div>
+      ${renderUpset(d.upset)}
       <div class="depth-insight">${esc(d.insight)}</div>
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
@@ -2385,11 +2447,18 @@ async function openDepth(layer) {
         <span class="honest-tag">${d.basis === 'grounded' ? '有据' : '推演'}</span>
         ${d.caveat ? `<span class="honest-caveat">${esc(d.caveat)}</span>` : '<span class="honest-caveat">这是一条解释框架，不是定论</span>'}
       </div>` : ''}
-      <div style="display:flex;gap:9px;margin-top:15px">
-        <button class="ladder-go" id="dExt" style="flex:1">看延伸方向</button>
-        ${d.layer < 4 ? `<button class="ladder-go" id="dNext" style="flex:1;background:var(--panel-strong);color:var(--text)">再深一层</button>` : ''}
-      </div>
     </div>`;
+
+    // 主行动按钮渲染到固定区（不在滚动内容里）
+    const _acts = document.getElementById('depthActions');
+    if (_acts) {
+      // 主次：再深一层是主行动（实心），看延伸是次行动（描边）——
+      // 两个同权重的实心按钮会让用户犹豫"该点哪个"，沉迷机制最怕这一下犹豫
+      _acts.innerHTML = `<button class="ladder-go act-ghost" id="dExt">看延伸方向</button>` +
+        (d.layer < 4
+          ? `<button class="ladder-go act-main" id="dNext">再深一层 →</button>`
+          : `<button class="ladder-go act-main" id="dExtOnly">看延伸方向 →</button>`);
+    }
 
     if (d.ladder) {
       LADDER = Object.assign(LADDER || {}, d.ladder);
@@ -2400,6 +2469,8 @@ async function openDepth(layer) {
     if (dNext) dNext.onclick = () => openDepth(Math.min(4, (d.layer || 1) + 1));
     const dExt = document.getElementById('dExt');
     if (dExt) dExt.onclick = () => openExtensions((d.layer || 1) + 1);
+    const dExtOnly = document.getElementById('dExtOnly');
+    if (dExtOnly) dExtOnly.onclick = () => openExtensions((d.layer || 1) + 1);
     // 新钩子可能进了队列，刷新侧栏计数
     try { loadOpenLoops(); } catch(e) {}
   } catch (e) {
@@ -2430,6 +2501,8 @@ async function openExtensions(toLayer) {
     <div class="depth-layer">延伸方向 ⟳ 正在找「你没想到的角度」…</div>
     <div class="depth-insight" style="color:var(--dim)">不推荐同温层。只推能推翻你的。</div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2481,6 +2554,8 @@ async function openDepthForTopic(topic, layer) {
     <div class="depth-insight" style="color:var(--dim)">这是你刚选的那一层。往下挖。</div>
     <div class="wait-bar"><i></i></div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2515,7 +2590,7 @@ async function openDepthForTopic(topic, layer) {
     if (!d.ok) throw new Error(d.error || '生成失败');
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">${esc(topic)} · 第 ${d.layer} 层 ${esc(d.layer_name || '')}</div>
-      <div class="depth-upset">${esc(d.upset)}</div>
+      ${renderUpset(d.upset)}
       <div class="depth-insight">${esc(d.insight)}</div>
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
@@ -2576,6 +2651,8 @@ async function showInsightChain() {
     <div class="depth-insight" style="color:var(--dim)">不找主题相似。找抽掉表层后骨架相同的那条。</div>
     <div class="wait-bar"><i></i></div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2636,6 +2713,8 @@ async function showInsightGaps() {
     <div class="depth-insight" style="color:var(--dim)">找到的是「你以为懂了但缺一块」，不是「你还没学过」。</div>
     <div class="wait-bar"><i></i></div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2729,6 +2808,8 @@ async function showGrowth() {
     <div class="depth-layer">⟳ 正在整理你的思想史…</div>
     <div class="depth-insight" style="color:var(--dim)">不是奖励。是证据。</div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2817,6 +2898,8 @@ async function showBadges() {
     <div class="depth-layer">⟳ 正在核对你的思维方式…</div>
     <div class="depth-insight" style="color:var(--dim)">不是「你做了多少」，是「你怎么想」。</div>
   </div>`;
+  const _actBox = document.getElementById('depthActions');
+  if (_actBox) _actBox.innerHTML = '';   // 每次打开先清空，避免上一次的按钮残留
   ov.classList.add('show');
   document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
 
@@ -2868,6 +2951,11 @@ async function showBadges() {
       html += '</div>';
     }
 
+    // 「还没开始」折叠成一行，不占主视觉——它是"未开始"不是"差一点"
+    if (d.not_started_count > 0) {
+      html += `<div class="badge-locked">还有 ${d.not_started_count} 种思维方式等你解锁
+        <span>（读更多层、跨更多领域会长出来）</span></div>`;
+    }
     html += `<div class="badge-note">这些徽章的判据全部来自你的真实行为——
       读过哪几层、跨过几个领域、主动查过几次自己的盲区。刷不出来。</div>`;
     html += '</div>';

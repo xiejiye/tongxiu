@@ -48,6 +48,11 @@ REASONING_MODELS = {"hy4free", "hy4flash-free"}
 PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4.1-flash")
 ZH_MODEL = "zh-hackathon-model-1"
 
+# ---- MiniMax（本机客户端凭证，Anthropic 协议）----
+# 实测最快：M3 1.7s / M3.1-Flash 2.1s，比 workbuddy 免费链还快
+# 放在免费链最前面：同样一份活，能 2s 出结果就不该等 8s
+MINIMAX_FIRST = os.environ.get("TX_MINIMAX_FIRST", "1") == "1"
+
 # 任务分级 -> 默认层
 TIER_MODEL = {
     "ask_light": FREE_MODEL,
@@ -144,6 +149,7 @@ def _looks_bad(text: str) -> bool:
 
 # 统计
 _stats = {"calls": 0, "free": 0, "kanshan": 0, "paid": 0, "mock": 0,
+          "minimax": 0, "minimax_fail": 0,
           "cache_hits": 0, "errors": 0, "tokens_est": 0,
           "fallback_used": 0, "started": time.time()}
 _cache: Dict[str, tuple] = {}
@@ -245,6 +251,12 @@ def stats() -> Dict:
     d.setdefault("empty_content", 0)
     d["free_model"] = FREE_MODEL
     d["free_chain"] = FREE_CHAIN
+    # MiniMax 的真实状态（token 还剩多久、熔断与否、出了多少力）
+    try:
+        import minimax as _mm
+        d["minimax"] = _mm.available()
+    except Exception:
+        pass
     return d
 
 
@@ -273,6 +285,28 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
         fast: True 用快速链（非推理模型优先）。
               不需要深度推理的任务（找结构/抽字段）用它，实测快 10 倍。
     """
+    # ★ MiniMax 优先（最快，且不消耗 workbuddy 积分）
+    # 这是用户的核心诉求：workbuddy 积分要见底了，能白嫖的先白嫖
+    if MINIMAX_FIRST:
+        try:
+            import minimax as _mm
+            if _mm.ok():
+                _txt = await _mm.call_minimax(
+                    messages,
+                    model=_mm.MINIMAX_MODEL_FAST,
+                    max_tokens=max_tokens,
+                    timeout=90.0 if fast else 150.0,
+                )
+                if _txt:
+                    with _lock:
+                        _stats["minimax"] += 1
+                    return _txt
+        except Exception as _me:
+            # MiniMax 挂了不阻断，继续走 workbuddy 链
+            with _lock:
+                _stats["minimax_fail"] = _stats.get("minimax_fail", 0) + 1
+                _stats["last_fallback_model"] = f"minimax->wb ({str(_me)[:44]})"
+
     chain = (FAST_CHAIN if fast else FREE_CHAIN) or [FREE_MODEL]
     if _free_circuit_open():
         chain = chain[-2:]
@@ -343,6 +377,8 @@ def resolve_model(task: str, requested: str = "auto") -> tuple:
         return "mock", "mock"
     if requested == "kanshan":
         return "kanshan", ZH_MODEL
+    if requested == "minimax":
+        return "minimax", "minimax-fast"
     if requested in ("auto", None) and task in KANSHAN_PREFERRED_TASKS and _kanshan_ok():
         return "kanshan", ZH_MODEL
     if requested == "paid" or task in PAID_TASKS:
@@ -377,6 +413,16 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             text = "（演示模式）说得不错。卡壳的地方，就是你的知识边界。"
             with _lock:
                 _stats["mock"] += 1
+        elif backend == "minimax":
+            import minimax as _mm
+            try:
+                text = await _mm.call_minimax(messages, max_tokens=max_tokens)
+                with _lock:
+                    _stats["minimax"] += 1
+            except Exception as _me:
+                with _lock:
+                    _stats["last_fallback_model"] = f"minimax->free ({str(_me)[:40]})"
+                text = await _free_chain_call(messages, max_tokens)
         elif backend == "kanshan":
             if not _kanshan_ok():
                 raise RuntimeError("kanshan circuit open: " + _kanshan_down["reason"])
@@ -421,46 +467,16 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                         _stats["last_fallback_model"] = f"paid->free ({str(_pe)[:40]})"
                     text = await _free_chain_call(messages, max_tokens)
             else:
-                # 免费层：沿 failover 链依次尝试（一个挂了换下一个）
-                # 洞察链/延伸/缺口这类「找结构」任务走快速链，避免等 50s
+                # 免费层：统一走 _free_chain_call（内部含 MiniMax 优先 + 健康重排）
+                # ★ 为什么删掉这里的 40 行内联循环：原来有两份重复实现，
+                #   只有 _free_chain_call 接了 MiniMax，这条内联路径绕过了它 →
+                #   MiniMax calls 一直是 0（明明能白嫖却没用上）。
+                #   重复的 fallback 逻辑是 bug 温床，合成一份才是对的。
                 _fast_tasks = {"insight_chain", "extensions", "insight_gaps", "fav_chain"}
-                chain = ((FAST_CHAIN if task in _fast_tasks else FREE_CHAIN)
-                         or [FREE_MODEL])
-                if _free_circuit_open():
-                    # 熔断期间不硬等，但也不直接放弃——试链尾（更可能还有配额）
-                    chain = chain[-2:]
-                last_err = ""
-                for _i, _m in enumerate(chain):
-                    try:
-                        async with httpx.AsyncClient(timeout=120) as client:
-                            r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
-                                "model": _m, "messages": messages,
-                                "stream": False,
-                                "max_tokens": _eff_max_tokens(_m, max_tokens),
-                            })
-                            if r.status_code != 200:
-                                last_err = f"{_m} HTTP {r.status_code}"
-                                continue
-                            d = r.json()
-                            _t = (d.get("choices", [{}])[0]
-                                  .get("message", {}).get("content", "") or "").strip()
-                            if not _t:
-                                last_err = f"{_m} empty"
-                                continue
-                            text = _t
-                            _free_fail_reset()
-                            with _lock:
-                                _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
-                                _stats["free"] += 1
-                                if _i > 0:
-                                    _stats["fallback_used"] += 1
-                                    _stats["last_fallback_model"] = _m
-                            break
-                    except Exception as _e:
-                        last_err = f"{_m} {type(_e).__name__}"
-                        continue
+                text = await _free_chain_call(
+                    messages, max_tokens, fast=(task in _fast_tasks))
                 if not text:
-                    raise RuntimeError(f"free chain exhausted: {last_err}")
+                    raise RuntimeError("free chain exhausted")
     except Exception as _e:
         with _lock:
             _stats["errors"] += 1

@@ -207,12 +207,18 @@ def compute_badges(session_data: Dict) -> Dict:
 
     # 排个序：稀有度高的在前
     order = {"legend": 0, "epic": 1, "rare": 2, "common": 3}
+    # 「差一点」只显示有进展的（current > 0）——0/3 那种不该占位，
+    # 它是「还没开始」不是「差一点」，混在一起会稀释真正的临近感
+    started = [p for p in progress if p.get("current", 0) > 0]
+    not_started_n = len(progress) - len(started)
+
     earned.sort(key=lambda x: order.get(x["rarity"], 9))
-    progress.sort(key=lambda x: -x.get("pct", 0))
+    started.sort(key=lambda x: -x.get("pct", 0))
 
     return {
         "earned": earned,
-        "progress": progress[:4],
+        "progress": started[:4],
+        "not_started_count": not_started_n,
         "total": len(earned),
         "all_total": len(BADGES),
     }

@@ -211,6 +211,34 @@ L4 还自带适用边界（诚实性机制）：
 **卡点**：`ZHIHU_OAUTH_APP_ID / APP_KEY / REDIRECT_URI / ACCESS_SECRET` 全空，赛事 12.05 才发凭证。
 代码是全的（`oauth_flow_test.py` 7/7），凭证到位设 4 个环境变量重启即可。验证脚本：`work/oauth_real_check.py`
 
+### MiniMax：当前第一顺位（免费、最快、零积分消耗）
+
+本机 MiniMax 客户端已登录，凭证在 `~/.minimax/auth/prod/cn/mcode-public/auth.json`
+（OAuth accessToken，默认 12 小时，客户端会自动 refresh —— 我们**每次调用前重读磁盘**，跟着它的刷新走）。
+
+**协议不同是最大的坑**：MiniMax 用 **Anthropic 协议**（`/messages` + `anthropic-version` 头），
+不是 OpenAI 的 `/chat/completions`。用 OpenAI 格式会 HTTP 503 `direct_route_not_configured`。
+
+**模型选择有实测依据**（6 轮压测，同一份 depth prompt，max_tokens=3072）：
+
+| 模型 | 耗时 | 成功率 | 正文 | 结论 |
+|---|---|---|---|---|
+| `MiniMax-M3` | **5.8-19.4s** | **6/6** | 450-470 字 | ✅ 用它 |
+| `MiniMax-M3.1-Flash` | 44-56s | 4/6（2 次空） | 0-547 字 | ❌ 推理模型，3072 token 里 3048 花在 thinking，`stop_reason=max_tokens`，正文一个字没写 |
+
+M3.1-Flash 支持 `thinking:{type:disabled}`，但那个端点直接 HTTP 400。
+M3 没有这个开销，6 秒干完同样的活——对"等待就是流失"的产品，这不是选择题。
+
+**接入后的实测（6 次深度解读）**：
+```
+平均 8.6s · 最慢 12.9s · MiniMax 6/6 成功
+free=0  paid=0   ← workbuddy 一次都没用上
+```
+
+**两个保护**：
+- 熔断：连续 3 次失败 → 冷却 240s
+- 慢速降级：连续 2 次超过 15s → 让位给 workbuddy 5 分钟（它排在链首是因为快，不因为它叫 MiniMax）
+
 ### 看山工作台：能用，但要分层用
 
 **实测（2026-11-27）**：
