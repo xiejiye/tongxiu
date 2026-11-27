@@ -676,6 +676,36 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .mm-tool.wide{padding:5px 13px}
 .mm-tools-sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 
+/* ===== 升级礼物 ===== */
+.gift-wrap{display:flex;flex-direction:column;gap:5px;margin-bottom:7px}
+.gift-mini{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:8px;
+  background:rgba(255,255,255,.025);border:1px solid var(--line);font-size:11.5px;
+  color:var(--text);line-height:1.4}
+.gift-mini .g-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.gift-mini .g-t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gift-mini .g-new{font-size:9px;padding:1px 5px;border-radius:5px;
+  background:color-mix(in srgb,var(--p1) 22%,transparent);color:var(--p1);flex-shrink:0}
+.gift-mini.locked{opacity:.45}
+.gift-open{margin-top:0}
+/* 礼物弹窗卡片 */
+.gift-card{padding:15px 16px;border-radius:12px;background:rgba(255,255,255,.03);
+  border:1px solid var(--line);margin-bottom:11px;position:relative;overflow:hidden}
+/* 色条：left:0 + overflow:hidden + border-radius 会把它裁成看不见，
+   改成 3px 宽并从圆角内侧起（top/bottom 各留 1px 让圆角自然过渡） */
+.gift-card::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:3px;
+  background:var(--gc,var(--p1));border-radius:3px 0 0 3px}
+.gift-card .gc-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.gift-card .gc-lv{font-size:10px;letter-spacing:1.2px;color:var(--faint)}
+.gift-card .gc-type{font-size:9.5px;padding:2px 7px;border-radius:5px;
+  background:color-mix(in srgb,var(--gc,var(--p1)) 18%,transparent);color:var(--gc,var(--p1))}
+.gift-card h4{font-size:13.5px;margin-bottom:7px;color:var(--text);font-weight:600}
+.gift-card .gc-body{font-size:12.5px;line-height:1.75;color:var(--dim);margin-bottom:9px}
+.gift-card .gc-how{font-size:11.5px;line-height:1.6;color:var(--text);
+  padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03)}
+.gift-card .gc-how::before{content:"现在就能做：";color:var(--amber);font-size:10px;
+  letter-spacing:1px;display:block;margin-bottom:3px}
+.gift-card.locked-gift{opacity:.5}
+
 /* ===== 认知徽章：奖励思维方式 ===== */
 .badge-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:6px}
 .badge-card{display:flex;gap:10px;padding:12px 13px;border-radius:12px;
@@ -768,7 +798,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 #cards .skillcard .t{display:-webkit-box;-webkit-line-clamp:2;
   -webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
 #learnLog{max-height:104px;overflow-y:auto;padding-right:4px}
-#memPanel{max-height:176px;overflow-y:auto;padding-right:4px}
+#memPanel{max-height:150px;overflow-y:auto;padding-right:4px}
 /* 技能树 svg 也限高：414px 是侧栏最大的一块 */
 /* 技能树：容器限高 + SVG 按宽度自适应（保留 viewBox 比例） */
 /* 技能树不能裁 SVG：容器给 250px 而 SVG 实际 293px 高，
@@ -1259,6 +1289,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       </div>
     </div>
     <div class="side-sec">
+      <h3>升级礼物</h3>
+      <div class="gift-wrap" id="giftWrap"></div>
+      <button class="mm-btn gift-open" id="btnGifts">
+        <span class="mm-ico">✦</span>
+        <span><b>你收到的思维工具</b><i id="giftHint">升级不只有权限，还有能立刻用的东西</i></span>
+      </button>
+    </div>
+    <div class="side-sec">
       <h3>技能树</h3>
       <div class="tree-wrap" id="treeWrap"></div>
       <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
@@ -1669,6 +1707,7 @@ function lightNode(name){
   saveState();
   refreshKmCount();
   loadLadder();
+  loadGifts();
   if(!matchMedia('(max-width:880px)').matches){
     document.querySelector('.side').scrollTop = 0;
   }
@@ -2942,6 +2981,88 @@ async function showGrowth() {
   }
 }
 
+// ============ 升级礼物：每次升级给一个能立刻用的思维工具 ============
+let GIFTS = null;
+
+async function loadGifts() {
+  try {
+    GIFTS = await api('/api/gifts');
+    renderGiftMini();
+  } catch (e) { /* 静默：礼物是锦上添花，挂了不影响主流程 */ }
+}
+
+function renderGiftMini() {
+  const wrap = document.getElementById('giftWrap');
+  if (!wrap || !GIFTS) return;
+  const list = (GIFTS.unlocked || []).slice(-1);   // 侧栏只放最新 1 份，完整列表在弹窗
+  wrap.innerHTML = list.map(g => `
+    <div class="gift-mini">
+      <span class="g-dot" style="background:${g.color}"></span>
+      <span class="g-t">${esc(g.title)}</span>
+      ${g.is_new ? '<span class="g-new">新</span>' : ''}
+    </div>`).join('') || '<div class="gift-mini locked"><span class="g-t">还没解锁，先读一层</span></div>';
+  const hint = document.getElementById('giftHint');
+  if (hint) {
+    // 提示行只留最短信息，长标题留给弹窗
+    hint.textContent = GIFTS.next && GIFTS.next.level
+      ? `已收 ${GIFTS.count}/${GIFTS.total} · 再升 ${GIFTS.next.levels_away} 级有下一份`
+      : `全部 ${GIFTS.total} 份都收到了`;
+  }
+}
+
+async function showGifts() {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  ribbon.textContent = 'GIFT · 升级给你的东西';
+  const acts = document.getElementById('depthActions');
+  if (acts) acts.innerHTML = '';
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  if (!GIFTS) await loadGifts();
+  if (!GIFTS) {
+    body.innerHTML = '<div class="gift-card"><div class="gc-body">礼物加载失败，稍后再看</div></div>';
+    return;
+  }
+  const got = GIFTS.unlocked || [];
+  const all = 12;
+  let html = `<div class="depth-layer">✦ 你已经收到 ${got.length} 份</div>`;
+  if (!got.length) {
+    html += `<div class="gift-card"><div class="gc-body">还没解锁。读完第一层就会收到第一份。</div></div>`;
+  }
+  got.slice().reverse().forEach(g => {
+    html += `<div class="gift-card" style="--gc:${g.color}">
+      <div class="gc-head">
+        <span class="gc-lv">Lv${g.level}</span>
+        <span class="gc-type">${esc(g.type_label)}</span>
+        ${g.is_new ? '<span class="g-new">新</span>' : ''}
+      </div>
+      <h4>${esc(g.title)}</h4>
+      <div class="gc-body">${esc(g.body)}</div>
+      <div class="gc-how">${esc(g.how)}</div>
+    </div>`;
+  });
+  if (GIFTS.next && GIFTS.next.level) {
+    html += `<div class="gift-card locked-gift">
+      <div class="gc-head"><span class="gc-lv">Lv${GIFTS.next.level}</span>
+        <span class="gc-type">还差 ${GIFTS.next.levels_away} 级</span></div>
+      <h4>${esc(GIFTS.next.title)}</h4>
+      <div class="gc-body">继续读，这一份就会到你手上。</div>
+    </div>`;
+  }
+  html += `<div class="badge-note">这些不是"积分兑换"的东西——是升级时直接给你的思维工具。
+    每一份都能立刻用在生活里。</div>`;
+  body.innerHTML = html;
+
+  // 打开即视为已读，清掉"新"标记
+  try {
+    await api('/api/gifts/ack', {method:'POST', body:{level: GIFTS.level}});
+    (GIFTS.unlocked || []).forEach(g => g.is_new = false);
+    renderGiftMini();
+  } catch (e) {}
+}
+
 // ============ 认知徽章：奖励思维方式，不是行为数量 ============
 async function showBadges() {
   const ov = document.getElementById('depthOverlay');
@@ -3142,6 +3263,8 @@ function bindMindmapEntry(){
   if(bgr) bgr.onclick = ()=> showGrowth();
   const bb = document.getElementById('btnBadges');
   if(bb) bb.onclick = ()=> showBadges();
+  const bgi = document.getElementById('btnGifts');
+  if(bgi) bgi.onclick = ()=> showGifts();
   // 徽章数量提示（异步，不阻塞）
   try{
     api('/api/badges').then(d=>{

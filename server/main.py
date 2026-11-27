@@ -1273,6 +1273,33 @@ async def warmup(body: Dict = None):
     return {"ok": True, "results": results, "topic": topic}
 
 
+@app.get("/api/gifts")
+async def api_gifts():
+    """升级礼物：每级解锁一个具体的认知工具/连接/检验动作
+
+    为什么不走模型：奖励是「确定性惊喜」——升到那级就该立刻拿到，
+    不能等 10 秒生成、更不能生成失败变空白。
+    """
+    import gifts as _gifts
+    lv = SESSION.get("level", 3)
+    s = _gifts.summary(lv)
+    # 标记哪些是"新到手的"（本轮升级刚解锁，前端可以高亮）
+    _seen = set(SESSION.get("gifts_seen") or [])
+    for g in s["unlocked"]:
+        g["is_new"] = g["level"] not in _seen
+    return {"ok": True, "level": lv, **s}
+
+
+@app.post("/api/gifts/ack")
+async def api_gifts_ack(body: Dict):
+    """确认已读，清掉"新"标记"""
+    lv = int(body.get("level") or SESSION.get("level", 3))
+    seen = set(SESSION.get("gifts_seen") or [])
+    seen.add(lv)
+    SESSION["gifts_seen"] = sorted(seen)
+    return {"ok": True, "seen": len(seen)}
+
+
 @app.get("/api/permissions")
 async def permissions_ep():
     """认知权限：等级决定你能读到第几层——这是真能力，不是装饰
