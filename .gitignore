@@ -12,3 +12,6 @@ server/data/
 *.db-wal
 *.db-shm
 tmp_api.log
+
+# WorkBuddy asar 解析中间产物（非项目文件）
+asar-extract/

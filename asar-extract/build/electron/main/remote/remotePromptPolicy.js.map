@@ -1,1 +1,0 @@
-{"version":3,"file":"remotePromptPolicy.js","sourceRoot":"","sources":["../../../../../../../runtime/electron/main/remote/remotePromptPolicy.ts"],"names":[],"mappings":";;AAAA,sDASC;AATD,SAAgB,qBAAqB;IACnC,4EAA4E;IAC5E,8EAA8E;IAC9E,OAAO;QACL,eAAe,EAAE,IAAI;QACrB,iBAAiB,EAAE,IAAI;QACvB,gBAAgB,EAAE,IAAI;QACtB,kBAAkB,EAAE,IAAI;KACzB,CAAC;AACJ,CAAC"}
