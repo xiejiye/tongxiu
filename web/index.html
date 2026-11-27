@@ -73,6 +73,34 @@ body{
 /* 氛围光 */
 .skin-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity .8s ease;filter:blur(1px) saturate(1.15);mix-blend-mode:screen}
 
+/* ===== 人格切换印记：三种人格各有专属的"出场动作" ===== */
+.persona-mark{position:fixed;inset:0;z-index:80;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;opacity:0}
+.persona-mark.run{animation:pmFade 2.2s ease forwards}
+@keyframes pmFade{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}
+/* 先生：一条从顶部划下的「前提检查线」 */
+.pm-sir{position:absolute;top:0;left:12%;width:76%;height:2px;
+  background:var(--p1);transform:scaleX(0);transform-origin:left;
+  box-shadow:0 0 12px color-mix(in srgb,var(--p1) 50%,transparent)}
+.persona-mark.run .pm-sir{animation:pmLine 1s cubic-bezier(.2,0,0,1) both}
+@keyframes pmLine{0%{transform:scaleX(0)}60%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:.25}}
+.pm-sir-txt{position:absolute;top:26px;left:14%;font-size:12px;letter-spacing:3px;
+  color:var(--p1);opacity:0}
+.persona-mark.run .pm-sir-txt{animation:rise .6s .35s both}
+/* 同伴：一张「我也卡过这儿」的共读贴纸 */
+.pm-buddy{position:absolute;right:16%;top:30%;padding:14px 20px;border-radius:var(--r-md);
+  background:var(--panel);border:0.5px solid var(--line);
+  box-shadow:0 8px 28px rgba(0,0,0,.2);font-size:14px;color:var(--text);
+  transform:rotate(6deg) scale(.85);opacity:0}
+.persona-mark.run .pm-buddy{animation:pmSticker .7s .25s cubic-bezier(.175,.885,.32,1.275) both}
+@keyframes pmSticker{to{transform:rotate(-3deg) scale(1);opacity:1}}
+/* 恋人：一句只在切换时浮现的低语 */
+.pm-lover{position:absolute;bottom:22%;font-size:20px;letter-spacing:2px;
+  color:var(--text);opacity:0;text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.persona-mark.run .pm-lover{animation:pmWhisper 1.4s .3s ease both}
+@keyframes pmWhisper{0%{opacity:0;transform:translateY(10px)}
+  30%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-8px)}}
+
 /* ===== 人格氛围层：同一套皮肤下，三个角色的"空气"也不同 ===== */
 .persona-aura{position:fixed;inset:0;z-index:0;pointer-events:none;transition:opacity .6s ease;opacity:0}
 /* 先生：纸纹 + 顶部灯下光斑，像书桌前的台灯 */
@@ -1329,6 +1357,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 <body>
 <div class="skin-bg" id="skinBg"></div>
 <div class="persona-aura"></div>
+<div class="persona-mark" id="personaMark" aria-hidden="true"></div>
 <div class="aura"></div>
 
 <!-- 新手引导 -->
@@ -4391,7 +4420,22 @@ function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=nul
 }
 
 // ============ 人格 / 皮肤 ============
+// 人格切换印记：三种人格有各自专属的"出场动作"，不是换皮
+function flashPersonaMark(p){
+  const m=document.getElementById('personaMark');
+  if(!m) return;
+  const marks={
+    '先生':'<div class="pm-sir"></div><div class="pm-sir-txt">先把前提说清楚</div>',
+    '同伴':'<div class="pm-buddy">我当初也卡在这儿，我们一起拆</div>',
+    '恋人':'<div class="pm-lover">等你好久了。</div>',
+  };
+  m.innerHTML=marks[p]||'';
+  m.classList.remove('run');
+  void m.offsetWidth;   // 强制重排，保证连续切换也能重新播放
+  m.classList.add('run');
+}
 async function setPersona(p){
+  flashPersonaMark(p);
   persona=p;
   document.documentElement.dataset.persona=p;
   document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on',b.dataset.p===p));

@@ -365,6 +365,17 @@ def main():
         check("开场动画可跳过",
               pg2.evaluate("document.getElementById('splash').classList.contains('gone')"),
               "点跳过后立即进入产品")
+
+        # 三种人格有专属切换印记（机制差异化，不只是气泡圆角）
+        marks=[]
+        for who in ("先生","同伴","恋人"):
+            pg2.evaluate(f"setPersona('{who}')")
+            pg2.wait_for_timeout(250)
+            marks.append(pg2.evaluate("""(()=>{const m=document.getElementById('personaMark');
+              return {run:m.classList.contains('run'), text:m.innerText.trim()};})()"""))
+        check("三人格专属出场印记",
+              all(m["run"] for m in marks) and len(set(m["text"] for m in marks))==3,
+              " / ".join(m["text"][:8] for m in marks))
         b.close()
 
     print("=" * 66)
