@@ -3930,8 +3930,9 @@ async function setPersona(p){
   if(psm) psm.innerHTML='';
   try{ await api('/api/persona',{method:'POST',body:JSON.stringify({persona:p})}); }catch(e){}
   if(p==='恋人' && !loverGender){
-    // 恋人模式先选性别（乙游男主 or 乙女向女主）
-    const b = await aiSay('恋人模式。<br>想和谁一起读书？',500);
+    // 恋人开场：不说「恋人模式」这种系统术语——乙游男主不会自称模式。
+    // 他像真的在等你，说一句只对「你」的话。
+    const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？',500);
     const g = el('div','gender-pick');
     g.innerHTML = `
       <button class="gp" data-g="boy"><img src="/assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
@@ -4024,7 +4025,8 @@ function speak(text){
   parts.forEach(function(seg,i){
     var u = new SpeechSynthesisUtterance(seg);
     u.lang='zh-CN';
-    if(persona==='恋人'){ u.pitch=1.35; u.rate=0.9; }
+    // 恋人=乙游男主：低沉、慢、有气场（不是尖细的少女音）
+    if(persona==='恋人'){ u.pitch=0.85; u.rate=0.88; }
     else if(persona==='同伴'){ u.pitch=1.08; u.rate=0.98; }
     else { u.pitch=0.95; u.rate=0.95; }
     speechSynthesis.speak(u);
@@ -4034,26 +4036,14 @@ function speak(text){
 function toggleVoice(){
   ttsEnabled = !ttsEnabled;
   const b = document.getElementById('voiceToggle');
-  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
+  const label = (typeof persona !== 'undefined' && persona === '恋人')
+    ? '他的声音' : '自动语音';
+  b.textContent = ttsEnabled ? ('🔊 ' + label) : ('🔇 ' + label);
   b.classList.toggle('active', ttsEnabled);
   aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
 }
 
-function toggleVoice(){
-  ttsEnabled = !ttsEnabled;
-  const b = document.getElementById('voiceToggle');
-  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
-  b.classList.toggle('active', ttsEnabled);
-  aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
-}
 
-function toggleVoice(){
-  ttsEnabled = !ttsEnabled;
-  const b = document.getElementById('voiceToggle');
-  b.textContent = ttsEnabled ? '🔊 自动语音' : '🔇 自动语音';
-  b.classList.toggle('active', ttsEnabled);
-  aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
-}
 let loverGender = null;
 // ===== 板书面板（双通道：口播+要点同步浮现） =====
 function showBoard(){
