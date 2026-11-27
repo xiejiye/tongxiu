@@ -69,6 +69,14 @@ with sync_playwright() as pw:
     }))()""")
     chk("沉浸流能打开", st["shown"], f"显示={st['shown']}")
     chk("有多屏可刷", st["cards"] >= 4, f"{st['cards']} 屏")
+    # 演示数据必须是完整 8 屏叙事 —— 少一屏就少一个认知节点，
+    # 尤其「认知跃迁」那屏是评委最能理解的升级证据
+    kinds = pg.evaluate("""[...document.querySelectorAll('#immStage .imm-card')]
+      .map(x=>x.getAttribute('data-kind'))""")
+    must = ["opening", "mirror", "depth", "insight", "gap", "question", "gift", "finale"]
+    missing = [k for k in must if k not in kinds]
+    chk("8 屏叙事完整", not missing,
+        f"缺 {missing}" if missing else "开场→镜子→跃迁→洞察→缺口→问题→礼物→闭环")
     chk("进度条初始化", st["bar"].endswith("%"), f"{st['bar']}")
 
     # 3. 一屏一个意思（当前只显示一张卡）

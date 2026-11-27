@@ -763,6 +763,8 @@ async def demo_seed(body: Dict = None):
             "topic": SEED[idx]["article"],
             "layer": lay,
             "one_line": line,
+            # insight 是"这一层真正看到了什么"——沉浸流的跃迁屏要拿它对照
+            "insight": line,
             # tags 是领域标签：下一篇推荐靠它判断「你读过哪些领域、还缺哪块」
             "tags": SEED[idx].get("tags") or [],
             "at": int(now - SEED[idx]["days_ago"] * 86400),
@@ -774,6 +776,10 @@ async def demo_seed(body: Dict = None):
     learned.insert(0, {
         "topic": _fy, "layer": 1,
         "one_line": "讲给别人听就行，讲不出来就多练几遍",
+        # ★ 这条早期 L1 也要有 insight —— 沉浸流的「认知跃迁」屏
+        # 需要拿它和 L4 对照。没有它，最有冲击力的那屏就消失。
+        "insight": "费曼法就是把知识讲给别人听，讲不出来说明自己还没懂，多讲几遍就好了。",
+        "tags": SEED[0].get("tags") or [],
         "at": int(now - 14 * 86400),
     })
     # 把费曼那篇的当前层抬到 L3（体现跃迁 +2）
@@ -782,6 +788,28 @@ async def demo_seed(body: Dict = None):
             it["layer"] = 3
             it["one_line"] = "费曼法不是讲清楚，而是把理解接入外部校验系统，逼出术语掩盖的结构空洞"
     SESSION["learned"] = learned
+
+    # ★ 预置洞察链 / 缺口结果：评委点「沉浸式回顾」就是完整 8 屏，
+    #   不用先手动点一遍洞察链/缺口。这不是伪造数据 —— 内容格式和
+    #   真实调用完全一致，只是提前算好了演示用的样本。
+    SESSION["last_chain"] = {
+        "a": "费曼学习法：为什么教是最好的学",
+        "b": "为什么商场一楼永远卖化妆品，顶楼才是电影院？",
+        "shared_structure": "先造一个能被外部检验的场景，再让真实反馈暴露你以为懂了的地方",
+        "why_it_holds": "费曼靠听众的追问校验理解，商场靠顾客的停留与购买校验布局——"
+                        "两者都把「自我感觉」换成了「外部结算」。",
+    }
+    SESSION["last_gaps"] = [
+        {"topic": "验证的边界", "why_needed": "只知道要检验，不知道什么检验会骗你",
+         "current_view": "讲给别人听就能发现自己没懂",
+         "after": "听众不追问时，流畅的表达反而会掩盖盲区"},
+    ]
+    # 预置一个挂着的问题（蔡格尼克：这是让人想回来的钩子）
+    SESSION["open_questions"] = [{
+        "topic": _fy,
+        "text": "如果听众只是点头不追问，你怎么知道自己是真的懂了？",
+        "at": int(now - 3600),
+    }]
 
     st = spaced.stats(mcards)
     return {
