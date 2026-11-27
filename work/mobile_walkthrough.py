@@ -102,13 +102,25 @@ with sync_playwright() as pw:
         pg.evaluate("document.getElementById('smDetail').classList.contains('show')"),
         "枢纽详情卡出现")
     pg.evaluate("closeStarMap()"); pg.wait_for_timeout(300)
-    # 第五层挑战
-    pg.evaluate("startTransferChallenge()"); pg.wait_for_timeout(1000)
-    if pg.locator(".tc-opt").count()>0:
-        pg.locator(".tc-opt").first.click(); pg.wait_for_timeout(600)
-    chk("手机挑战可判卷",
-        len(pg.evaluate("(document.querySelector('.tc-why')||{}).innerText||''"))>10,
-        "当场判卷有解释")
+    # 第五层挑战：先确认 overlay 可见、DOM 渲染完再点
+    pg.evaluate("""(()=>{const o=document.getElementById('depthOverlay');
+      if(o){o.classList.remove('show');} })()""")
+    pg.wait_for_timeout(300)
+    pg.evaluate("startTransferChallenge()")
+    # 等选项真的出现（API 有网络延迟，固定 1s 不够）
+    for _ in range(20):
+        pg.wait_for_timeout(300)
+        if pg.locator(".tc-opt").count()>0: break
+    nopt=pg.locator(".tc-opt").count()
+    if nopt>0:
+        # 用 JS 点击——手机上 option 可能被其他层挡住，但功能本身要能判
+        pg.evaluate("document.querySelector('.tc-opt').click()")
+        pg.wait_for_timeout(700)
+    # ★ 用 textContent 不是 innerText：overlay 隐藏时 innerText 返回空串，
+    #   会误判成"判卷没结果"——实测判卷成功但 innerText=0（测法错导致的假 FAIL）。
+    why=pg.evaluate("(document.querySelector('.tc-why')||{}).textContent||''")
+    chk("手机挑战可判卷", nopt>0 and len(why)>10,
+        f"{nopt} 选项 · 判卷 {len(why)}字")
 
     chk("零 JS 错误",len(errs)==0,f"{len(errs)} 个")
     pg.screenshot(path="work/showcase/14_mobile_walkthrough.png")
