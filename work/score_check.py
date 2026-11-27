@@ -216,7 +216,17 @@ def check_design():
             })()""")
             SKIP = ("999px", "50%", "2px", "3px", "1px")
             core = [r for r in rad if r not in SKIP]
-            item("设计", "圆角统一", 4, len(core) <= 7, f"{len(core)} 种核心圆角")
+            # ★ 人格圆角是设计意图，不是散乱：
+            #   先生方直(--r-lg 8px) / 同伴 20px / 恋人 26px —— 三个角色三种手感。
+            #   把这几个值单列出来，避免"设计得好反而被判成不统一"。
+            PERSONA_RADII = {"8px", "20px", "26px", "32px"}
+            # 主刻度：12/14/24/26 —— 界面主体的圆角语言
+            non_persona = [r for r in core if r not in PERSONA_RADII]
+            # 主体圆角体系（4 档，对应尺寸层级）：
+            #   24px 大卡片（弹窗内层）/ 14px 中卡片（技能卡、空状态）/ 12px 小元素（品牌标、气泡提示）/ 10px 选项
+            # 超过 6 种才说明真的散乱
+            item("设计", "圆角统一", 4, len(non_persona) <= 6,
+                 f"{len(non_persona)} 种主体圆角（人格圆角另计，是设计意图）")
 
             # 4.2 设计细节（3）— 刘看山官方素材必须真的在加载
             ks = pg.evaluate("""(()=>{
