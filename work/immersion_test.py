@@ -73,9 +73,9 @@ with sync_playwright() as pw:
     # 尤其「认知跃迁」那屏是评委最能理解的升级证据
     kinds = pg.evaluate("""[...document.querySelectorAll('#immStage .imm-card')]
       .map(x=>x.getAttribute('data-kind'))""")
-    must = ["opening", "mirror", "depth", "insight", "gap", "question", "gift", "finale"]
+    must = ["opening", "mirror", "depth", "insight", "memory", "gap", "question", "gift", "finale"]
     missing = [k for k in must if k not in kinds]
-    chk("8 屏叙事完整", not missing,
+    chk("9 屏叙事完整", not missing,
         f"缺 {missing}" if missing else "开场→镜子→跃迁→洞察→缺口→问题→礼物→闭环")
 
     # 闭环终点：末屏按钮必须真的打开发布弹窗（之前这里断了！
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
         cp.wait_for_timeout(800)
         cn = cp.evaluate("document.querySelectorAll('#immStage .imm-card').length")
         if cn > 1: break
-    chk("一键填入后变完整流", cn >= 8, f"{cn} 屏")
+    chk("一键填入后变完整流", cn >= 9, f"{cn} 屏")
     chk("冷启动零 JS 错误", len(cerrs)==0, f"{len(cerrs)} 个")
     cold.close()
 

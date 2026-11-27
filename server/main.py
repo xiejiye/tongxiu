@@ -804,6 +804,15 @@ async def demo_seed(body: Dict = None):
          "current_view": "讲给别人听就能发现自己没懂",
          "after": "听众不追问时，流畅的表达反而会掩盖盲区"},
     ]
+    # 预置长期记忆 —— 「AI 记得你」这个卖点要在沉浸流里看得见
+    SESSION["long_memory"] = {
+        "call_name": "",
+        "preference": "喜欢先看具体例子，再抽象出原理",
+        "stuck_point": "抽象概念容易停在「好像懂了」，说不清边界",
+        "emotion": "好奇，但有点急",
+        "progress": "两周读了 5 篇，3 篇已到结构层",
+        "updated": int(now),
+    }
     # 预置一个挂着的问题（蔡格尼克：这是让人想回来的钩子）
     SESSION["open_questions"] = [{
         "topic": _fy,
@@ -1356,6 +1365,8 @@ async def api_immersion():
         "last_gaps": SESSION.get("last_gaps") or [],
         "open_questions": SESSION.get("open_questions") or [],
         "level": SESSION.get("level", 3),
+        # ★ 长期记忆：存了但没传给 builder，"AI 记得你"就永远看不见
+        "long_memory": SESSION.get("long_memory") or {},
     }
     return _im.summary(_im.build_stream(_s))
 

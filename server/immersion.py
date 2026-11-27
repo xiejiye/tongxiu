@@ -118,6 +118,25 @@ def build_stream(session: Dict) -> List[Dict]:
             "hook": "再往下，看看你哪里还没想通",
         })
 
+    # ---- 4.5 镜子：AI 记住的你 ----
+    # 后端长期记忆存了「你偏好什么/卡在哪」，但前端从没显示过 ——
+    # 这是"AI 记住你"这个卖点落空的静默退化。放进沉浸流最合适：
+    # 用户正在看自己的认知剖面，这屏告诉他"有个人一直在记着你"。
+    mem = session.get("long_memory") or {}
+    _memo = []
+    if mem.get("preference"):
+        _memo.append("你偏好：" + str(mem["preference"]))
+    if mem.get("stuck_point"):
+        _memo.append("你容易卡在：" + str(mem["stuck_point"]))
+    if _memo:
+        cards.append({
+            "kind": "memory",
+            "eyebrow": "它记得 · 关于你",
+            "title": "你没说第二遍的，" + chr(10) + "它记着",
+            "body": chr(10).join(_memo[:2]),
+            "hook": "这是你的样子，不是通用画像",
+        })
+
     # ---- 5. 缺口 ----
     gaps = session.get("last_gaps") or []
     if gaps:
