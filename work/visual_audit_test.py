@@ -371,6 +371,22 @@ def main():
         check("开场无写死假数字", "47" not in _t and "47" not in _l1,
               f"标题「{_t[:20]}」 / 幕1「{_l1[:16]}」")
 
+        # Frigade 式分步导览：6 步气泡必须都在视口内（否则点不到下一步）
+        try:
+            pg2.click("#btnTour"); pg2.wait_for_timeout(500)
+            bad=[]
+            for _i in range(6):
+                r=pg2.evaluate("""(()=>{const b=document.getElementById('tourBubble').getBoundingClientRect();
+                  return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth;})()""")
+                if not r: bad.append(_i+1)
+                pg2.evaluate("document.getElementById('tourNext').click()")
+                pg2.wait_for_timeout(250)
+            check("分步导览6步可点击", not bad, f"视口外步骤 {bad or '无'}")
+            pg2.evaluate("startTour()"); pg2.wait_for_timeout(300)
+            pg2.evaluate("document.getElementById('tourSkip').click()")
+        except Exception as _e:
+            check("分步导览6步可点击", False, str(_e)[:50])
+
         # 三种人格有专属切换印记（机制差异化，不只是气泡圆角）
         # 先 seed 才有 long_memory——没记忆时恋人会回退到静态"等你好久了"
         try:

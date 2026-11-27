@@ -517,6 +517,29 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 皮肤选择器：点击弹出网格 */
 /* 吉祥物 · 小狐狸向导 */
+/* ===== 演示导览：Frigade 式分步高亮 ===== */
+.tour-btn{padding:7px 12px;border-radius:999px;border:1px solid var(--p1);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel));color:var(--p1);
+  font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.tour-btn:hover{background:color-mix(in srgb,var(--p1) 20%,var(--panel))}
+.tour-layer{position:fixed;inset:0;z-index:480;display:none;pointer-events:none}
+.tour-layer.show{display:block}
+.tour-layer::before{content:"";position:absolute;inset:0;
+  background:rgba(0,0,0,.68);pointer-events:auto}
+.tour-hole{position:absolute;border:2px solid var(--p1);border-radius:14px;
+  box-shadow:0 0 0 9999px rgba(0,0,0,.68),0 0 22px color-mix(in srgb,var(--p1) 50%,transparent);
+  transition:all .4s cubic-bezier(.2,0,0,1);pointer-events:none}
+.tour-bubble{position:fixed;pointer-events:auto;width:min(340px,88vw);
+  padding:18px 20px;border-radius:14px;background:var(--bg);
+  border:1px solid var(--p1);box-shadow:0 16px 48px rgba(0,0,0,.7)}
+.tour-step{font-size:10px;letter-spacing:2px;color:var(--p1);font-weight:700}
+.tour-title{font-size:17px;font-weight:700;margin:8px 0 6px}
+.tour-desc{font-size:12.5px;color:var(--dim);line-height:1.8}
+.tour-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.tour-actions button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-size:11px;cursor:pointer;font-family:inherit}
+.tour-actions button.primary{background:var(--p1);color:#fff;border-color:var(--p1)}
+@media(max-width:820px){.tour-btn{font-size:10px;padding:9px 10px;min-height:36px}}
 /* ===== 开场认知生长动画：四幕叙事 ===== */
 .sp-stage{position:relative;width:min(680px,92vw);height:420px}
 .sp-act{position:absolute;inset:0;display:flex;flex-direction:column;
@@ -1532,6 +1555,20 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 </div>
 
 <!-- 系统状态（技术透明度）overlay -->
+<!-- 演示导览：Frigade 式分步引导，高亮 + 讲解，评委不用猜哪里能点 -->
+<div class="tour-layer" id="tourLayer" aria-hidden="true">
+  <div class="tour-hole" id="tourHole"></div>
+  <div class="tour-bubble" id="tourBubble">
+    <div class="tour-step" id="tourStep">1 / 6</div>
+    <div class="tour-title" id="tourTitle"></div>
+    <div class="tour-desc" id="tourDesc"></div>
+    <div class="tour-actions">
+      <button id="tourSkip">跳过导览</button>
+      <button class="primary" id="tourNext">下一步 →</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="sysOverlay">
   <div class="overlay-bg"></div>
   <div class="gcard" style="width:min(820px,95vw);max-width:min(820px,95vw)">
@@ -1651,6 +1688,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         <button class="persona" data-p="同伴" title="搭子共读——一起吐槽一起拆，像朋友陪你读完">同伴</button>
         <button class="persona" data-p="恋人" title="乙游式陪伴——温柔语音，把学习变成想见面">恋人</button>
       </div>
+      <button class="tour-btn" id="btnTour" title="演示导览：6 步带你走完全部体验">◎ 演示导览</button>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
       <button class="sys-dot" id="sysDot" title="系统状态 · 技术透明度">
         <span class="sys-dot-in"></span>
@@ -2572,6 +2610,72 @@ async function showRescue(bubble, gap, answer){
   }catch(e){
     box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
   }
+}
+
+// ===== 演示导览：Frigade 式分步引导 =====
+// 借鉴 Frigade demo 的 onboarding checklist 范式：不替用户操作，
+// 而是高亮真实元素 + 一句话讲清"为什么这里值得点"。代码自写。
+const TOUR_STEPS = [
+  {sel:'#msgs', title:'痛点从这里开始',
+   desc:'开场不介绍功能，先问你一句「收藏了这么多，读懂了几层？」——这是整个产品的出发点。'},
+  {sel:'.persona', title:'三个人格 = 三种教学机制',
+   desc:'先生拆你的前提、同伴说「我也卡过」、恋人记得你上次卡在哪。不是三种语气，是三种不同的教法学。'},
+  {sel:'#btnImmersion', title:'沉浸流：9 屏认知剖面',
+   desc:'点这里，把收藏夹变成一部关于你自己的纪录片。零模型调用，刷的节奏不会被打断。'},
+  {sel:'#btnStarMap', title:'认知星图：看结构怎么连成网',
+   desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在多个领域出现，说明你真的会迁移。'},
+  {sel:'#btnCard', title:'认知名片：让学会变成资产',
+   desc:'把等级、枢纽技能、遗忘留存浓缩成一张可下载的 PNG，发到知乎还能带上钩子。'},
+  {sel:'#btnTour', title:'现在轮到你了',
+   desc:'导览结束。真正有意思的部分是第五层——读完四层后，系统会出题验证你会不会把结构搬到新领域。'},
+];
+let tourIdx=0;
+function renderTour(){
+  const layer=document.getElementById('tourLayer');
+  const hole=document.getElementById('tourHole');
+  const bub=document.getElementById('tourBubble');
+  const st=TOUR_STEPS[tourIdx];
+  const target=document.querySelector(st.sel);
+  if(!target){ // 目标不可见就跳下一步
+    tourIdx++; if(tourIdx>=TOUR_STEPS.length){ closeTour(); return; }
+    renderTour(); return;
+  }
+  document.getElementById('tourStep').textContent=(tourIdx+1)+' / '+TOUR_STEPS.length;
+  document.getElementById('tourTitle').textContent=st.title;
+  document.getElementById('tourDesc').textContent=st.desc;
+  const r=target.getBoundingClientRect();
+  const pad=8;
+  hole.style.left=(r.left-pad)+'px'; hole.style.top=(r.top-pad)+'px';
+  hole.style.width=(r.width+pad*2)+'px'; hole.style.height=(r.height+pad*2)+'px';
+  // 气泡放在高亮框下方；空间不够就放上方
+  const bw=bub.offsetWidth||340, bh=bub.offsetHeight||190;
+  // 气泡定位策略：高亮框太大时（比如整个消息区），放它内部会压住文字——
+  // 优先放到高亮框右侧/视口右侧的空白，再钳制在视口内。
+  // 实测第一版气泡压在消息气泡上，字都糊了，评委读不了。
+  let bx, by;
+  if(r.width > innerWidth*0.5){
+    bx = Math.max(12, Math.min(r.right+16, innerWidth-bw-12));
+    by = 76;
+  }else{
+    bx = r.left;
+    by = r.bottom+16;
+    if(by+bh>innerHeight-12) by=r.top-bh-16;
+  }
+  bx=Math.max(12,Math.min(bx,innerWidth-bw-12));
+  by=Math.max(12,Math.min(by,innerHeight-bh-12));
+  bub.style.left=bx+'px'; bub.style.top=by+'px';
+  document.getElementById('tourNext').textContent=
+    (tourIdx===TOUR_STEPS.length-1)?'开始体验 →':'下一步 →';
+}
+function startTour(){
+  tourIdx=0;
+  document.getElementById('tourLayer').classList.add('show');
+  document.getElementById('tourLayer').setAttribute('aria-hidden','false');
+  renderTour();
+}
+function closeTour(){
+  const l=document.getElementById('tourLayer');
+  if(l){ l.classList.remove('show'); l.setAttribute('aria-hidden','true'); }
 }
 
 // ===== 开场认知生长动画 =====
@@ -4437,6 +4541,16 @@ function bindMindmapEntry(){
   // 沉浸阅读入口 + 交互
   const ime = document.getElementById('btnImmersion');
   if(ime) ime.onclick = ()=> openImmersion();
+  const tb = document.getElementById('btnTour');
+  if(tb) tb.onclick = startTour;
+  const tn = document.getElementById('tourNext');
+  if(tn) tn.onclick = ()=>{
+    tourIdx++;
+    if(tourIdx>=TOUR_STEPS.length){ closeTour(); }
+    else renderTour();
+  };
+  const ts = document.getElementById('tourSkip');
+  if(ts) ts.onclick = closeTour;
   const cdb = document.getElementById('btnCard');
   if(cdb) cdb.onclick = ()=> openCognitionCard();
   const cdc = document.getElementById('cardClose');
