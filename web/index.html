@@ -3619,12 +3619,16 @@ async function openCognitionCard(){
     <rect x="38" y="566" width="444" height="60" rx="10" fill="#171b32" stroke="#2a2f4a"/>
     <text x="54" y="590" fill="#fbbf24" font-size="10" letter-spacing="2" font-family="sans-serif">还挂着一个没想通的问题</text>
     <text x="54" y="612" fill="#eef1f8" font-size="12" font-family="sans-serif">${esc(question)}…</text>
-    <text x="38" y="658" fill="#5f6680" font-size="10" font-family="sans-serif">知乎黑客松 S3 · 认知修炼系统</text>
+    <line x1="38" y1="640" x2="482" y2="640" stroke="#2a2f4a"/>
+    <text x="38" y="664" fill="#fbbf24" font-size="11" font-family="sans-serif">「我的枢纽是${esc(String(hub1.skill).slice(0,8))}，你的呢？」</text>
+    <text x="482" y="664" fill="#5f6680" font-size="9" text-anchor="end" font-family="sans-serif">知乎黑客松 S3</text>
   </svg>`;
   art.innerHTML=svg;
   const plain=`【我的认知名片】${level} · ${skills}项技能/${arts}篇深读
 枢纽技能：${hub1.skill}（连接${hub1.cross}个领域）
-平均留存${pct}% · ${due}项待复习 · 还挂着一个没想通的问题`;
+平均留存${pct}% · ${due}项待复习 · 还挂着一个没想通的问题
+
+我的枢纽是「${hub1.skill}」，你的呢？`;
   document.getElementById('cardDownload').onclick=async()=>{
     // 按钮写着"下载 PNG"就必须真给 PNG——SVG 有些平台不认，发不出去。
     // 用 canvas 栅格化：SVG → Blob URL → Image → Canvas → toBlob(PNG)。

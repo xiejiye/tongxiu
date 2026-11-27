@@ -144,6 +144,9 @@ with sync_playwright() as pw:
         _sig = open(_p,"rb").read(8).hex()
         chk("名片下载真 PNG", _d.suggested_filename.endswith(".png") and _sig=="89504e470d0a1a0a",
             f"{_d.suggested_filename} · 签名 {_sig[:16]}")
+        _hook = dp.evaluate("""(()=>{const s=document.getElementById('cardArt').querySelector('svg');
+          return [...s.querySelectorAll('text')].map(t=>t.textContent).find(t=>t.includes('你的呢'))||'';})()""")
+        chk("名片带传播钩子", "你的呢" in _hook and "以教促学" in _hook, _hook)
     except Exception as _e:
         chk("名片下载真 PNG", False, str(_e)[:60])
     chk("名片零 JS 错误", len(derr)==0, f"{len(derr)} 个")
