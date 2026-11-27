@@ -367,6 +367,16 @@ def main():
               "点跳过后立即进入产品")
 
         # 三种人格有专属切换印记（机制差异化，不只是气泡圆角）
+        # 先 seed 才有 long_memory——没记忆时恋人会回退到静态"等你好久了"
+        try:
+            pg2.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
+              headers:{{'Content-Type':'application/json','X-Client-Id':'{cid}sp'}},
+              body:'{{}}'}})""")
+            pg2.wait_for_timeout(1800)
+            pg2.evaluate("restoreFromServer()")
+            pg2.wait_for_timeout(1200)
+        except Exception:
+            pass
         marks=[]
         for who in ("先生","同伴","恋人"):
             pg2.evaluate(f"setPersona('{who}')")
@@ -376,6 +386,10 @@ def main():
         check("三人格专属出场印记",
               all(m["run"] for m in marks) and len(set(m["text"] for m in marks))==3,
               " / ".join(m["text"][:8] for m in marks))
+        # 恋人专属行为：切回来说出"你上次卡在哪"（真实 long_memory，非写死）
+        check("恋人记得你卡在哪",
+              "上次卡" in marks[2]["text"] and "我没忘" in marks[2]["text"],
+              marks[2]["text"][:44])
         b.close()
 
     print("=" * 66)

@@ -4441,7 +4441,17 @@ async function setPersona(p){
   document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   const psm=document.getElementById('personasM');
   if(psm) psm.innerHTML='';
-  try{ await api('/api/persona',{method:'POST',body:JSON.stringify({persona:p})}); }catch(e){}
+  // 恋人切换时：用后端返回的真实记忆替换静态低语
+  // （只有恋人会"记得你上次卡在哪"，先生/同伴不会——行为层差异化）
+  let _recall = '';
+  try{
+    const _pr = await api('/api/persona',{method:'POST',body:JSON.stringify({persona:p})});
+    _recall = (_pr && _pr.recall) || '';
+  }catch(e){}
+  if(p==='恋人' && _recall){
+    const m=document.getElementById('personaMark');
+    if(m){ const w=m.querySelector('.pm-lover'); if(w) w.textContent=_recall; }
+  }
   if(p==='恋人' && !loverGender){
     // 恋人开场：不说「恋人模式」这种系统术语——乙游男主不会自称模式。
     // 他像真的在等你，说一句只对「你」的话。

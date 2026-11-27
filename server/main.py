@@ -1883,7 +1883,25 @@ async def set_persona(body: Dict):
     if prev != p and hist:
         hist.append({"role": "ai", "content": f"（{prev} 刚刚和你聊过上面这些，现在换成「{p}」继续）"})
         SESSION["history"] = hist[-20:]
-    return {"ok": True, "persona": p, "history_len": len(SESSION.get("history") or [])}
+    # ★ 恋人的专属行为：切回来时，把「你上次卡在哪」以私话形式带出来。
+    #   这不是三种语气之一，是三种人格里只有恋人会做的事——
+    #   它把知识点绑在"我们之间发生过的事"上。
+    #   先生会拆前提、同伴会说"我也卡过"，只有恋人会说"你上次卡的那儿，我还记得"。
+    recall = ""
+    if p == "恋人":
+        lm = SESSION.get("long_memory") or {}
+        stuck = (lm.get("stuck_point") or "").strip()
+        pref = (lm.get("preference") or "").strip()
+        name = (lm.get("call_name") or "").strip()
+        if stuck:
+            recall = f"你上次卡在「{stuck}」，我没忘。"
+        elif pref:
+            recall = f"你喜欢{pref}，我记得。"
+        elif name:
+            recall = f"{name}，你回来了。"
+    return {"ok": True, "persona": p,
+            "history_len": len(SESSION.get("history") or []),
+            "recall": recall}
 
 
 import time as _time
