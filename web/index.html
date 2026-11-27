@@ -3645,7 +3645,7 @@ async function openCognitionCard(){
     <line x1="38" y1="472" x2="482" y2="472" stroke="#2a2f4a"/>
     <text x="38" y="506" fill="#8c93a8" font-size="11" font-family="sans-serif">${arts} 篇深读 · ${skills} 项技能 · 平均留存 ${pct}%</text>
     <text x="38" y="540" fill="#8c93a8" font-size="11" font-family="sans-serif">${due} 项待复习 · 遗忘曲线在帮你留住它们</text>
-    ${(tc.score&&tc.score.total) ? `<text x="38" y="558" fill="#34d399" font-size="11" font-family="sans-serif">范式迁移 ${tc.score.right}/${tc.score.total} 题答对 · 你会搬结构了</text>` : ''}
+    ${(tc.score&&tc.score.total) ? `<text x="38" y="558" fill="${tc.score.right>=2?'#34d399':'#fbbf24'}" font-size="11" font-family="sans-serif">范式迁移 ${tc.score.right}/${tc.score.total} 题答对 · ${tc.score.right>=2?'你会搬结构了':'再试试，迁移比记忆难'}</text>` : ''}
     <rect x="38" y="566" width="444" height="60" rx="10" fill="#171b32" stroke="#2a2f4a"/>
     <text x="54" y="590" fill="#fbbf24" font-size="10" letter-spacing="2" font-family="sans-serif">还挂着一个没想通的问题</text>
     <text x="54" y="612" fill="#eef1f8" font-size="12" font-family="sans-serif">${esc(question)}…</text>
