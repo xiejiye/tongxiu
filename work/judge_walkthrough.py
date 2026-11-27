@@ -205,6 +205,55 @@ def main():
         except Exception as e:
             issue(f"皮肤面板异常: {type(e).__name__}")
 
+        # ========== 新增体验：开场动画 / 沉浸流 / 星图 / 认知名片 / 第五层 ==========
+        # 这些是 v11-v12 加的，老走查没覆盖——评委真实会走，必须验证。
+        try:
+            t0 = time.time()
+            # 22. 开场四幕动画（若已播过则验证元素存在且能跳过）
+            acts = page.evaluate("""[...Array(4)].map((_,i)=>
+                !!document.getElementById('spAct'+(i+1))).filter(Boolean).length""")
+            record("22.开场四幕动画元素", acts == 4, f"{acts}/4 幕")
+            # 23. 首屏引导直达沉浸流（冷启动路径已修，这里验证 seed 后路径）
+            page.evaluate("""(()=>{const s=[...document.querySelectorAll('#msgs span')]
+                .find(x=>x.textContent.includes('沉浸式回顾')); if(s)s.click();})()""")
+            page.wait_for_timeout(2500)
+            imm_open = page.evaluate("document.getElementById('immersion').classList.contains('show')")
+            imm_n = page.evaluate("document.querySelectorAll('#immStage .imm-card').length")
+            record("23.首屏引导→沉浸流", imm_open and imm_n >= 9, f"打开={imm_open} {imm_n}屏",
+                   round(time.time()-t0,1))
+            page.evaluate("closeImmersion()")
+            page.wait_for_timeout(400)
+            # 24. 认知星图（点枢纽看详情）
+            page.evaluate("openStarMap()"); page.wait_for_timeout(1800)
+            nodes = page.locator("#smSvg .sm-node").count()
+            hub = page.locator("#smSvg .sm-node").filter(has_text="以教促学")
+            if hub.count() > 0:
+                hub.first.click(); page.wait_for_timeout(400)
+            detail = page.evaluate("document.getElementById('smDetail').classList.contains('show')")
+            record("24.认知星图点枢纽", nodes >= 10 and detail, f"{nodes}节点 详情={detail}")
+            page.evaluate("closeStarMap()"); page.wait_for_timeout(400)
+            # 25. 认知名片（真实数据）
+            page.click("#btnCard", timeout=4000); page.wait_for_timeout(2200)
+            card = page.evaluate("""(()=>{const s=document.getElementById('cardArt').querySelector('svg');
+                return s?s.textContent:'';})()""")
+            import re as _re
+            _lvtxt = _re.search(r'Lv\d+', card)
+            _lv = _lvtxt.group(0) if _lvtxt else '无等级'
+            _hub = "以教促学" in card
+            # 判据应该是"等级存在且是真实数字"，不是写死 Lv6——
+            # 走查前面的复习/答题会改 xp/level，写死 6 会误报。
+            record("25.认知名片真实数据", _lv != '无等级' and _hub,
+                   f"{_lv} 枢纽={_hub} 卡长{len(card)}")
+            page.click("#cardClose", timeout=4000); page.wait_for_timeout(300)
+            # 26. 第五层范式迁移挑战（异步覆盖后的绑定是否还活着）
+            page.evaluate("showNextStops()"); page.wait_for_timeout(2200)
+            page.click("#btnTransfer", timeout=4000); page.wait_for_timeout(1200)
+            scene = page.evaluate("(document.querySelector('.tc-scene')||{}).innerText||''")
+            record("26.第五层迁移挑战", len(scene) > 20, f"情境 {len(scene)}字")
+            page.evaluate("document.getElementById('depthClose').click()")
+        except Exception as e:
+            issue(f"新增体验走查异常: {type(e).__name__}: {str(e)[:80]}")
+
         # ========== 汇总 ==========
         total = round(time.time() - t_all, 1)
         page.screenshot(path="tmp/walkthrough_final.png", full_page=False)
