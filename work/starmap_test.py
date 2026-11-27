@@ -100,6 +100,27 @@ with sync_playwright() as pw:
 
     chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
     pg.screenshot(path="tmp/shots/171_starmap_test.png")
+
+    # 移动端星图：三个体验不能只在桌面端好看
+    mp = b.new_context(viewport={"width":390,"height":844},
+        has_touch=True, is_mobile=True).new_page()
+    merr=[]; mp.on("pageerror", lambda e: merr.append(str(e)))
+    mp.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}m');")
+    mp.goto(BASE+"/"); mp.wait_for_timeout(10000)
+    mp.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}m'}},body:'{{}}'}})")
+    mp.wait_for_timeout(1500)
+    mp.evaluate("restoreFromServer()"); mp.wait_for_timeout(1500)
+    mp.evaluate("""(()=>{const s=[...document.querySelectorAll('#msgs span')]
+      .find(x=>x.textContent.includes('认知星图')); if(s)s.click();})()""")
+    mp.wait_for_timeout(1800)
+    mr = mp.evaluate("""(()=>{const c=document.getElementById('smClose').getBoundingClientRect();
+      return {shown:document.getElementById('starMap').classList.contains('show'),
+        nodes:document.querySelectorAll('#smSvg .sm-node').length,
+        closeOK:c.width>0&&c.top>=0&&c.right<=innerWidth,
+        layouts:[...document.querySelectorAll('.sm-layout')].filter(b=>b.offsetWidth>0).length};})()""")
+    chk("移动端星图可用", mr["shown"] and mr["nodes"]>=10 and mr["closeOK"] and mr["layouts"]==3,
+        f"{mr['nodes']}节点/{mr['layouts']}布局/关闭可点={mr['closeOK']}")
+    chk("移动端零 JS 错误", len(merr)==0, f"{len(merr)} 个")
     b.close()
 
 print("=" * 62)
