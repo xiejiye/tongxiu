@@ -300,6 +300,10 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
                 if _txt:
                     with _lock:
                         _stats["minimax"] += 1
+                        # ★ MiniMax 的 token 也要进总账：它接管了绝大多数调用，
+                        #   不记的话 /api/budget/stats 的 tokens_est 永远是 0，
+                        #   看起来像"没有消耗"，实际是"看不见消耗"（E2E 抓到过）
+                        _stats["tokens_est"] += _mm.take_tokens()
                     return _txt
         except Exception as _me:
             # MiniMax 挂了不阻断，继续走 workbuddy 链
@@ -419,6 +423,7 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                 text = await _mm.call_minimax(messages, max_tokens=max_tokens)
                 with _lock:
                     _stats["minimax"] += 1
+                    _stats["tokens_est"] += _mm.take_tokens()
             except Exception as _me:
                 with _lock:
                     _stats["last_fallback_model"] = f"minimax->free ({str(_me)[:40]})"

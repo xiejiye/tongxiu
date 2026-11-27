@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from typing import Dict, Optional, Tuple
 
@@ -53,7 +54,24 @@ _slow = {"streak": 0, "demoted_until": 0.0}
 _SLOW_LIMIT = 2
 
 # 统计（让 /api/budget/stats 能看见 MiniMax 出了多少力）
-_stats = {"calls": 0, "ok": 0, "fail": 0, "tokens": 0, "last_ms": 0}
+_stats = {"calls": 0, "ok": 0, "fail": 0, "tokens": 0, "last_ms": 0,
+          "last_tokens": 0}
+
+# 待结账 token 池
+# 为什么不用 last_tokens：并发时两个请求会互相覆盖 → 总账漏记。
+# 实测踩过：MiniMax 累计 1012 token，budget 的 tokens_est 只有 205。
+# 用"累加池 + 取走清零"就没有这个窗口。
+_pending_tokens = 0
+_pending_lock = threading.Lock()
+
+
+def take_tokens() -> int:
+    """取走未结账的 token（budget 记账用）。取完清零，不会重复计。"""
+    global _pending_tokens
+    with _pending_lock:
+        n = _pending_tokens
+        _pending_tokens = 0
+    return n
 
 
 def _auth_file() -> Optional[str]:
@@ -207,7 +225,13 @@ async def call_minimax(messages: list, model: str = None, max_tokens: int = 2048
                     f"use non-reasoning model)")
             raise RuntimeError("minimax empty content")
         u = d.get("usage") or {}
-        _stats["tokens"] += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)
+        _tk = int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)
+        _stats["tokens"] += _tk
+        _stats["last_tokens"] = _tk
+        # 进待结账池：budget 那边取走并累进 tokens_est
+        global _pending_tokens
+        with _pending_lock:
+            _pending_tokens += _tk
         _stats["ok"] += 1
         _ms = int((time.time() - t0) * 1000)
         _stats["last_ms"] = _ms

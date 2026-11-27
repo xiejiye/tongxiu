@@ -133,6 +133,14 @@ async def test_product_chain():
     rec("零积分损耗", st.get("paid", 0) == 0,
         f"paid={st.get('paid', 0)}（付费模型调用次数，应为 0）")
 
+    # ★ token 账必须对得上：MiniMax 接管后曾出现"干了活但 tokens_est=0"
+    #   ——功能在跑、预算统计看不见消耗，是最容易漏的一类静默 bug
+    _mm_st = (st.get("minimax") or {}).get("stats", {})
+    _mm_tok = int(_mm_st.get("tokens") or 0)
+    _tot = int(st.get("tokens_est") or 0)
+    rec("token 账对得上", (_mm_tok == 0) or (_tot >= _mm_tok * 0.9),
+        f"总账 {_tot} vs MiniMax {_mm_tok}（总账不该小于主要后端）")
+
 
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ""
