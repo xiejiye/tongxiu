@@ -1673,6 +1673,9 @@ function addSkillNode(name){
   NODES.push(n);
   try{ localStorage.setItem('tx_nodes', JSON.stringify(NODES.slice(BASE_NODES.length))); }catch(e){}
   renderTrees();
+  // ★ 点亮技能要记进学习轨迹 —— pushLog 原来定义了但从没调用，
+  //   轨迹面板永远空着，是个静默退化（功能在、数据没进去）
+  try{ pushLog(n); }catch(e){}
   return true;
 }
 const $ = s => document.querySelector(s);
@@ -2354,9 +2357,13 @@ async function showSystemStatus(){
         一键填入「修炼两周」的数据（5 项技能 · 11 个领域 · 3 项待复习）。
         用真实 FSRS 公式生成，只是时间轴快进。</span>
     </div>
-    <button class="km-exp-btn" id="seedBtn" style="width:100%;margin-top:8px">
-      填入演示数据（现场演示用）
-    </button>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="km-exp-btn" id="seedBtn" style="flex:1">
+        填入演示数据（现场演示用）
+      </button>
+      <button class="km-exp-btn" id="restartBtn" style="flex:1"
+        onclick="restartDemo()" title="清空本地状态，从头演示一遍">重来一遍</button>
+    </div>
   </div>`;
 
   body.innerHTML = html;

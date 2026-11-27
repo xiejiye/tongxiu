@@ -188,6 +188,31 @@ def main():
             check("正文对比度达标", contrast["ratio"] >= 4.5,
                   f"{contrast['ratio']}:1 (WCAG AA 需 ≥4.5)")
 
+        # ---------- 8.4 死代码检查：定义了但从没调用的函数 ----------
+        # 实测抓到：pushLog / restartDemo 定义了但没人调用 ——
+        # 学习轨迹面板永远空着，功能看起来在、数据没进去（静默退化）。
+        import re as _re2
+        _src = open("web/index.html", encoding="utf-8").read()
+        _js = _re2.findall(r"<script>(.*?)</script>", _src, _re2.S)[-1]
+        _defs = set(_re2.findall(
+            chr(10) + r"(?:async )?function\s+([A-Za-z_$][\w$]*)\s*\(", _js))
+        _dead = []
+        for _f in _defs:
+            # 定义本身算一次；还出现在 onclick / 其它函数体里才算活的
+            _word = chr(92) + "b"
+            # 只有 1 次出现 = 只有定义没有调用 = 真死函数
+            if len(_re2.findall(_word + _re2.escape(_f) + _word, _src)) <= 1:
+                _dead.append(_f)
+        # 静态文本匹配会被"注释里提到函数名"骗到（实测踩过：删掉 pushLog
+        # 调用后断言仍 PASS，因为注释里有这个词）。
+        # 所以关键功能改用**行为断言**：点亮一个技能，轨迹必须真的多一条。
+        _log_before = pg.evaluate("LEARN_LOG.length")
+        pg.evaluate("addSkillNode('死代码探测')")
+        pg.wait_for_timeout(300)
+        _log_after = pg.evaluate("LEARN_LOG.length")
+        check("学习轨迹真的会记录", _log_after > _log_before,
+              f"点亮技能后 {_log_before} → {_log_after}")
+
         # ---------- 8.5 CSS 变量完整性（静默失效的一类）----------
         # 实测踩过：--primary / --fg 两处引用但从未定义。
         # var() 引用不存在的变量 → 整条声明作废 → 按钮变透明、文字变继承色，
