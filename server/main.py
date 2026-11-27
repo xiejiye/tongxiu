@@ -1333,11 +1333,11 @@ async def insight_gaps_ep(body: Dict = None):
 
 
 @app.get("/api/transfer/challenge")
-async def api_transfer_challenge(idx: int = 0):
+async def api_transfer_challenge(idx: int = 0, level: int = 0):
     """范式迁移挑战：四层读完后的第五层——迁移能力验证（零模型调用）"""
     import transfer as _tr
     learned = SESSION.get("learned") or []
-    r = _tr.build_challenge(learned, idx)
+    r = _tr.build_challenge(learned, idx, level)
     r["score"] = SESSION.get("transfer_score") or {"right":0,"total":0}
     return r
 
@@ -1348,7 +1348,8 @@ async def api_transfer_check(body: Dict):
     import transfer as _tr
     learned = SESSION.get("learned") or []
     result = _tr.check_answer(learned, int(body.get("idx") or 0),
-                              int(body.get("choice") or 0))
+                              int(body.get("choice") or 0),
+                              int(body.get("level") or 0))
     # 成绩回流：累计答对/答题数，供认知名片显示"迁移能力"
     _t = SESSION.get("transfer_score") or {"right":0,"total":0}
     _t["total"] = int(_t.get("total",0)) + 1

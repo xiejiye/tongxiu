@@ -49,6 +49,16 @@ with sync_playwright() as pw:
     nxt=pg.locator(".ladder-go.act-main").count()
     chk("挑战回路未断", nxt>0, "有「下一题」出口")
 
+    # 进阶题库：答对基础题后解锁更难的组合题
+    import json as _j, urllib.request as _u
+    def _ch(lv):
+        r=_u.urlopen(_u.Request(f"{BASE}/api/transfer/challenge?idx=0&level={lv}",
+          headers={"X-Client-Id":CID}),timeout=60)
+        return _j.load(r)
+    b0=_ch(0); b1=_ch(1)
+    chk("进阶题解锁不同领域", b0["domain"]!=b1["domain"] and b1["level"]==1,
+        f"基础[{b0['domain']}] → 进阶[{b1['domain']}]")
+
     # 成绩回流到认知名片：两套体验打通
     pg.evaluate("document.getElementById('depthClose').click()")
     pg.wait_for_timeout(300)

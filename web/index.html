@@ -3949,14 +3949,14 @@ function immKey(e) {
 // ===== 第五层：范式迁移挑战 =====
 // 四层读完不是终点——真正的升级是把结构搬到新领域并当场验证。
 // 零模型调用，程序判卷，5 分钟内完成。
-async function startTransferChallenge(idx, score){
+async function startTransferChallenge(idx, score, level){
   const body=document.getElementById('depthBody');
   const ribbon=document.getElementById('depthRibbon');
   if(!body) return;
-  idx=idx||0; score=score||0;
-  ribbon.textContent=`LEVEL 5 · 范式迁移 ${idx+1}/3`;
+  idx=idx||0; score=score||0; level=level||0;
+  ribbon.textContent=`LEVEL 5${level?'·进阶':''} · 范式迁移 ${idx+1}/3`;
   let c={};
-  try{ c=await api('/api/transfer/challenge?idx='+idx); }catch(e){}
+  try{ c=await api('/api/transfer/challenge?idx='+idx+'&level='+level); }catch(e){}
   if(!c.ok){ body.innerHTML='<div class="depth-card"><div class="depth-insight">挑战暂时不可用</div></div>'; return; }
   body.innerHTML=`<div class="depth-card">
     <div class="depth-layer">第 ${idx+1}/3 题 · 领域：${esc(c.domain)}</div>
@@ -3970,7 +3970,7 @@ async function startTransferChallenge(idx, score){
     btn.onclick=async()=>{
       const choice=parseInt(btn.dataset.i);
       let r={};
-      try{ r=await api('/api/transfer/check',{method:'POST',body:{idx:idx,choice:choice}}); }catch(e){}
+      try{ r=await api('/api/transfer/check',{method:'POST',body:{idx:idx,choice:choice,level:level}}); }catch(e){}
       body.querySelectorAll('.tc-opt').forEach(x=>{x.disabled=true;x.style.cursor='default'});
       btn.classList.add(r.right?'right':'wrong');
       if(!r.right){
@@ -3988,18 +3988,24 @@ async function startTransferChallenge(idx, score){
       next.textContent=(idx>=2)?'看我的迁移成绩 →':'下一题 →';
       next.onclick=()=>{
         if(idx>=2){
+          const _unlocked = (ns===3 && level===0);
           body.innerHTML=`<div class="depth-card">
-            <div class="depth-layer">LEVEL 5 完成 · 迁移能力</div>
+            <div class="depth-layer">LEVEL 5${level?'·进阶':''} 完成 · 迁移能力</div>
             <div class="depth-upset">${ns}/3 题答对</div>
             <div class="depth-insight">${ns>=2
               ? '你不是记住了一条知识——你能在陌生领域认出它。这就是"学会"和"听说过"的区别。'
               : '迁移比记忆难。回到那条结构本身，再想想它在别处长什么样——这比多读一篇有用。'}</div>
-            <div class="tc-why"><b>这不是考试</b> —— 是让你亲手确认：四层读完之后，你手上到底有没有一副能用的眼镜。</div>
+            ${_unlocked ? `<div class="tc-why"><b>进阶解锁 ✦</b> —— 基础全对。下一组题会把两条结构叠在一起，
+              在两个陌生领域同时检验你。这是第五层之上，还有一层。</div>
+              <button class="ladder-go act-main" id="tcAdvance" style="width:100%;margin-top:14px">进入进阶挑战 →</button>` :
+              `<div class="tc-why"><b>这不是考试</b> —— 是让你亲手确认：四层读完之后，你手上到底有没有一副能用的眼镜。</div>`}
             <button class="ladder-go act-main" id="tcAgain" style="width:100%;margin-top:14px">再挑战一次</button>
           </div>`;
+          const av=document.getElementById('tcAdvance');
+          if(av) av.onclick=()=>startTransferChallenge(0,0,1);
           const ag=document.getElementById('tcAgain');
-          if(ag) ag.onclick=()=>startTransferChallenge(0,0);
-        }else startTransferChallenge(r.next!==undefined?r.next:idx+1, ns);
+          if(ag) ag.onclick=()=>startTransferChallenge(0,0,level);
+        }else startTransferChallenge(r.next!==undefined?r.next:idx+1, ns, level);
       };
       body.querySelector('.depth-card').appendChild(next);
     };

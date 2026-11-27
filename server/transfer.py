@@ -119,6 +119,82 @@ CHALLENGES = {
 }
 
 
+# ===== 进阶题：答对基础题后解锁，需要跨两个领域组合结构 =====
+ADVANCED = {
+    "feedback": [
+        {
+            "domain": "写作 + 产品",
+            "scene": "你写了很多文章，阅读量很高但没人照着做。产品经理说：你缺的不是读者，是'行为改变'的测量。",
+            "question": "把费曼的'外部校验'搬到这里，最该加什么？",
+            "options": ["写更深的道理", "找 3 个读者问'你上周因为这篇做了什么'，把行为反馈接回来", "多发几个平台"],
+            "answer": 1,
+            "why": "校验点从'听懂没有'升级到'做没做'——这是同一条反馈结构往行为层搬。",
+        },
+        {
+            "domain": "健身 + 情绪",
+            "scene": "你每次情绪差就去跑步，跑完确实好一点，但第二天又塌。你在用运动当'情绪止痛药'。",
+            "question": "反馈回路在这里断在哪？",
+            "options": ["运动强度不够", "只有短期反馈没有追踪触发源——你没记录'每次情绪差之前发生了什么'", "换一种运动"],
+            "answer": 1,
+            "why": "反馈要接回'因'而不只是'果'。记录触发源，才是把校验点前移。",
+        },
+    ],
+    "power": [
+        {
+            "domain": "平台 + 自我",
+            "scene": "你抱怨算法把你困在信息茧房，但你每天只点自己认同的内容。平台说'是你要看的'。",
+            "question": "这里谁是定标准的人？",
+            "options": ["平台，它控制算法", "你也是——你的每次点击都在给'标准'投票，权力的成分是混合的", "没人，是技术中性"],
+            "answer": 1,
+            "why": "权力结构的高级用法：看见自己也在定标准。不只是'被控制'，也是'共谋者'。",
+        },
+        {
+            "domain": "家庭 + 金钱",
+            "scene": "父母说'这钱我们替你存着，以后给你'，你成年后那笔钱从没出现过，但你不好意思问。",
+            "question": "'为你好'在这里的结构是什么？",
+            "options": ["确实是为你打算", "善意以外壳锁住了你的追问权——你一问就显得不感恩", "他们忘了"],
+            "answer": 1,
+            "why": "权力最深的形态：让被控制者主动放弃追问。这不是恶意，但比恶意更难拆。",
+        },
+    ],
+    "premise": [
+        {
+            "domain": "效率 + 人生",
+            "scene": "你把日程排得满满当当，每件事都'高效完成'，年底回头看却觉得空。你怀疑自己还不够努力。",
+            "question": "这里该推翻哪条前提？",
+            "options": ["效率还不够高", "'填满=充实'——你在优化执行，却从没检查过这些事该不该做", "需要更好的时间管理"],
+            "answer": 1,
+            "why": "范式层的高级用法：不是把系统跑得更快，是问'这个系统本身是不是跑错了题'。",
+        },
+        {
+            "domain": "知识 + 身份",
+            "scene": "你收藏了很多'独立思考'的文章，逢人便说要保持独立。但你的观点几乎都来自你关注的几个大 V。",
+            "question": "最扎人的前提是什么？",
+            "options": ["关注的大 V 不够多", "'我在独立思考'可能本身就是被植入的标签——你用的是别人的问题", "该多读原典"],
+            "answer": 1,
+            "why": "最高级的 premise：连'我是谁'都可能是别人给的默认设置。推翻它需要先看见它。",
+        },
+    ],
+    "default": [
+        {
+            "domain": "旅行 + 记忆",
+            "scene": "你每次旅行拍几百张照片，回来几乎不看。你觉得自己'记录了美好'，但半年后什么都不记得。",
+            "question": "把费曼结构搬过来，缺的是什么？",
+            "options": ["拍照技术不好", "输出端的'讲给别人听'——回来后给朋友讲一段最震撼的，记忆才落地", "买更大的存储卡"],
+            "answer": 1,
+            "why": "记录是输入，复述是校验。没有输出端的重组，照片只是硬盘里的噪音。",
+        },
+        {
+            "domain": "购物 + 决策",
+            "scene": "你研究一款相机三个月，看了几十篇评测，下单后又开始看另一款。你觉得自己'决策很谨慎'。",
+            "question": "这里的结构问题是什么？",
+            "options": ["研究还不够", "你把'搜集信息'当成了'决策'，缺一个'用完就停'的反馈点", "该看更多评测"],
+            "answer": 1,
+            "why": "反馈回路的起点不是'信息齐全'而是'做出选择'。没有行动点，研究本身成了拖延的外衣。",
+        },
+    ],
+}
+
 def detect_type(learned: List[Dict]) -> str:
     """从已学记录猜结构类型，猜不出给 default"""
     text = " ".join(str(it.get("one_line") or "") + str(it.get("insight") or "")
@@ -132,20 +208,23 @@ def detect_type(learned: List[Dict]) -> str:
     return "default"
 
 
-def build_challenge(learned: List[Dict], idx: int = 0) -> Dict:
-    """给一道迁移挑战（不含答案，防止前端偷看）"""
+def build_challenge(learned: List[Dict], idx: int = 0, level: int = 0) -> Dict:
+    """给一道迁移挑战。level=1 为进阶题（需先答对基础题解锁）"""
     kind = detect_type(learned)
-    pool = CHALLENGES.get(kind, CHALLENGES["default"])
+    base = CHALLENGES.get(kind, CHALLENGES["default"])
+    adv = ADVANCED.get(kind, ADVANCED["default"])
+    pool = adv if level >= 1 else base
     c = pool[idx % len(pool)]
     return {"ok": True, "kind": kind, "domain": c["domain"], "scene": c["scene"],
             "question": c["question"], "options": c["options"], "idx": idx,
-            "total": len(pool)}
+            "total": len(pool), "level": level}
 
 
-def check_answer(learned: List[Dict], idx: int, choice: int) -> Dict:
+def check_answer(learned: List[Dict], idx: int, choice: int, level: int = 0) -> Dict:
     """判卷：给对错 + 解释 + 下一题"""
     kind = detect_type(learned)
-    pool = CHALLENGES.get(kind, CHALLENGES["default"])
+    pool = (ADVANCED if level >= 1 else CHALLENGES).get(kind,
+            (ADVANCED if level >= 1 else CHALLENGES)["default"])
     c = pool[idx % len(pool)]
     right = int(choice) == int(c["answer"])
     return {"ok": True, "right": right, "correct": c["answer"],
