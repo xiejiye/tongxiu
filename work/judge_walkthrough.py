@@ -23,12 +23,24 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 steps = []
 issues = []
+_page_ref = None   # 全局页面引用，record 自动截图用
+SHOT_DIR = "tmp/walkthrough_steps"
 
 
 def record(step, ok, detail="", cost=None):
     steps.append((step, ok, detail, cost))
     mark = "OK  " if ok else "WARN"
     print(f"[{mark}] {step} | {detail}" + (f" | {cost}s" if cost is not None else ""))
+    # 每步自动截图——评委路径变成可逐帧检查的证据
+    if _page_ref is not None:
+        try:
+            import os
+            os.makedirs(SHOT_DIR, exist_ok=True)
+            idx = len(steps)
+            safe = "".join(c for c in step if c.isalnum() or c.isdigit())[:12]
+            _page_ref.screenshot(path=f"{SHOT_DIR}/{idx:02d}_{safe}.png")
+        except Exception:
+            pass
 
 
 def issue(text):
@@ -42,6 +54,8 @@ def main():
         # 真·全新环境：零 cookie、零 localStorage、零缓存
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
         page = ctx.new_page()
+        global _page_ref
+        _page_ref = page
         errs = []
         page.on("pageerror", lambda e: errs.append(str(e)))
 
