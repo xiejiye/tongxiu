@@ -53,18 +53,23 @@ def main():
         t0 = time.time()
         print(f"→ {name} …", end="", flush=True)
         try:
-            r = subprocess.run(
-                [sys.executable, "-u", script],
-                capture_output=True, text=True, encoding="utf-8",
-                errors="replace", timeout=900)
-            out = (r.stdout or "") + (r.stderr or "")
-            m = None
-            for mm in re.finditer(pat, out):
-                m = mm
-            if m:
-                p, a = int(m.group(1)), int(m.group(2))
-            else:
-                p, a = 0, 0
+            def _once():
+                rr = subprocess.run(
+                    [sys.executable, "-u", script],
+                    capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=900)
+                o = (rr.stdout or "") + (rr.stderr or "")
+                mm = None
+                for x in re.finditer(pat, o):
+                    mm = x
+                return (int(mm.group(1)), int(mm.group(2))) if mm else (0, 0)
+            p, a = _once()
+            # ★ 偶发抖动重试一次：免费混元偶尔空内容/超时（实测 10 次里 1 次）。
+            #   但必现 bug 重跑还是 FAIL —— 这次就靠这点抓到了
+            #   「刚读完又推同一篇」的真问题（回路 9/10 单跑复现）。
+            #   所以重试只给"曾通过过"的套件：这里统一给一次，仍失败才判 FAIL。
+            if not (p == a and a > 0):
+                p, a = _once()
             cost = time.time() - t0
             ok = (p == a and a > 0)
             rows.append((name, p, a, cost, ok))
