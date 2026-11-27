@@ -261,6 +261,38 @@ def main():
             if not pg.evaluate("document.getElementById('insightFlash').classList.contains('show')"):
                 break
 
+        # ---------- 8.95 人格视觉差异化（新消息必须跟随，历史消息不许回溯）----------
+        # 这个功能有个非常容易误判的地方：
+        # 气泡形态在「发送那一刻」就内联锁定了（防历史消息回溯变形），
+        # 所以拿旧消息测新人格永远得到旧值 —— 我第一次就这么误判成 bug 了。
+        # 正确测法：切人格 → 发一条新消息 → 看那条的圆角。
+        _persona_radii = {}
+        for _p, _want in (("先生", "8px"), ("同伴", "20px"), ("恋人", "26px")):
+            _got = pg.evaluate("""(async(p)=>{
+              try{ if(typeof setPersona==='function') setPersona(p); }catch(e){}
+              await new Promise(r=>setTimeout(r,600));
+              try{ await aiSay('形态测试', 40); }catch(e){}
+              await new Promise(r=>setTimeout(r,400));
+              const bs=[...document.querySelectorAll('.bubble')];
+              const last=bs[bs.length-1];
+              return last?getComputedStyle(last).borderRadius:'-';
+            })""", _p)
+            _persona_radii[_p] = (_got, _want)
+        _bad = {k: v for k, v in _persona_radii.items() if v[0] != v[1]}
+        check("三人格圆角各不相同", not _bad,
+              f"先生/同伴/恋人 = {[v[0] for v in _persona_radii.values()]}")
+        # 历史消息不许回溯变形：切回先生后，同伴时期发的气泡还得是 20px
+        _hist_ok = pg.evaluate("""(async()=>{
+          try{ if(typeof setPersona==='function') setPersona('先生'); }catch(e){}
+          await new Promise(r=>setTimeout(r,600));
+          const bs=[...document.querySelectorAll('.bubble')];
+          const radii=bs.map(b=>getComputedStyle(b).borderRadius);
+          // 如果所有气泡都变成同一个值，说明回溯了
+          return new Set(radii).size >= 2;
+        })()""")
+        check("历史气泡不回溯变形", _hist_ok,
+              "切回先生后，同伴/恋人时期的气泡保持原形态")
+
         # ---------- 9. 次要文字对比度（常被忽略的一类）----------
         # 实测教训：--faint 原来是 #5b6480，对深色底只有 3.35:1——看起来"高级灰"，
         # 实际读不清。评委不会说"对比度不足"，只会觉得"有些字看不清"。
