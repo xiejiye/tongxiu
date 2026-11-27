@@ -5655,6 +5655,12 @@ function initMobileDrawer(){
     if(mg) mg.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>showGifts(), 200); };
     const mb = clone.querySelector('#mob_btnBadges');
     if(mb) mb.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>showBadges(), 200); };
+    // ★ 星图 / 认知名片也是新功能，抽屉 clone 后 id 变了但没重绑——
+    //   手机用户点这两个按钮完全没反应（实测 390x844 抽屉走查抓到）。
+    const ms = clone.querySelector('#mob_btnStarMap');
+    if(ms) ms.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>openStarMap(), 200); };
+    const mc2 = clone.querySelector('#mob_btnCard');
+    if(mc2) mc2.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>openCognitionCard(), 200); };
 
     // 等级数字
     const lvEl = clone.querySelector('#mob_lvl');
