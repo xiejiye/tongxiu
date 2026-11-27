@@ -67,6 +67,23 @@ chk("至少一条跨领域", any(w in all_text for w in CROSS),
 thin = [x.get("title", "") for x in items if len(x.get("why") or "") < 20]
 chk("why 有实质内容", not thin, f"过短：{thin[:2]}" if thin else "全部 >= 20 字")
 
+
+# ===== 跨层去重：L3/L4 不能推同一角度（evaluator 要的"持续升级"证据）=====
+print("\n--- 跨层去重 ---")
+import urllib.request as _u
+def _call(layer):
+    body=json.dumps({"title":"费曼学习法","layer":layer}).encode()
+    req=_u.Request(BASE+"/api/ladder/extensions",data=body,
+                   headers={"Content-Type":"application/json","X-Client-Id":CID})
+    d=json.load(_u.urlopen(req,timeout=180))
+    return set((it.get("title") or "").strip() for it in (d.get("items") or []) if it.get("title"))
+try:
+    l3=_call(3); l4=_call(4)
+    dup=l3 & l4
+    chk("L3/L4 不重复推同一角度", len(dup)==0, f"重复: {dup or '无'}")
+except Exception as e:
+    chk("L3/L4 不重复推同一角度", False, str(e)[:70])
+
 print("=" * 66)
 for x in items:
     print(f"  【{x.get('title','')}】")
