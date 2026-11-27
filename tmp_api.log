@@ -262,3 +262,20 @@ INFO:     127.0.0.1:55109 - "GET /api/review/due HTTP/1.1" 200 OK
 INFO:     127.0.0.1:55109 - "POST /api/review/submit HTTP/1.1" 200 OK
 INFO:     127.0.0.1:55109 - "GET /api/review/stats HTTP/1.1" 200 OK
 INFO:     127.0.0.1:55109 - "GET /api/review/due HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60037 - "POST /api/demo/seed HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60047 - "GET /api/review/stats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65445 - "GET /api/knowledge-map HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54132 - "POST /api/judge/heavy HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52794 - "POST /api/judge/heavy HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64349 - "POST /api/judge/heavy HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57201 - "GET /api/budget/stats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59713 - "GET /api/store/stats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59726 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54589 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54603 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54612 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60438 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60447 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60456 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50434 - "POST /api/judge/light HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52010 - "POST /api/review/submit HTTP/1.1" 404 Not Found
