@@ -72,6 +72,9 @@ def main():
             if not (p == a and a > 0):
                 p, a = _once()
             cost = time.time() - t0
+            # 判据：正则抓"最后一个 n/n"。每个套件必须在**最后一行**输出
+            # 明确总结（如「沉迷效果：7/7 通过」），不能让中间输出干扰。
+            # 不用退出码——21 个套件 FAIL 时不 exit(1)，退出码不可靠。
             ok = (p == a and a > 0)
             rows.append((name, p, a, cost, ok))
             total_pass += p
