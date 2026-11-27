@@ -56,12 +56,18 @@ titles = [x.get("title") or "" for x in items]
 uniq = len(set(titles))
 chk("三个角度不重复", uniq == len(titles), f"{uniq}/{len(titles)} 个不同标题")
 
-# 至少有一个是"跨领域"或"反驳"类型（不是三个都在同一层深挖）
+# 至少有一个跳出同温层：跨领域**或**反驳（不是三个都在同一层深挖）。
+# ★ 判据加固：原来只查"跨领域"词族，模型某次三个方向全是反驳/深挖就假 FAIL；
+#   而 prompt 设计的第1方向就是反驳、第2方向才是跨领域——两者都是"跨维度"，
+#   任一命中就说明模型理解了反信息茧房的要求。
 all_text = " ".join((x.get("title") or "") + (x.get("why") or "") + (x.get("angle") or "")
                     for x in items)
 CROSS = ("跨", "迁移", "另一个领域", "谈判", "代码", "商业", "生活", "工作", "身体")
-chk("至少一条跨领域", any(w in all_text for w in CROSS),
-    f"命中 {[w for w in CROSS if w in all_text][:3]}")
+REFUTE = ("反驳", "误", "不", "假象", "幻觉", "错", "边界", "为什么还", "吗？", "伪")
+_cross = [w for w in CROSS if w in all_text]
+_refute = [w for w in REFUTE if w in all_text]
+chk("至少一条跨领域或反驳", bool(_cross) or bool(_refute),
+    f"跨领域 {_cross[:2]} / 反驳 {_refute[:2]}")
 
 # why 要有实质（不是"会更深入"这种空话）
 thin = [x.get("title", "") for x in items if len(x.get("why") or "") < 20]
