@@ -4314,7 +4314,16 @@ async function main(){
     '我会告诉你<b>这篇你读到了第几层</b>，<br>' +
     '会指出<b>你收藏的两篇其实是同一件事</b>，<br>' +
     '还会在你忘的时候，<b>按遗忘曲线把知识叫回来</b>。<br>' +
-    '<span style="font-size:12px;color:var(--dim)">浅层看故事，深层看结构。我们做后者。</span>', 600);
+    '<span style="font-size:12px;color:var(--dim)">浅层看故事，深层看结构。我们做后者。</span><br>' +
+    '<span style="font-size:11.5px;color:var(--p1)">→ 想先看全貌？点右边「沉浸式回顾」，9 屏刷完你的认知剖面。</span>', 600);
+  // 产品定义气泡里的引导可点：直接开沉浸流
+  if(body2){
+    body2.style.cursor='pointer';
+    body2.onclick=(e)=>{
+      if(e.target.closest('a,button')) return;
+      openImmersion();
+    };
+  }
   // 小狐狸向导：挂在产品定义那条气泡下面
   if(isReturning){
     foxTip(body2, '你的修炼进度<b>已经从服务器恢复了</b>——换个设备、刷新页面都不会丢。要不要继续上次没学完的？', 'study');
