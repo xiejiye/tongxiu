@@ -407,7 +407,14 @@ def resolve_model(task: str, requested: str = "auto") -> tuple:
     if requested in ("mock",):
         return "mock", "mock"
     if requested == "kanshan":
-        return "kanshan", ZH_MODEL
+        # ★ 兼容降级（2026-11-28）：用户要求看山省着用，已退出常态链路。
+        #   但大量历史测试/E2E 仍写 backend="kanshan"（16+ 处），
+        #   每次都真发看山 → 单步 200s 超时 → E2E 卡 1064s。
+        #   默认把 kanshan 当"高质量档"别名映射到免费链；
+        #   真要测看山链路本身时设 TX_ALLOW_KANSHAN=1。
+        if os.environ.get("TX_ALLOW_KANSHAN", "0") == "1":
+            return "kanshan", ZH_MODEL
+        return "openai", FREE_MODEL
     if requested == "minimax":
         return "minimax", "minimax-fast"
     if requested in ("auto", None) and task in KANSHAN_PREFERRED_TASKS and _kanshan_ok():

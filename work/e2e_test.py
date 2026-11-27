@@ -219,8 +219,11 @@ def test_repeat_dedup():
     import time as _t
     H = {"X-Client-Id": f"e2e-dedup-{int(_t.time())}"}
     for i in range(3):
+        # ★ 去掉硬编码 backend="kanshan"：用户已要求看山省着用，
+        #   这里强制走看山会让 3 次调用各等 200s（实测 E2E 卡在 1064s）。
+        #   去重逻辑与后端无关，走默认免费混元链即可。
         httpx.post(f"{BASE}/api/judge/heavy",
-                   json={"persona": "先生", "answer": f"第{i+1}次：讲给别人听能发现没懂的地方", "backend": "kanshan"},
+                   json={"persona": "先生", "answer": f"第{i+1}次：讲给别人听能发现没懂的地方"},
                    headers=H, timeout=200)
     km = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
     st = httpx.get(f"{BASE}/api/review/stats", headers=H, timeout=30).json()
