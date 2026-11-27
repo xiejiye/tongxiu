@@ -2707,17 +2707,30 @@ async function openDepth(layer) {
   ribbon.textContent = `DEEPER · 第 ${layer} 层 ${LADDER_LAYERS[layer].name}`;
   body.innerHTML = `<div class="depth-card">
     <div class="depth-layer" id="depthStage">第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…</div>
-    <div class="depth-insight" style="color:var(--dim)">AI 正在拆解这一层，通常 10-40 秒。</div>
+    <div class="depth-insight" style="color:var(--dim)" id="depthWaitSub">
+      正在用免费模型拆这一层——它要把整段思路想完再写，慢一点，但值得等。</div>
     <div class="wait-bar"><i></i></div>
   </div>`;
+  // 等待文案按真实耗时递进，且诚实说明「免费模型在思考」。
+  // 原来写「通常 10-40 秒」，实测混元经常 20-45s，用户等到 40s 时会觉得超预期。
   const _ds = [
     `第 ${layer} 层 · ${LADDER_LAYERS[layer].name} ⟳ 正在往下挖…`,
     '⟳ 正在找你上一层漏掉了什么…',
-    '⟳ 正在组织这一层的结构…',
+    '⟳ 正在把结构压成一句话…',
+    '⟳ 快了——免费模型把思路想完就会落笔',
+  ];
+  const _subs = [
+    '正在用免费模型拆这一层——它要把整段思路想完再写，慢一点，但值得等。',
+    '它在对比你前面几层说过什么，避免把同一件事再讲一遍。',
+    '推理模型会把时间花在"想清楚"上，所以正文出现得晚一些。',
+    '如果这层超过 25 秒还没出来，系统会自动换更快的模型接着算。',
   ];
   let _di = 0;
   const _dt = setInterval(()=>{
     _di++;
+    const subEl = document.getElementById('depthWaitSub');
+    if (subEl && _subs[Math.min(_di, _subs.length-1)])
+      subEl.textContent = _subs[Math.min(_di, _subs.length-1)];
     const el_ = document.getElementById('depthStage');
     if(!el_ || _di >= _ds.length){ clearInterval(_dt); return; }
     el_.textContent = _ds[_di];
@@ -2865,6 +2878,7 @@ async function openDepthForTopic(topic, layer) {
     `⟳ 正在读「${topic}」…`,
     '⟳ 正在找你原来漏掉了什么…',
     '⟳ 正在组织这一层的结构…',
+    '⟳ 免费模型还在想，马上就好…',
   ];
   let _di = 0;
   const _dt = setInterval(()=>{

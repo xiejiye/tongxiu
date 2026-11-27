@@ -93,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 3364.0KB / 788 用户"
+   "evidence": "SQLite 3412.0KB / 796 用户"
   },
   {
    "dim": "完成",
