@@ -3177,6 +3177,28 @@ async function showGrowth() {
   }
 }
 
+// ===== 回写知乎：闭环终点（所有获奖作品的共同规律）=====
+async function showPublish() {
+  const ov = document.getElementById('pubOverlay');
+  const ta = document.getElementById('pubDraft');
+  if (!ov || !ta) return;
+  ov.classList.add('show');
+  ta.value = '正在生成草稿…';
+  try {
+    const d = await api('/api/publish-draft', {
+      method:'POST',
+      body: {
+        understanding: window.MY_UNDERSTANDING || '',
+        blind_spot: window.MY_BLIND_SPOT || '',
+        quote: window.MY_QUOTE || '',
+      }
+    });
+    ta.value = d.draft || '';
+  } catch (e) {
+    ta.value = '生成失败：' + (e.message || e) + '\\n请稍后再试。';
+  }
+}
+
 // ===== 沉浸阅读流：像刷短剧一样刷自己的认知剖面 =====
 let IMM = null, immIdx = 0;
 async function openImmersion() {
@@ -3664,6 +3686,22 @@ function bindMindmapEntry(){
   // 沉浸阅读入口 + 交互
   const ime = document.getElementById('btnImmersion');
   if(ime) ime.onclick = ()=> openImmersion();
+  // 回写知乎：复制 / 关闭
+  const pc = document.getElementById('pubCopy');
+  if(pc) pc.onclick = async ()=>{
+    const t = document.getElementById('pubDraft');
+    try {
+      await navigator.clipboard.writeText(t.value);
+      pc.textContent = '✓ 已复制，去知乎粘贴';
+      setTimeout(()=>pc.textContent='复制到剪贴板', 2500);
+    } catch(e) {
+      // 剪贴板 API 在非安全上下文可能失败 → 退回选中文本
+      t.select(); document.execCommand('copy');
+      pc.textContent = '✓ 已选中，按 Ctrl+C';
+    }
+  };
+  const px = document.getElementById('pubClose');
+  if(px) px.onclick = ()=> document.getElementById('pubOverlay').classList.remove('show');
   const imc = document.getElementById('immClose');
   if(imc) imc.onclick = closeImmersion;
   const imp = document.getElementById('immPrev');

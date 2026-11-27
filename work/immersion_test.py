@@ -77,6 +77,22 @@ with sync_playwright() as pw:
     missing = [k for k in must if k not in kinds]
     chk("8 屏叙事完整", not missing,
         f"缺 {missing}" if missing else "开场→镜子→跃迁→洞察→缺口→问题→礼物→闭环")
+
+    # 闭环终点：末屏按钮必须真的打开发布弹窗（之前这里断了！
+    # showPublish 函数从没写过，弹窗是死的 —— 整个叙事断在最后一步）
+    pub_ok = pg.evaluate("typeof showPublish === 'function'")
+    chk("闭环函数存在", pub_ok, f"showPublish={pub_ok}")
+    if pub_ok:
+        pg.evaluate("showPublish()")
+        pg.wait_for_timeout(9000)
+        pub = pg.evaluate("""(()=>({
+          open:document.getElementById('pubOverlay').classList.contains('show'),
+          len:document.getElementById('pubDraft').value.length
+        }))()""")
+        chk("末屏能生成知乎草稿", pub["open"] and pub["len"] > 100,
+            f"弹窗={pub['open']} 草稿 {pub['len']} 字")
+        pg.evaluate("document.getElementById('pubClose').click()")
+        pg.wait_for_timeout(300)
     chk("进度条初始化", st["bar"].endswith("%"), f"{st['bar']}")
 
     # 3. 一屏一个意思（当前只显示一张卡）
