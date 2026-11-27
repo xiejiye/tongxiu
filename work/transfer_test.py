@@ -49,6 +49,15 @@ with sync_playwright() as pw:
     nxt=pg.locator(".ladder-go.act-main").count()
     chk("挑战回路未断", nxt>0, "有「下一题」出口")
 
+    # 成绩回流到认知名片：两套体验打通
+    pg.evaluate("document.getElementById('depthClose').click()")
+    pg.wait_for_timeout(300)
+    pg.click("#btnCard"); pg.wait_for_timeout(2000)
+    card=pg.evaluate("""[...document.querySelectorAll('#cardArt text')]
+      .map(t=>t.textContent).filter(t=>t.includes('范式迁移'))""")
+    chk("成绩回流到认知名片", len(card)>0 and "题答对" in card[0],
+        card[0] if card else "名片没有迁移成绩")
+
     chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
     b.close()
 
