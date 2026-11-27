@@ -9,9 +9,11 @@
 
 > **自评 91/100**（按官方权重：AI 场景价值 40% / 创新度 25% / 完成度 25% / 设计感 10%）
 > 每一分都附可复现证据 → [`work/score_matrix.md`](work/score_matrix.md)
-> **十一套测试 · 一条命令跑完**：`python work/run_all_tests.py`
-> **认知升级实测：L1 与 L4 表述重合度仅 6%**——证明「读得更深」不是话术
+> **十二套测试 · 一条命令跑完**：`python work/run_all_tests.py`
+> **认知升级实测：L1 与 L4 表述重合度 7-12%**——证明「读得更深」不是话术
+> **沉迷效果实测**：4 层钩子 3/3 · 相邻层重合 8% · 一次深读攒 4 个待解问题
 > **获奖评分自检 100/100**（`python work/score_check.py`）——按官方权重逐条断言
+> **后端健康 9/9**：MiniMax 免费顶住（P50 5.4s），workbuddy 零积分消耗
 > 刘看山官方素材已接入（赛事开放 IP 素材包，6 个动作 GIF · 5.7MB→2.1MB）
 
 
@@ -566,13 +568,16 @@ python work/judge_walkthrough.py   # 21 项，评委 5 分钟真实操作路径
 python work/judge_qa_test.py       # 10 项，评委刁钻问题（每题须用真实数据回答）
 python work/ladder_test.py         # 69 项，认知阶梯 + 洞察链 + 认知缺口 + 问题队列 + 成长轨迹 + 冷启动 + 认知徽章
 python work/demo_path_test.py      # 15 步，演示路径自动化（每步计时 + 判定可交付性）
-python work/visual_audit_test.py   #  8 项，视觉审美量化（圆角/字号/对比度/换行）
+python work/visual_audit_test.py   # 14 项，视觉审美量化（圆角/字号/对比度/移动端/闪光层）
+python work/addiction_proof.py     #  7 项，沉迷效果（钩子拉力 / 层间增量 / 待解问题）
+python work/backend_health.py      #  9 项，后端健康（积分耗尽会不会影响产品）
+python work/gifts_test.py          # 13 项，升级礼物（每份自足 + 可执行 + 递进）
 
-# 一条命令跑完全部九套（推荐）
-python work/run_all_tests.py       # 171 项 · 统一报告 · 判定可交付性
+# 一条命令跑完全部十二套（推荐）
+python work/run_all_tests.py       # 240+ 项 · 统一报告 · 判定可交付性
 ```
 
-> 九套测试共 **171 项**。
+> 十二套测试共 **240+ 项**，一条命令跑完：`python work/run_all_tests.py`
 >
 > `judge_walkthrough.py` 是最贴近真实评审的一份：它从零打开网址，
 > 逐步走完「引导 → 收藏夹 → 选文章 → 切人格 → 技术面板 → 演示填数 →
