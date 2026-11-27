@@ -79,6 +79,37 @@ with sync_playwright() as pw:
         bottom:Math.round(innerHeight-r.bottom)};})()""")
     chk("输入框可见",inp and inp["w"]>100 and inp["h"]>=30,str(inp))
 
+    # 深度交互：三套核心体验在手机上都要能操作，不只是"能打开"
+    if fab and fab["vis"]:
+        pg.evaluate("document.getElementById('mobDrawerBg').click()")
+        pg.wait_for_timeout(300)
+    pg.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
+      headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}'}},body:'{{}}'}})""")
+    pg.wait_for_timeout(1600)
+    pg.evaluate("restoreFromServer()"); pg.wait_for_timeout(1600)
+    # 沉浸流翻屏
+    pg.evaluate("openImmersion()"); pg.wait_for_timeout(1000)
+    c0=pg.evaluate("document.getElementById('immCount').textContent")
+    pg.evaluate("immMove(1)"); pg.wait_for_timeout(400)
+    c1=pg.evaluate("document.getElementById('immCount').textContent")
+    chk("手机沉浸流可翻屏",c0!=c1,f"{c0} → {c1}")
+    pg.evaluate("closeImmersion()"); pg.wait_for_timeout(300)
+    # 星图点节点
+    pg.evaluate("openStarMap()"); pg.wait_for_timeout(1600)
+    hub=pg.locator("#smSvg .sm-node").filter(has_text="以教促学")
+    if hub.count()>0: hub.first.click(); pg.wait_for_timeout(300)
+    chk("手机星图可点节点",
+        pg.evaluate("document.getElementById('smDetail').classList.contains('show')"),
+        "枢纽详情卡出现")
+    pg.evaluate("closeStarMap()"); pg.wait_for_timeout(300)
+    # 第五层挑战
+    pg.evaluate("startTransferChallenge()"); pg.wait_for_timeout(1000)
+    if pg.locator(".tc-opt").count()>0:
+        pg.locator(".tc-opt").first.click(); pg.wait_for_timeout(600)
+    chk("手机挑战可判卷",
+        len(pg.evaluate("(document.querySelector('.tc-why')||{}).innerText||''"))>10,
+        "当场判卷有解释")
+
     chk("零 JS 错误",len(errs)==0,f"{len(errs)} 个")
     pg.screenshot(path="work/showcase/14_mobile_walkthrough.png")
     b.close()
