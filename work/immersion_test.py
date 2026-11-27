@@ -185,6 +185,27 @@ with sync_playwright() as pw:
         cn = cp.evaluate("document.querySelectorAll('#immStage .imm-card').length")
         if cn > 1: break
     chk("一键填入后变完整流", cn >= 9, f"{cn} 屏")
+
+    # ★ 首屏对话引导路径（评委最可能点的）：全新会话点那句紫色引导，
+    #   应自动填数据后直接看到 9 屏——而不是 1 屏「请填数据」的期望落差。
+    cp2 = cold.new_page(viewport={"width":1440,"height":900})
+    c2errs=[]
+    cp2.on("pageerror", lambda e: c2errs.append(str(e)))
+    cp2.add_init_script(f"localStorage.removeItem('tx_guided'); localStorage.setItem('tx_cid','{CID}_cold2');")
+    cp2.goto(BASE + "/")
+    cp2.wait_for_timeout(12000)
+    cp2.evaluate("""(()=>{const s=[...document.querySelectorAll('#msgs span')]
+      .find(x=>x.textContent.includes('沉浸式回顾')); if(s)s.click();})()""")
+    cp2.wait_for_timeout(3500)
+    c2 = cp2.evaluate("""(()=>({
+      open:document.getElementById('immersion').classList.contains('show'),
+      n:document.querySelectorAll('#immStage .imm-card').length,
+      honest:document.getElementById('msgs').innerText.includes('演示数据')
+    }))()""")
+    chk("首屏引导直达完整 9 屏", c2["open"] and c2["n"]>=9,
+        f"打开={c2['open']} {c2['n']} 屏")
+    chk("自动填数据有诚实标注", c2["honest"], "告知用户填的是演示数据")
+    chk("首屏引导零 JS 错误", len(c2errs)==0, f"{len(c2errs)} 个")
     chk("冷启动零 JS 错误", len(cerrs)==0, f"{len(cerrs)} 个")
     cold.close()
 

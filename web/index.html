@@ -4785,10 +4785,21 @@ async function main(){
   // 产品定义气泡里的引导可点：直接开沉浸流
   if(body2){
     body2.style.cursor='pointer';
-    body2.onclick=(e)=>{
+    body2.onclick=async (e)=>{
       if(e.target.closest('a,button')) return;
-      // 按点中哪行引导决定开哪个体验（第三套体验不能被埋在侧栏）
-      if(e.target.textContent.includes('认知星图')) openStarMap();
+      // ★ 冷启动关键：评委点引导时如果还没数据，先自动填演示数据再开体验。
+      //   原来只开沉浸流 → 用户看到 1 屏「请填数据」，期望落差巨大，
+      //   整个 9 屏冲击力就错过了。
+      const _isStar = e.target.textContent.includes('认知星图');
+      try{
+        const h = await api('/api/health');
+        if(h && !h.cards && !h.learned){
+          await api('/api/demo/seed',{method:'POST',body:{}});
+          if(typeof restoreFromServer==='function') await restoreFromServer();
+          aiSay('（先帮你填入两周演示数据，这样能直接看到完整效果）',400);
+        }
+      }catch(err){}
+      if(_isStar) openStarMap();
       else openImmersion();
     };
   }
