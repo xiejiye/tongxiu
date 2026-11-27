@@ -29,6 +29,7 @@ SUITES = [
     ("升级礼物", "work/gifts_test.py", r"(\d+)/(\d+)"),
     ("下一站", "work/nextstop_test.py", r"(\d+)/(\d+)"),
     ("下一篇推荐", "work/nextread_test.py", r"(\d+)/(\d+)"),
+    ("人格机制", "work/persona_mechanism_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
     ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
