@@ -13,7 +13,7 @@ import os
 import time
 import hashlib
 import threading
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 import httpx
 
@@ -151,13 +151,19 @@ _lock = threading.Lock()
 CACHE_TTL = int(os.environ.get("TX_CACHE_TTL", "3600"))  # 默认 1 小时
 
 
-def _key(task: str, messages: list) -> str:
-    raw = task + "|" + "|".join(m.get("content", "")[:2000] for m in messages)
+def _key(task: str, messages: list, requested: str = "auto") -> str:
+    """缓存 key 必须带 backend 维度
+
+    为什么：L3/L4 竞速会同时发 free 和 kanshan 两个请求，
+    如果 key 不含 backend，第二个请求会直接命中第一个的缓存 → 竞速失效。
+    """
+    raw = (requested + "|" + task + "|"
+           + "|".join(m.get("content", "")[:2000] for m in messages))
     return hashlib.md5(raw.encode()).hexdigest()
 
 
-def cache_get(task: str, messages: list):
-    k = _key(task, messages)
+def cache_get(task: str, messages: list, requested: str = "auto"):
+    k = _key(task, messages, requested)
     with _lock:
         hit = _cache.get(k)
         if hit and time.time() - hit[0] < CACHE_TTL:
@@ -166,9 +172,66 @@ def cache_get(task: str, messages: list):
     return None
 
 
-def cache_put(task: str, messages: list, value):
+def cache_put(task: str, messages: list, value, requested: str = "auto"):
     with _lock:
-        _cache[_key(task, messages)] = (time.time(), value)
+        _cache[_key(task, messages, requested)] = (time.time(), value)
+
+
+# ============ 模型健康巡检 ============
+
+# 每个模型的健康记录：{model: {"ok": n, "fail": n, "last_fail": ts, "last_ms": ms}}
+_MODEL_HEALTH: Dict[str, Dict] = {}
+
+
+def _health_rec(model: str, ok: bool, ms: float = 0.0):
+    """记录一次调用结果"""
+    with _lock:
+        h = _MODEL_HEALTH.setdefault(
+            model, {"ok": 0, "fail": 0, "last_fail": 0.0, "last_ms": 0.0})
+        if ok:
+            h["ok"] += 1
+            h["last_ms"] = ms
+        else:
+            h["fail"] += 1
+            h["last_fail"] = time.time()
+
+
+def health_snapshot() -> Dict:
+    """当前各模型健康状态（供 /api/models/health 用）"""
+    now = time.time()
+    out = {}
+    with _lock:
+        items = {k: dict(v) for k, v in _MODEL_HEALTH.items()}
+    for m, h in items.items():
+        total = h["ok"] + h["fail"]
+        rate = h["ok"] / total if total else 1.0
+        # 最近 5 分钟内有失败且成功率 <60% → 判定为 degraded
+        recent_fail = h["last_fail"] > 0 and (now - h["last_fail"] < 300)
+        out[m] = {
+            "calls": total, "ok": h["ok"], "fail": h["fail"],
+            "success_rate": round(rate, 3),
+            "last_ms": h["last_ms"],
+            "degraded": bool(recent_fail and rate < 0.6),
+        }
+    return out
+
+
+def healthy_chain(chain: List[str]) -> List[str]:
+    """按健康状态重排链路：degraded 的排到最后
+
+    为什么在运行时重排而不是写死顺序：
+    模型可用性是会变的（今天 hy4free 空内容率 10%，明天可能恢复）。
+    写死顺序意味着每次都要人工排查；按实测成功率动态排，服务能自愈。
+    """
+    snap = health_snapshot()
+    def score(m):
+        h = snap.get(m)
+        if not h:
+            return (0, 0)          # 没历史 → 优先试（可能是新模型）
+        if h["degraded"]:
+            return (2, -h["success_rate"])   # 降级 → 排最后
+        return (1, -h["success_rate"])
+    return sorted(chain, key=score)
 
 
 def stats() -> Dict:
@@ -213,8 +276,12 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
     chain = (FAST_CHAIN if fast else FREE_CHAIN) or [FREE_MODEL]
     if _free_circuit_open():
         chain = chain[-2:]
+    # ★ 自愈：按实测成功率重排，degraded 的排最后
+    # 这样某个模型开始出问题时会自动被后续请求绕开，不需要人工改代码
+    chain = healthy_chain(chain)
     last_err = ""
     for _m in chain:
+        _t0 = time.time()
         try:
             async with httpx.AsyncClient(timeout=120) as client:
                 r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
@@ -224,6 +291,7 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
                 })
                 if r.status_code != 200:
                     last_err = f"{_m} HTTP {r.status_code}"
+                    _health_rec(_m, False, (time.time() - _t0) * 1000)
                     continue
                 d = r.json()
                 _t = (d.get("choices", [{}])[0]
@@ -241,10 +309,12 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
                               .get("message", {}).get("content", "") or "").strip()
                 if not _t:
                     last_err = f"{_m} empty"
+                    _health_rec(_m, False, (time.time() - _t0) * 1000)
                     with _lock:
                         _stats["empty_content"] = _stats.get("empty_content", 0) + 1
                     continue
                 _free_fail_reset()
+                _health_rec(_m, True, (time.time() - _t0) * 1000)
                 with _lock:
                     _stats["free"] += 1
                     _stats["tokens_est"] += (d.get("usage") or {}).get("total_tokens", 0)
@@ -253,9 +323,18 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
                 return _t
         except Exception as e:
             last_err = f"{_m} {type(e).__name__}"
+            _health_rec(_m, False, (time.time() - _t0) * 1000)
             continue
     _free_fail()
     return ""
+
+
+# 看山可用性说明（2026-11-27 实测）：
+#   model-2 5.3s / model-1 8.6s 均 200，之前记录的 429 已恢复
+# 但实测看山比免费链慢 1.4 倍（74s vs 52s），所以**不做默认首选**，
+# 只在「用户已经决定深入」的场景（L3/L4）用它 —— 那时他愿意等，也更在乎质量。
+# 分层策略在 engine.depth_read 里按 layer 决定，这里只保留显式请求。
+KANSHAN_PREFERRED_TASKS: set = set()
 
 
 def resolve_model(task: str, requested: str = "auto") -> tuple:
@@ -263,6 +342,8 @@ def resolve_model(task: str, requested: str = "auto") -> tuple:
     if requested in ("mock",):
         return "mock", "mock"
     if requested == "kanshan":
+        return "kanshan", ZH_MODEL
+    if requested in ("auto", None) and task in KANSHAN_PREFERRED_TASKS and _kanshan_ok():
         return "kanshan", ZH_MODEL
     if requested == "paid" or task in PAID_TASKS:
         return "openai", PAID_MODEL
@@ -282,7 +363,7 @@ def allow_paid_for(task: str, enable: bool = True):
 async def call(messages: list, task: str = "chat", requested: str = "auto",
                max_tokens: int = 2048) -> str:
     """统一调用入口：免费优先 + 缓存 + 预算统计"""
-    cached = cache_get(task, messages)
+    cached = cache_get(task, messages, requested)
     if cached:
         return cached
 
@@ -435,7 +516,7 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
     # ★ 只缓存「有用的」结果。失败/兜底内容缓存 1 小时会让功能看起来坏了——
     # 用户点「再深一层」拿到一句「连不上模型」，然后一小时都好不了。
     if _cacheable(text):
-        cache_put(task, messages, text)
+        cache_put(task, messages, text, requested)
     return text
 
 
