@@ -1342,16 +1342,40 @@ async def warmup(body: Dict = None):
     topic = (body.get("topic") or "费曼学习法").strip()
     results = {}
 
+    # 覆盖演示路径里所有会调模型的步骤。
+    # 原来只预热 depth_l2 / extensions，冷启动演示仍要 117s
+    # （洞察链/缺口/回写知乎/深档/中档都没预热），评委不会等。
     tasks = [
         ("depth_l2", lambda: engine_depth_read(topic, 2, [])),
+        ("depth_l3", lambda: engine_depth_read(topic, 3, [])),
         ("extensions", lambda: engine_extensions(topic, [], 2)),
+        # 洞察链需要**两篇不同文章**才能找共享结构，只给一篇必然 empty
+        ("insight_chain", lambda: engine_insight_chain([
+            {"topic": topic, "layer": 3, "one_line": "把理解接入外部校验", "tags": ["学习策略"]},
+            {"topic": "商场一楼为什么卖化妆品", "layer": 3,
+             "one_line": "用动线设计暴露真实偏好", "tags": "商业运营".split()},
+        ])),
+        ("insight_gaps", lambda: engine_insight_gaps(
+            [{"topic": topic, "layer": 2, "one_line": "预热"}])),
+        ("ask_light", lambda: budget.call(
+            [{"role":"user","content":"预热轻档"}], task="ask_light")),
+        ("ask_mid", lambda: budget.call(
+            [{"role":"user","content":"预热中档"}], task="ask_mid")),
+        ("publish", lambda: budget.call(
+            [{"role":"user","content":"写一段预热用的知乎回答草稿，100字，第一人称。"}],
+            task="publish")),
     ]
     for name, fn in tasks:
         try:
-            r = await _aio.wait_for(fn(), timeout=120)
+            # L3 的 prompt 带 prior，混元推理明显更久（实测 40s 都可能不够）。
+            # 预热是演示前的一次性成本，宁可多等也别让它现场失败。
+            _budget_s = 90 if name == "depth_l3" else 40
+            r = await _aio.wait_for(fn(), timeout=_budget_s)
             results[name] = "ok" if r else "empty"
         except Exception as e:
-            results[name] = f"fail: {str(e)[:40]}"
+            # 空错误名（如 asyncio.TimeoutError 的 str() 是空串）没法排查，
+            # 带上异常类型——预热失败要能一眼看出是超时还是别的。
+            results[name] = f"fail: {type(e).__name__} {str(e)[:40]}".strip()
 
     return {"ok": True, "results": results, "topic": topic}
 
