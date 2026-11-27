@@ -69,6 +69,21 @@ with sync_playwright() as pw:
     }))()""")
     chk("沉浸流能打开", st["shown"], f"显示={st['shown']}")
     chk("有多屏可刷", st["cards"] >= 4, f"{st['cards']} 屏")
+    # ★ 零模型调用是沉浸流的核心性能承诺（0.03s vs 生成要 20-45s），
+    #   混入任何模型调用都会让"刷短剧"的节奏断掉。
+    import json as _j, urllib.request as _ur
+    def _calls():
+        r=_ur.urlopen(BASE + "/api/budget/stats", timeout=30)
+        return _j.load(r).get("calls", 0)
+    _c0=_calls()
+    _t0=time.time()
+    _req=_ur.Request(BASE + "/api/immersion",
+        headers={"X-Client-Id": CID})
+    _im=_j.load(_ur.urlopen(_req, timeout=60))
+    _dt=time.time()-_t0
+    _c1=_calls()
+    chk("沉浸流零模型调用", _c1==_c0 and _dt < 2.0,
+        f"调用 {_c0}→{_c1}，耗时 {_dt:.3f}s")
     # 演示数据必须是完整 8 屏叙事 —— 少一屏就少一个认知节点，
     # 尤其「认知跃迁」那屏是评委最能理解的升级证据
     kinds = pg.evaluate("""[...document.querySelectorAll('#immStage .imm-card')]
