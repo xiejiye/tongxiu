@@ -652,10 +652,20 @@ async def extensions(article_title: str, skills: List[str], layer: int,
     for it in items[:3]:
         if not isinstance(it, dict):
             continue
+        # ★ 截断长度要对齐 prompt 的硬限制：
+        #   title 要求 16 字（模型偶尔超，留 22 字余量），
+        #   hook 20 字（留 28），why 60（留 90）。
+        #   原来 title 给到 80 字 → 长句全放过去 → 前端只能硬切半句。
+        _t = str(it.get("title") or "").strip()
+        _h = str(it.get("hook") or "").strip()
+        # 没给 hook 就从 why 里截一句当钩子（不能空着，空钩子等于没有点击理由）
+        if not _h and it.get("why"):
+            _h = str(it.get("why")).strip()
         clean.append({
-            "title": str(it.get("title") or "").strip()[:80],
+            "title": _t[:44],
+            "hook": _h[:56],
             "angle": str(it.get("angle") or "").strip()[:40],
-            "why": str(it.get("why") or "").strip()[:120],
+            "why": str(it.get("why") or "").strip()[:180],
             "overturns": str(it.get("overturns") or "").strip()[:100],
             "layer": int(it.get("layer") or layer),
         })

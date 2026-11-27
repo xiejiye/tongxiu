@@ -584,6 +584,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ext-go{margin-top:9px;font-size:11px;color:var(--p1);font-weight:600;opacity:.85}
 .ext-card:hover .ext-go{opacity:1}
 .ext-card b{display:block;font-size:13px;margin-bottom:5px;line-height:1.45}
+.ext-card .hook{font-size:12.5px;color:var(--text);line-height:1.55;margin-bottom:7px;
+  padding-left:8px;border-left:2px solid color-mix(in srgb,var(--p1) 50%,transparent)}
 .ext-card .why{font-size:11.5px;color:var(--dim);line-height:1.6;margin-bottom:6px}
 .ext-card .ov{font-size:11px;color:var(--amber);line-height:1.5}
 .ext-card .ov::before{content:"会推翻："}
@@ -2699,8 +2701,10 @@ async function openExtensions(toLayer) {
       <div class="ext-list">`;
     items.forEach((it, i) => {
       const angleTag = ['换个视角','跨领域','再深一层'][i] || '延伸';
+      // 钩子要单独一行、字号比 why 大 —— 它是"点进去"的那一下冲动
       html += `<button class="ext-card" data-i="${i}" data-title="${esc(it.title || '')}">
         <b>${esc(it.title || '')}</b>
+        ${it.hook ? `<div class="hook">${esc(it.hook)}</div>` : ''}
         <div class="why"><span style="color:var(--p1)">${angleTag}</span>${it.why ? ' · ' + esc(it.why) : ''}</div>
         ${it.overturns ? `<div class="ov">${esc(it.overturns)}</div>` : ''}
         <div class="ext-go">点这里，直接读这一层的解读 →</div>
