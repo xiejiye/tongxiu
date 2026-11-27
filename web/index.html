@@ -1091,6 +1091,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
 
 /* 发布按钮（闭环回写知乎） */
+.src-badge{font-size:9.5px;padding:2px 6px;border-radius:5px;
+  background:var(--panel-strong);color:var(--faint);white-space:nowrap;flex-shrink:0}
+.src-badge.real{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
+.src-badge.excerpt{color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,transparent)}
 .chip-pub{background:linear-gradient(135deg,rgba(251,191,36,.18),rgba(251,146,60,.12))!important;
   border-color:rgba(251,191,36,.45)!important;color:#fcd34d!important;font-weight:650}
 .chip-pub:hover{background:linear-gradient(135deg,rgba(251,191,36,.28),rgba(251,146,60,.2))!important}
@@ -1820,10 +1824,20 @@ function optsInto(body, options, onPick){
 // ============ 收藏卡 ============
 function favCard(body, title, meta){
   const c = el('div','favcard');
+  // 用调用方传入的真实 meta，不再硬编码"187 天"——每篇收藏的天数不同
   c.innerHTML = `<div class="fav-icon">${ICONS.doc}</div>
-    <div class="fav-info"><div class="fav-title">《${esc(title)}》</div><div class="fav-meta">${esc(meta)}</div></div>
-    <div class="fav-badge">187 天未读</div>`;
-  c.onclick = ()=>aiSay('这篇是你 187 天前收藏的。点击文章卡可以跳转原文——正式版会在这里接知乎站内链接。',500);
+    <div class="fav-info"><div class="fav-title">《${esc(title)}》</div>
+      <div class="fav-meta">${esc(meta)}</div></div>
+    <span class="src-badge" id="srcBadge">读取中…</span>`;
+  // 来源透明度：real=拿到原文，excerpt=只有摘要。诚实标注，不装作都有全文。
+  api('/api/cards').then(d=>{
+    const b = document.getElementById('srcBadge');
+    if(!b) return;
+    b.textContent = d.article_source === 'real' ? '知乎原文'
+                  : d.article_source === 'excerpt' ? '摘要' : '待加载';
+    b.className = 'src-badge ' + (d.article_source === 'real' ? 'real' : 'excerpt');
+  }).catch(()=>{});
+  c.onclick = ()=>aiSay('这篇收藏你已经放了很久。现在开始读——读完它，就是你的了。',500);
   body.appendChild(c);
 }
 

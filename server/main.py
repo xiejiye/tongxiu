@@ -470,7 +470,10 @@ async def get_cards():
             "tree_lit": sorted(SESSION.get("tree_lit") or []),
             "xp": SESSION.get("xp", 0),
             "level": SESSION.get("level", 3),
-            "persona": SESSION.get("persona", "先生")}
+            "persona": SESSION.get("persona", "先生"),
+            # 来源透明度：real=拿到知乎原文 / excerpt=只有摘要（诚实标注）
+            "article_source": SESSION.get("article_source") or "",
+            "article_title": getattr(SESSION.get("article"), "title", "") or ""}
 
 
 @app.post("/api/session/evict")
