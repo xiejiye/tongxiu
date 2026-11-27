@@ -185,6 +185,29 @@ def main():
             check("正文对比度达标", contrast["ratio"] >= 4.5,
                   f"{contrast['ratio']}:1 (WCAG AA 需 ≥4.5)")
 
+        # ---------- 9. 次要文字对比度（常被忽略的一类）----------
+        # 实测教训：--faint 原来是 #5b6480，对深色底只有 3.35:1——看起来"高级灰"，
+        # 实际读不清。评委不会说"对比度不足"，只会觉得"有些字看不清"。
+        minor = pg.evaluate("""(()=>{
+          function lum(c){const m=c.match(/[0-9.]+/g);if(!m)return 0;
+            const [r,g,b]=m.slice(0,3).map(x=>{const v=parseFloat(x)/255;
+              return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});
+            return 0.2126*r+0.7152*g+0.0722*b;}
+          function ratio(fg,bg){const a=lum(fg),b=lum(bg);
+            return Math.round(((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05))*100)/100;}
+          const bg=getComputedStyle(document.body).backgroundColor;
+          const out={};
+          [['.empty-hint','空状态'],['.brand-sub','品牌副标题'],
+           ['.insight-entry .mm-btn i','洞察链副标题'],['.ladder-hint','已爬提示']].forEach(([s,n])=>{
+            const el=document.querySelector(s); if(!el)return;
+            out[n]=ratio(getComputedStyle(el).color,bg);
+          });
+          return out;
+        })()""")
+        bad = {k: v for k, v in (minor or {}).items() if v < 4.5}
+        check("次要文字对比度达标", not bad,
+              f"{len(minor or {})} 处检查，不达标 {len(bad)} 处 {list(bad.items())[:2]}")
+
         pg.screenshot(path="tmp/audit_visual.png")
         b.close()
 

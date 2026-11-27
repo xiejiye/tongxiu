@@ -246,6 +246,27 @@ def check_design():
             })()""")
             item("设计", "正文对比度达标", 3, contrast >= 4.5, f"{contrast}:1（需 ≥4.5）")
 
+            # 4.4b 次要文字对比度（实证教训：--faint 3.35:1 读不清）
+            minor = pg.evaluate("""(()=>{
+              function lum(c){const m=c.match(/[0-9.]+/g);if(!m)return 0;
+                const [r,g,b]=m.slice(0,3).map(x=>{const v=parseFloat(x)/255;
+                  return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});
+                return 0.2126*r+0.7152*g+0.0722*b;}
+              function rt(fg,bg){const a=lum(fg),b=lum(bg);
+                return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);}
+              const bg=getComputedStyle(document.body).backgroundColor;
+              let worst=99, name='';
+              [['.empty-hint','空状态'],['.brand-sub','品牌副标题'],
+               ['.insight-entry .mm-btn i','洞察链副标题']].forEach(([s,n])=>{
+                const el=document.querySelector(s); if(!el)return;
+                const v=rt(getComputedStyle(el).color,bg);
+                if(v<worst){worst=v;name=n;}
+              });
+              return worst===99?0:Math.round(worst*100)/100;
+            })()""")
+            item("设计", "次要文字可读", 0, minor >= 4.5,
+                 f"最弱处 {minor}:1（需 ≥4.5）")
+
             # 4.4 最小字号 ≥10px（9px 在高分屏会糊——这条以前写在「无法自动断言」里，现在能测了）
             minfs = pg.evaluate("""(()=>{
               let m=99;

@@ -9,7 +9,7 @@
   --bg:#080b14;--bg2:#0c1120;
   --panel:rgba(255,255,255,.045);--panel-strong:rgba(255,255,255,.075);
   --line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.16);
-  --text:#eef1f8;--dim:#8a93ad;--faint:#5b6480;
+  --text:#eef1f8;--dim:#8a93ad;--faint:#7c86a3;  /* faint 从 #5b6480 提亮：原对比度 3.35 不达 WCAG AA */
   --glow1:rgba(93,120,255,.20);--glow2:rgba(34,211,238,.12);
   --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
@@ -409,6 +409,8 @@ body{
 .ladder-head b{font-size:12.5px;font-weight:700}
 .ladder-ev{font-size:10.5px;color:var(--faint);margin-left:auto}
 .ladder-rows{display:flex;flex-direction:column;gap:3px}
+/* 四层必须完整显示，不能被父容器裁切 */
+#ladderPanel{max-height:none;overflow:visible}
 .ladder-row{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:8px;
   font-size:11.5px;transition:.25s}
 /* 已通过的层：淡而实 */
@@ -561,7 +563,7 @@ body{
 .insight-entry .mm-btn{padding:9px 11px;align-items:center}
 .insight-entry .mm-btn b{font-size:12px;line-height:1.35}
 .insight-entry .mm-btn i{font-size:10px;line-height:1.35;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
+  overflow:hidden;text-overflow:ellipsis;color:var(--dim);opacity:.85}
 @media(max-width:430px){
   .insight-entry .mm-btn i{display:none}   /* 窄屏只留标题，避免挤压 */
   .insight-entry .mm-btn{padding:11px 10px}
@@ -717,7 +719,7 @@ body{
 #memPanel{max-height:176px;overflow-y:auto;padding-right:4px}
 /* 技能树 svg 也限高：414px 是侧栏最大的一块 */
 /* 技能树：容器限高 + SVG 按宽度自适应（保留 viewBox 比例） */
-.tree-wrap{max-height:250px;overflow:hidden;position:relative}
+.tree-wrap{max-height:270px;overflow:hidden;position:relative}
 .tree-wrap svg{display:block;width:100%;height:auto;max-height:250px}
 .tree-wrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;
   pointer-events:none;background:linear-gradient(transparent,var(--bg))}
