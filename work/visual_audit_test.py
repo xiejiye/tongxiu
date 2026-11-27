@@ -405,6 +405,22 @@ def main():
         pg2.wait_for_timeout(1600)
         faded=pg2.evaluate("getComputedStyle(document.getElementById('ifA')).opacity")
         check("碰撞后概念淡出让位洞察", float(faded)<0.2, f"1.8s 透明度 {faded}")
+
+        # 认知名片：真实数据 + 深色主题按钮
+        try:
+            pg2.click("#btnCard")
+            pg2.wait_for_timeout(2000)
+            cd=pg2.evaluate("""(()=>{const s=document.getElementById('cardArt').querySelector('svg');
+              const btn=document.getElementById('cardDownload');
+              return {has:!!s, txt:s?s.textContent:'',
+                      btnBg:getComputedStyle(btn).backgroundColor};})()""")
+            check("认知名片用真实数据", cd["has"] and "Lv6" in cd["txt"] and "以教促学" in cd["txt"],
+                  "Lv6 / 480 XP / 枢纽技能")
+            check("名片按钮跟随主题", "rgb(255, 255, 255)" not in cd["btnBg"],
+                  f"按钮底色 {cd['btnBg']}")
+            pg2.click("#cardClose")
+        except Exception as e:
+            check("认知名片可用", False, str(e)[:50])
         b.close()
 
     print("=" * 66)
