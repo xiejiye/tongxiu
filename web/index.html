@@ -4091,7 +4091,11 @@ async function showNextStops(stops) {
   // ★ 挑战入口必须在所有异步 body.innerHTML 覆盖之后绑定——
   //   之前绑早了，下一篇推荐一覆盖 DOM，onclick 就丢了（静默退化）。
   const _tb = document.getElementById('btnTransfer');
-  if(_tb) _tb.onclick = ()=> startTransferChallenge();
+  if(_tb) _tb.onclick = async ()=>{
+    let _u=false;
+    try{ const _r=await api('/api/transfer/challenge?idx=0'); _u=!!(_r&&_r.unlocked); }catch(e){}
+    startTransferChallenge(0,0,_u?1:0);   // 已解锁直接进进阶
+  };
 }
 
 // 空状态按钮：直接带用户走完"选一篇 → 读第一层"

@@ -1339,6 +1339,7 @@ async def api_transfer_challenge(idx: int = 0, level: int = 0):
     learned = SESSION.get("learned") or []
     r = _tr.build_challenge(learned, idx, level)
     r["score"] = SESSION.get("transfer_score") or {"right":0,"total":0}
+    r["unlocked"] = bool(SESSION.get("transfer_unlocked"))
     return r
 
 
@@ -1356,6 +1357,16 @@ async def api_transfer_check(body: Dict):
     if result.get("right"): _t["right"] = int(_t.get("right",0)) + 1
     SESSION["transfer_score"] = _t
     result["cumulative"] = _t
+    # 解锁状态持久化：基础题连对 3 道 → 进阶题永久开放（刷新/换设备都不丢）
+    # ★ 之前只存在前端临时变量，刷新就回退到基础题——用户白答了。
+    if int(body.get("level") or 0) == 0:
+        if result.get("right"):
+            _streak = int(SESSION.get("transfer_basic_streak") or 0) + 1
+            SESSION["transfer_basic_streak"] = _streak
+            if _streak >= 3: SESSION["transfer_unlocked"] = True
+        else:
+            SESSION["transfer_basic_streak"] = 0
+    result["unlocked"] = bool(SESSION.get("transfer_unlocked"))
     return result
 
 

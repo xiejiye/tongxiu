@@ -6,7 +6,7 @@
 特别锁住一个静默退化：挑战入口的 onclick 曾被异步的"下一篇推荐"
 覆盖 body.innerHTML 冲掉——界面在、点了没反应。
 """
-import os, sys, time
+import os, sys, time, json
 if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 from playwright.sync_api import sync_playwright
 
@@ -58,6 +58,23 @@ with sync_playwright() as pw:
     b0=_ch(0); b1=_ch(1)
     chk("进阶题解锁不同领域", b0["domain"]!=b1["domain"] and b1["level"]==1,
         f"基础[{b0['domain']}] → 进阶[{b1['domain']}]")
+
+    # 解锁状态持久化：连对 3 题后刷新（新请求同 CID）仍解锁
+    def _post(path, obj):
+        req=_u.Request(BASE+path,data=_j.dumps(obj).encode(),
+          headers={"Content-Type":"application/json","X-Client-Id":CID})
+        return _j.load(_u.urlopen(req,timeout=60))
+    _u2=f"{CID}persist"
+    _post("/api/demo/seed", {})
+    for _i in range(3):
+        _q=json.load(_u.urlopen(_u.Request(BASE+f"/api/transfer/challenge?idx={_i}&level=0",
+          headers={"X-Client-Id":CID}),timeout=60))
+        _post("/api/transfer/check",{"idx":_i,"choice":1,"level":0})
+    _after=_u.urlopen(_u.Request(BASE+"/api/transfer/challenge?idx=0",
+      headers={"X-Client-Id":CID}),timeout=60)
+    _after=json.load(_after)
+    chk("解锁状态跨刷新保留", _after.get("unlocked") is True,
+        f"unlocked={_after.get('unlocked')} · 连对3题后模拟刷新")
 
     # 成绩回流到认知名片：两套体验打通
     pg.evaluate("document.getElementById('depthClose').click()")
