@@ -26,11 +26,16 @@ def _topic_key(x: str) -> str:
 
 def recommend(learned: List[Dict], favorites: List[Dict],
               open_questions: List[Dict] = None,
-              limit: int = 3) -> List[Dict]:
+              limit: int = 3, exclude: List[str] = None) -> List[Dict]:
     """返回最多 limit 条推荐，每条都带 reason"""
     learned = learned or []
     favorites = favorites or []
     open_questions = open_questions or []
+    # exclude：刚推过、用户还没点进去的。
+    # 为什么需要：实测回路验证里，回合 2 推 B，回合 4 又推 B ——
+    # 逻辑上没错（B 确实只读到 L2），但用户视角是「你怎么又推同一篇」。
+    # 推一次是提醒，推三次是骚扰。
+    _excluded = {_topic_key(x) for x in (exclude or [])}
 
     # 读过的话题 & 领域
     read_topics = {_topic_key(it.get("topic")) for it in learned}
@@ -56,7 +61,7 @@ def recommend(learned: List[Dict], favorites: List[Dict],
     # 优先级：既在收藏里、又挂着问题的用收藏标题；否则用问题本身的话题
     _fav_titles = {_topic_key(f.get("title")): f.get("title") for f in favorites}
     for t in q_topics:
-        if any(r["topic"] == t for r in out):
+        if any(r["topic"] == t for r in out) or t in _excluded:
             continue
         out.append({
             "topic": t,
@@ -77,7 +82,7 @@ def recommend(learned: List[Dict], favorites: List[Dict],
     for t, lv in partial:
         if _cont_used >= _cont_quota:
             break
-        if any(r["topic"] == t for r in out):
+        if any(r["topic"] == t for r in out) or t in _excluded:
             continue
         nxt = lv + 1
         out.append({
@@ -96,7 +101,7 @@ def recommend(learned: List[Dict], favorites: List[Dict],
         t = _topic_key(f.get("title"))
         if t in read_topics:
             continue
-        if any(r["topic"] == t for r in out):
+        if any(r["topic"] == t for r in out) or t in _excluded:
             continue
         # 判断它是否属于"还没碰过的领域"
         f_domains = set(f.get("tags") or [])
@@ -157,8 +162,9 @@ def recommend(learned: List[Dict], favorites: List[Dict],
 
 
 def summary(learned: List[Dict], favorites: List[Dict],
-            open_questions: List[Dict] = None) -> Dict:
-    recs = recommend(learned, favorites, open_questions)
+            open_questions: List[Dict] = None,
+            exclude: List[str] = None) -> Dict:
+    recs = recommend(learned, favorites, open_questions, exclude=exclude)
     return {
         "recommendations": recs,
         "count": len(recs),

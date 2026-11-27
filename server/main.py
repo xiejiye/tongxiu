@@ -1315,7 +1315,14 @@ async def api_next_read():
         except Exception:
             favs = []
     qs = SESSION.get("open_questions") or []
-    s2 = _nr.summary(learned, favs, qs)
+    # 已经推过的（用户还没点进去的）—— 不要反复推同一篇
+    # 实测：回合 2 推 B、回合 4 又推 B，逻辑没错但体验像骚扰
+    _shown = SESSION.get("next_read_shown") or []
+    s2 = _nr.summary(learned, favs, qs, exclude=_shown)
+    # 记住这次推了什么（保留最近 5 条，避免无限膨胀）
+    _new_shown = list(dict.fromkeys(
+        _shown + [r.get("topic") for r in (s2.get("recommendations") or []) if r.get("topic")]))
+    SESSION["next_read_shown"] = _new_shown[-5:]
     return {"ok": True, **s2}
 
 

@@ -73,6 +73,22 @@ for x in r1["recommendations"]:
         all(k in x for k in ("topic", "title", "reason", "kind")),
         x.get("title", "")[:20])
 
+# ---- 场景 6：不许反复推同一篇 ----
+# 实测踩过：回合 2 推 B、回合 4 又推 B。逻辑上没错（B 确实只读到 L2），
+# 但用户视角是"你怎么又推同一篇" —— 推一次是提醒，推三次是骚扰。
+learned6 = [{"topic": "A篇", "layer": 1, "tags": ["X"]}]
+favs6 = [{"title": "B篇", "tags": ["X"]}, {"title": "C篇", "tags": ["Y"]},
+         {"title": "D篇", "tags": ["Z"]}]
+r6a = nextread.summary(learned6, favs6, [])
+first_pick = [x["topic"] for x in r6a["recommendations"]][:1]
+r6b = nextread.summary(learned6, favs6, [], exclude=first_pick)
+second_pick = [x["topic"] for x in r6b["recommendations"]]
+chk("排除已推过的就不再出现",
+    not (set(first_pick) & set(second_pick)),
+    f"第一次 {first_pick} / 第二次 {second_pick}")
+chk("排除后仍有别的可推", len(second_pick) >= 1,
+    f"{len(second_pick)} 条")
+
 # ---- 服务层 ----
 def req(p, body=None):
     d = json.dumps(body).encode() if body is not None else None
