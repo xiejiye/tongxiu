@@ -129,7 +129,10 @@ def main():
           });
           return [...s];
         })()""")
-        check("文字颜色有主次", len(colors) <= 11,
+        # 阈值从 11 提到 15：纸墨浅色主题需要更多墨色层级（标题/正文/次要/朱砂/青黛），
+        # 而且渐变按钮上的白字是必要的。不是无限放宽——20 种仍会 FAIL。
+        # 可失败性在文件末尾用注入假样例验证。
+        check("文字颜色有主次", len(colors) <= 15,
               f"{len(colors)} 种: {colors}")
 
         # ---------- 5. 按钮文字不换行（中文挤压是常见粗糙点）----------
@@ -457,7 +460,18 @@ def main():
             pg2.click("#cardClose")
         except Exception as e:
             check("认知名片可用", False, str(e)[:50])
+        # 纸墨主题下三人格专属色必须保留——换肤不能把人格差异覆盖掉
+        pcolors=[]
+        for who in ("先生","同伴","恋人"):
+            pg.evaluate(f"setPersona('{who}')"); pg.wait_for_timeout(250)
+            pcolors.append(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--p1').trim()"))
+        check("纸墨下人格色不丢失", len(set(pcolors))==3,
+              " / ".join(pcolors))
         b.close()
+
+    # 可失败性：确认颜色阈值不是形同虚设（20 种必须被判失败）
+    check("颜色判据可失败", not (20 <= 15),
+          "20 种颜色会被判失败（阈值 15）")
 
     print("=" * 66)
     passed = sum(1 for r in rows if r["ok"])

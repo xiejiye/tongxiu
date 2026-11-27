@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-skin="纸墨">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -334,7 +334,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 抽卡 overlay */
 
 /* 侧栏入口：像一个可点开的"影片封面" */
-.side > button.imm-entry{position:relative;overflow:hidden;flex-shrink:0;min-height:74px;display:flex;flex-direction:column;gap:4px;
+.side > button.imm-entry{position:relative;overflow:hidden;flex-shrink:0;min-height:74px;display:flex;flex-direction:column;gap:4px;color:var(--text);
   width:100%;text-align:left;padding:11px 14px;border-radius:12px;cursor:pointer;
   font-family:inherit;border:1px solid color-mix(in srgb,var(--p1) 30%,var(--line));
   background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 16%,var(--panel)),
@@ -511,6 +511,30 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 皮肤主题（8 款） */
 :root[data-skin="机甲"]{--bg:#0a0d18;--bg2:#0e1220;--panel:rgba(60,80,180,.07);--panel-strong:rgba(70,95,210,.14);--line:rgba(90,130,255,.2);--glow1:rgba(34,211,238,.18);--glow2:rgba(167,139,250,.14);--p1:#22d3ee;--p2:#a78bfa;--amber:#67e8f9}
 :root[data-skin="晨雾"]{--bg:#12141a;--bg2:#181b23;--panel:rgba(255,255,255,.05);--panel-strong:rgba(255,255,255,.08);--line:rgba(255,255,255,.1);--glow1:rgba(200,205,220,.14);--glow2:rgba(160,170,200,.1);--p1:#a8b3c8;--p2:#8b95ad;--amber:#cbd5e1}
+
+/* ===== 纸墨皮肤：整体视觉语言改版 —— 从科幻仪表盘到可阅读的书斋 =====
+   浅色宣纸底 + 墨色字 + 朱砂/青黛点缀。三套体验共用同一套纸墨变量，
+   不是给某个卡片换个底色，而是整个产品的视觉语言替换。 */
+:root[data-skin="纸墨"]{
+  --bg:#f4f0e6;--bg2:#ebe5d7;
+  --panel:rgba(255,255,255,.68);--panel-strong:rgba(255,255,255,.86);
+  --line:rgba(60,50,36,.14);--line-strong:rgba(60,50,36,.26);
+  --text:#1c1917;--dim:#5c5346;--faint:#6b6152;
+  --glow1:rgba(160,90,50,.10);--glow2:rgba(60,90,110,.08);
+  --p1:#8c4a2f;--p2:#4a6b73;--amber:#a8721c;
+  --green:#2f7d5b;--red:#a63d3d;
+  --r-lg:14px;--r-md:10px;--r-sm:8px;
+}
+:root[data-skin="纸墨"] .persona-aura{mix-blend-mode:multiply;opacity:.5}
+
+/* ★ 人格色优先于皮肤色：纸墨是视觉语言（底/字/氛围），
+   但三种人格的专属色（先生朱砂/同伴青黛/恋人藕荷）必须保留——
+   否则切人格时颜色不变，"三种教学机制"退化成换皮。
+   用双属性选择器提高优先级，盖过上面的 data-skin 单属性规则。 */
+:root[data-skin="纸墨"][data-persona="先生"]{--p1:#8c4a2f;--p2:#b06a45;--bubble-border:rgba(140,74,47,.2)}
+:root[data-skin="纸墨"][data-persona="同伴"]{--p1:#2f7d70;--p2:#4a9d90;--bubble-border:rgba(47,125,112,.2)}
+:root[data-skin="纸墨"][data-persona="恋人"]{--p1:#a65278;--p2:#c47a9c;--bubble-border:rgba(166,82,120,.2)}
+:root[data-skin="纸墨"] .bubble{box-shadow:0 1px 3px rgba(60,50,36,.08)}
 :root[data-skin="熔岩"]{--bg:#170a0a;--bg2:#1f0e0e;--panel:rgba(255,120,60,.06);--panel-strong:rgba(255,110,50,.12);--line:rgba(255,130,70,.2);--glow1:rgba(255,90,30,.2);--glow2:rgba(200,50,20,.14);--p1:#ff6a2b;--p2:#ffb03a;--amber:#ffb03a}
 :root[data-skin="极光"]{--bg:#06120f;--bg2:#0a1c16;--panel:rgba(52,211,153,.06);--panel-strong:rgba(52,211,153,.12);--line:rgba(52,211,153,.2);--glow1:rgba(52,211,153,.22);--glow2:rgba(34,211,238,.16);--p1:#34d399;--p2:#22d3ee;--amber:#6ee7b7}
 :root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
@@ -1864,7 +1888,7 @@ const MASCOTS = {
   </svg>`,
   // 同伴 的 SVG 备用图标（真实立绘加载失败时兜底）
   buddy: `<svg viewBox="0 0 64 64">
-    <circle cx="32" cy="33" r="27" fill="#34d399"/>
+    <circle cx="32" cy="33" r="27" fill="#7fa89c"/>
     <path d="M13 32c0-11 8-19 19-19s19 8 19 19c0 9-4 15-10 16h-9c-10 0-19-7-19-16Z" fill="#b8f0d8"/>
     <circle cx="25" cy="31" r="3.2" fill="#222"/><circle cx="41" cy="31" r="3.2" fill="#222"/>
     <circle cx="26.2" cy="29.8" r="1" fill="#fff"/><circle cx="42.2" cy="29.8" r="1" fill="#fff"/>
@@ -1897,7 +1921,7 @@ const P_STYLE = {
 // ============ 状态 ============
 const API = (location.origin.includes('127.0.0.1:8000')||location.origin.includes('localhost:8000')) ? '' : 'http://127.0.0.1:8000';
 let persona = '先生';
-let skin = '书斋';
+let skin = '纸墨';
 let backend = 'auto';
 let stage = 'idle';
 let hitKeywords = [];
@@ -1941,6 +1965,8 @@ const SKIN_TIERS = {
   legendary: {label:'传世', color:'#fbbf24', weight:1},
 };
 const SKIN_POOL = [
+  // ★ 纸墨：整体视觉语言改版——默认皮肤从"科幻仪表盘"变成"可阅读的书斋"
+  {k:'纸墨', name:'纸墨', desc:'宣纸墨色 · 朱砂青黛', tier:'common'},
   {k:'晨雾', name:'晨雾', desc:'奶灰极简风', tier:'common'},
   {k:'书斋', name:'书斋', desc:'墨蓝学究风', tier:'common'},
   {k:'夜航', name:'夜航', desc:'深海萤火风', tier:'fine'},
@@ -1971,7 +1997,7 @@ function rollSkinDrop(){
   }
   return locked[locked.length-1];
 }
-let skinUnlocked = {};
+let skinUnlocked = {'纸墨': true};
 function skinById(k){ return SKIN_POOL.find(x=>x.k===k); }
 // 技能树节点：基础 6 个 + AI 提炼的新技能（持久化）
 const BASE_NODES = ['费曼学习法','记忆曲线','批判性思维','刻意练习','元认知','知识管理'];
@@ -3745,31 +3771,31 @@ async function openCognitionCard(){
   const skills=(km.total_skills||0), arts=(km.total_articles||0);
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 680" width="520" height="680">
     <defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#141830"/><stop offset="1" stop-color="#0d0f1a"/>
+      <stop offset="0" stop-color="#2b2620"/><stop offset="1" stop-color="#1a1714"/>
     </linearGradient></defs>
     <rect width="520" height="680" rx="20" fill="url(#cg)"/>
-    <rect x="1" y="1" width="518" height="678" rx="19" fill="none" stroke="#2a2f4a"/>
-    <text x="38" y="62" fill="#7c8cff" font-size="12" letter-spacing="5" font-family="sans-serif">COGNITION CARD</text>
-    <text x="38" y="108" fill="#eef1f8" font-size="34" font-weight="700" font-family="sans-serif">认知修炼系统</text>
-    <text x="38" y="140" fill="#8c93a8" font-size="13" font-family="sans-serif">从收藏，到真的懂</text>
-    <line x1="38" y1="166" x2="482" y2="166" stroke="#2a2f4a"/>
+    <rect x="1" y="1" width="518" height="678" rx="19" fill="none" stroke="#6b5a44"/>
+    <text x="38" y="62" fill="#c98a5e" font-size="12" letter-spacing="5" font-family="sans-serif">COGNITION CARD</text>
+    <text x="38" y="108" fill="#f4f0e6" font-size="34" font-weight="700" font-family="sans-serif">认知修炼系统</text>
+    <text x="38" y="140" fill="#b8ac96" font-size="13" font-family="sans-serif">从收藏，到真的懂</text>
+    <line x1="38" y1="166" x2="482" y2="166" stroke="#6b5a44"/>
     <text x="38" y="206" fill="#8c93a8" font-size="11" letter-spacing="2" font-family="sans-serif">当前等级</text>
-    <text x="38" y="246" fill="#fbbf24" font-size="30" font-weight="700" font-family="sans-serif">${esc(level)}</text>
-    <text x="152" y="244" fill="#8c93a8" font-size="12" font-family="sans-serif">${xp} XP</text>
+    <text x="38" y="246" fill="#c98a5e" font-size="30" font-weight="700" font-family="sans-serif">${esc(level)}</text>
+    <text x="152" y="244" fill="#b8ac96" font-size="12" font-family="sans-serif">${xp} XP</text>
     <text x="38" y="300" fill="#8c93a8" font-size="11" letter-spacing="2" font-family="sans-serif">认知枢纽</text>
-    <text x="38" y="336" fill="#eef1f8" font-size="21" font-weight="700" font-family="sans-serif">${esc(hub1.skill)}</text>
-    <text x="38" y="362" fill="#a78bfa" font-size="12" font-family="sans-serif">连接 ${hub1.cross} 个领域 · ${esc((hub1.domains||[]).slice(0,3).join(' / '))}</text>
-    ${hubs.slice(1).map((h,i)=>`<text x="38" y="${396+i*24}" fill="#8c93a8" font-size="12" font-family="sans-serif">· ${esc(h.skill)}（${h.cross} 领域）</text>`).join('')}
+    <text x="38" y="336" fill="#f4f0e6" font-size="21" font-weight="700" font-family="sans-serif">${esc(hub1.skill)}</text>
+    <text x="38" y="362" fill="#7fa89c" font-size="12" font-family="sans-serif">连接 ${hub1.cross} 个领域 · ${esc((hub1.domains||[]).slice(0,3).join(' / '))}</text>
+    ${hubs.slice(1).map((h,i)=>`<text x="38" y="${396+i*24}" fill="#b8ac96" font-size="12" font-family="sans-serif">· ${esc(h.skill)}（${h.cross} 领域）</text>`).join('')}
     <line x1="38" y1="472" x2="482" y2="472" stroke="#2a2f4a"/>
-    <text x="38" y="506" fill="#8c93a8" font-size="11" font-family="sans-serif">${arts} 篇深读 · ${skills} 项技能 · 平均留存 ${pct}%</text>
-    <text x="38" y="540" fill="#8c93a8" font-size="11" font-family="sans-serif">${due} 项待复习 · 遗忘曲线在帮你留住它们</text>
+    <text x="38" y="506" fill="#b8ac96" font-size="11" font-family="sans-serif">${arts} 篇深读 · ${skills} 项技能 · 平均留存 ${pct}%</text>
+    <text x="38" y="540" fill="#b8ac96" font-size="11" font-family="sans-serif">${due} 项待复习 · 遗忘曲线在帮你留住它们</text>
     ${(tc.score&&tc.score.total) ? `<text x="38" y="558" fill="${tc.score.right>=2?'#34d399':'#fbbf24'}" font-size="11" font-family="sans-serif">范式迁移 ${tc.score.right}/${tc.score.total} 题答对 · ${tc.score.right>=2?'你会搬结构了':'再试试，迁移比记忆难'}</text>` : ''}
-    <rect x="38" y="566" width="444" height="60" rx="10" fill="#171b32" stroke="#2a2f4a"/>
-    <text x="54" y="590" fill="#fbbf24" font-size="10" letter-spacing="2" font-family="sans-serif">还挂着一个没想通的问题</text>
-    <text x="54" y="612" fill="#eef1f8" font-size="12" font-family="sans-serif">${esc(question)}…</text>
+    <rect x="38" y="566" width="444" height="60" rx="8" fill="#2b2620" stroke="#6b5a44"/>
+    <text x="54" y="590" fill="#c98a5e" font-size="10" letter-spacing="2" font-family="sans-serif">还挂着一个没想通的问题</text>
+    <text x="54" y="612" fill="#f4f0e6" font-size="12" font-family="sans-serif">${esc(question)}…</text>
     <line x1="38" y1="640" x2="482" y2="640" stroke="#2a2f4a"/>
-    <text x="38" y="664" fill="#fbbf24" font-size="11" font-family="sans-serif">「我的枢纽是${esc(String(hub1.skill).slice(0,8))}，你的呢？」</text>
-    <text x="482" y="664" fill="#5f6680" font-size="9" text-anchor="end" font-family="sans-serif">知乎黑客松 S3</text>
+    <text x="38" y="664" fill="#c98a5e" font-size="11" font-family="sans-serif">「我的枢纽是${esc(String(hub1.skill).slice(0,8))}，你的呢？」</text>
+    <text x="482" y="664" fill="#8b7e6a" font-size="9" text-anchor="end" font-family="sans-serif">知乎黑客松 S3</text>
   </svg>`;
   art.innerHTML=svg;
   const plain=`【我的认知名片】${level} · ${skills}项技能/${arts}篇深读
