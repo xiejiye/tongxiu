@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>认知修炼系统 · 你收藏了 47 篇，读懂了几层？</title>
+<title>认知修炼系统 · 从收藏，到真的懂</title>
 <style>
 :root{
   --bg:#080b14;--bg2:#0c1120;
@@ -1444,10 +1444,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 <!-- Splash：认知生长动画（四幕，把三套体验串成一条叙事） -->
 <div class="splash" id="splash">
   <div class="sp-stage">
-    <!-- 幕1：47 篇收藏如卡片堆落下 -->
+    <!-- 幕1：收藏如卡片堆落下 —— 数字由真实收藏夹填入，不写死 -->
     <div class="sp-act sp-act1" id="spAct1">
       <div class="sp-cards" id="spCards"></div>
-      <div class="sp-line sp-l1">你收了 47 篇</div>
+      <div class="sp-line sp-l1" id="spL1">你收了一堆文章</div>
       <div class="sp-sub sp-s1">每一篇都写着「以后再看」</div>
     </div>
     <!-- 幕2：塌缩成一个问题 -->
@@ -2594,6 +2594,12 @@ async function playSplash(){
   const skip=document.getElementById('spSkip');
   if(skip) skip.onclick=skipSplash;
   // 幕1：47 篇卡片堆落下（符号化 12 张，标题说 47）
+  // 幕1数字：用真实收藏数填。开场动画播得早，此时可能还没取到——
+  // 那就先显示中性文案，绝不写死一个和真实收藏夹矛盾的数字。
+  const l1=document.getElementById('spL1');
+  if(l1 && typeof _favCount!=='undefined' && _favCount!==47){
+    l1.textContent=`你收了 ${_favCount} 篇`;
+  }
   const cards=document.getElementById('spCards');
   if(cards && !cards.children.length){
     for(let i=0;i<12;i++){

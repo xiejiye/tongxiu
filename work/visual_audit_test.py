@@ -365,6 +365,11 @@ def main():
         check("开场动画可跳过",
               pg2.evaluate("document.getElementById('splash').classList.contains('gone')"),
               "点跳过后立即进入产品")
+        # 开场动画/标题不能写死 47 篇——真实收藏夹只有 5-6 篇
+        _t = pg2.evaluate("document.title")
+        _l1 = pg2.evaluate("(document.getElementById('spL1')||{}).textContent||''")
+        check("开场无写死假数字", "47" not in _t and "47" not in _l1,
+              f"标题「{_t[:20]}」 / 幕1「{_l1[:16]}」")
 
         # 三种人格有专属切换印记（机制差异化，不只是气泡圆角）
         # 先 seed 才有 long_memory——没记忆时恋人会回退到静态"等你好久了"
