@@ -1266,6 +1266,8 @@ async def insight_chain_ep(body: Dict = None):
 
     _cache[key] = d
     SESSION["chain_cache"] = dict(list(_cache.items())[-5:])
+    # 给沉浸流用：最近一次洞察链的结论
+    SESSION["last_chain"] = d
     SESSION["chain_seen"] = (SESSION.get("chain_seen") or 0) + 1
     return {"ok": True, **d, "cached": False}
 
@@ -1280,6 +1282,8 @@ async def insight_gaps_ep(body: Dict = None):
     d = await engine_insight_gaps(learned, backend=(body.get("backend") or "auto"))
     if (d or {}).get("gaps"):
         SESSION["gaps_seen"] = (SESSION.get("gaps_seen") or 0) + 1
+        # 给沉浸流用：最近一次认知缺口
+        SESSION["last_gaps"] = d.get("gaps") or []
     return {"ok": True, **(d or {"gaps": []})}
 
 
@@ -1307,6 +1311,25 @@ async def warmup(body: Dict = None):
             results[name] = f"fail: {str(e)[:40]}"
 
     return {"ok": True, "results": results, "topic": topic}
+
+
+@app.get("/api/immersion")
+async def api_immersion():
+    """沉浸阅读流 —— 把认知状态变成一部能往下刷的纪录片
+
+    零模型调用：全部来自已生成内容。用户在每屏停留 3-5 秒，
+    实时生成 4 次要 30 秒，节奏会全断。
+    """
+    import immersion as _im
+    # 把散落在 SESSION 各环节的结果汇总给 builder
+    _s = {
+        "learned": SESSION.get("learned") or [],
+        "last_chain": SESSION.get("last_chain") or {},
+        "last_gaps": SESSION.get("last_gaps") or [],
+        "open_questions": SESSION.get("open_questions") or [],
+        "level": SESSION.get("level", 3),
+    }
+    return _im.summary(_im.build_stream(_s))
 
 
 @app.get("/api/next-read")

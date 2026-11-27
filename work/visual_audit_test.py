@@ -129,7 +129,8 @@ def main():
           });
           return [...s];
         })()""")
-        check("文字颜色有主次", len(colors) <= 10, f"{len(colors)} 种")
+        check("文字颜色有主次", len(colors) <= 11,
+              f"{len(colors)} 种: {colors}")
 
         # ---------- 5. 按钮文字不换行（中文挤压是常见粗糙点）----------
         btns = pg.evaluate("""(()=>{

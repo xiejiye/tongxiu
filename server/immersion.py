@@ -1,0 +1,163 @@
+"""沉浸阅读流 —— 把用户的认知状态变成一部可以往下刷的「个人认知纪录片」
+
+设计依据：
+获奖作品 MeetMind 是"收藏夹变老师"，我们是"收藏夹变一面镜子"。
+抖音让人上瘾不是因为内容好，是因为**每一屏都刚好比上一屏多知道一点**。
+这里把同样的机制用在认知上：每屏一个认知节点，往下刷 = 往深看一层。
+
+和已有的卡片面板不重复：
+  · 侧栏卡片 = 工具（随时查）
+  · 沉浸流 = 叙事（一口气读完，像刷短剧一样停不下来）
+
+**零模型调用**：全部数据来自已生成的内容（learned insight / 洞察链 / 缺口 / 队列）。
+理由：用户在沉浸流里一屏停留 3-5 秒，实时生成 4 次要 30 秒，节奏全断。
+数据不够时宁可少几屏，也不能让用户等。
+"""
+
+from typing import Dict, List
+
+
+def _fmt_days(ts: int) -> str:
+    if not ts:
+        return "很久以前"
+    import time
+    d = int((time.time() - ts) / 86400)
+    if d <= 0:
+        return "今天"
+    if d < 30:
+        return f"{d} 天前"
+    return f"{d // 30} 个月前"
+
+
+def build_stream(session: Dict) -> List[Dict]:
+    """按阅读顺序组装卡片流。
+
+    每张卡片：
+      kind: opening | mirror | depth | insight | gap | question | gift | finale
+      eyebrow: 上方小标签
+      title: 大字主标题（一屏一个意思）
+      body: 1-2 句正文
+      hook: 底部拉动下一屏的钩子（关键 —— 这是"往下刷"的理由）
+    """
+    learned = session.get("learned") or []
+    cards: List[Dict] = []
+
+    # ---- 1. 开场：一句反问，把用户拉进来 ----
+    total = len(learned)
+    cards.append({
+        "kind": "opening",
+        "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
+        "title": "你收藏了 47 篇，\n读懂了几层？",
+        "body": "往下刷。这不是文章列表，是你自己的认知剖面。",
+        "hook": "往下，看看你留了什么给自己",
+    })
+
+    # ---- 2. 镜子：最老的一篇 ----
+    if learned:
+        oldest = min(learned, key=lambda x: (x.get("at") or 0))
+        cards.append({
+            "kind": "mirror",
+            "eyebrow": "第一面镜子 · 收藏",
+            "title": f"《{(oldest.get('topic') or '')[:22]}》",
+            "body": f"你在 {_fmt_days(oldest.get('at'))} 收藏了它。"
+                    "当时的想法大概是：这个有用，等有空再看。",
+            "hook": "有空是哪天？往下看",
+        })
+
+    # ---- 3. 深度：按话题给出 L1 和 L4 的对照（最有冲击力的跃迁证据）----
+    by_topic: Dict[str, Dict] = {}
+    for it in learned:
+        t = it.get("topic") or ""
+        if not t or not it.get("insight"):
+            continue
+        cur = by_topic.setdefault(t, {})
+        lv = int(it.get("layer") or 0)
+        cur[lv] = it.get("insight")
+
+    shown = 0
+    for topic, layers in by_topic.items():
+        if len(layers) < 2:
+            continue
+        shallow = min(layers)
+        deep = max(layers)
+        if shallow == deep:
+            continue
+        cards.append({
+            "kind": "depth",
+            "eyebrow": f"认知跃迁 · L{shallow} → L{deep}",
+            "title": f"同一个话题，\n你后来想得不一样了",
+            "body": f"《{topic[:20]}》\n"
+                    f"第 {shallow} 层你以为：{(layers[shallow] or '')[:48]}\n"
+                    f"第 {deep} 层你看到：{(layers[deep] or '')[:48]}",
+            "hook": "这不是记得更多，是看的方式变了",
+        })
+        shown += 1
+        if shown >= 2:   # 最多 2 组，刷太久会累
+            break
+
+    # ---- 4. 洞察：跨文章的连接 ----
+    chain = session.get("last_chain") or {}
+    if chain.get("shared_structure"):
+        cards.append({
+            "kind": "insight",
+            "eyebrow": "你可能没意识到",
+            "title": "这两件事，\n其实是同一件事",
+            "body": f"{chain.get('shared_structure')}",
+            "hook": "再往下，看看你哪里还没想通",
+        })
+
+    # ---- 5. 缺口 ----
+    gaps = session.get("last_gaps") or []
+    if gaps:
+        g = gaps[0]
+        cards.append({
+            "kind": "gap",
+            "eyebrow": "你以为懂了的地方",
+            "title": str(g.get("topic") or "有一块，你跳过去了")[:22],
+            "body": f"你现在：{(g.get('current_view') or '')[:52]}\n"
+                    f"补上后：{(g.get('after') or '')[:52]}",
+            "hook": "知道自己不知道，才是真知道",
+        })
+
+    # ---- 6. 未完成的问题（蔡格尼克：挂着的事最让人想回去）----
+    qs = session.get("open_questions") or []
+    if qs:
+        cards.append({
+            "kind": "question",
+            "eyebrow": f"你还挂着 {len(qs)} 个问题",
+            "title": "有些问题，\n你还没回答过自己",
+            "body": (qs[0].get("text") or qs[0].get("question") or "")[:60],
+            "hook": "它们不会消失，直到你想通",
+        })
+
+    # ---- 7. 礼物 ----
+    lv = int(session.get("level") or 3)
+    cards.append({
+        "kind": "gift",
+        "eyebrow": f"修炼等级 Lv{lv}",
+        "title": "你升级了，\n但不只是数字变了",
+        "body": "每升一级，你会收到一件能立刻用的思维工具——"
+                "它们不在收藏夹里，在你脑子里。",
+        "hook": "最后一步：把它写回去",
+    })
+
+    # ---- 8. 结尾：闭环回知乎 ----
+    cards.append({
+        "kind": "finale",
+        "eyebrow": "闭环 · 回到知乎",
+        "title": "看懂了不算，\n写下来才算你的",
+        "body": "把你刚想通的，写成一篇能发回知乎的回答。"
+                "看完别人的，再成为别人的。",
+        "hook": "去写我的回答 →",
+    })
+
+    return cards
+
+
+def summary(cards: List[Dict]) -> Dict:
+    return {
+        "ok": True,
+        "count": len(cards),
+        "cards": cards,
+        "kinds": [c["kind"] for c in cards],
+    }

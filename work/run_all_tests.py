@@ -35,6 +35,7 @@ SUITES = [
     ("延伸解读", "work/extension_test.py", r"(\d+)/(\d+)"),
     ("回写知乎", "work/publish_test.py", r"(\d+)/(\d+)"),
     ("思维导图", "work/mindmap_test.py", r"(\d+)/(\d+)"),
+    ("沉浸阅读流", "work/immersion_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
     ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
