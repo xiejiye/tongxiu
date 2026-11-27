@@ -14,6 +14,8 @@
 数据不够时宁可少几屏，也不能让用户等。
 """
 
+import time
+
 from typing import Dict, List
 
 
@@ -54,14 +56,24 @@ def build_stream(session: Dict) -> List[Dict]:
             "hook": "只需一秒，然后往下刷",
         }]
 
-    # ---- 1. 开场：一句反问，把用户拉进来 ----
+    # ---- 1. 开场：换切入角度，避免和开场动画第2幕重复 ----
+    #   开场动画用「47篇/读懂几层」制造痛点，这里改用「时间」切入：
+    #   最早一篇距今多久——比重复一遍数字更扎，也用真实数据。
+    #   ★ 原来这里还写死 47 篇（假数据），total 算了却没用。
     total = len(learned)
+    days = 0
+    if learned:
+        _oldest = min(learned, key=lambda x: (x.get("at") or 0))
+        _at = _oldest.get("at") or 0
+        if _at:
+            days = max(0, int((time.time() - _at) / 86400))
+    _title = f"有些东西，\n你放了 {days} 天" if days else "有些东西，\n你一直说以后再看"
     cards.append({
         "kind": "opening",
         "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
-        "title": "你收藏了 47 篇，\n读懂了几层？",
-        "body": "往下刷。这不是文章列表，是你自己的认知剖面。",
-        "hook": "往下，看看你留了什么给自己",
+        "title": _title,
+        "body": f"收藏夹里有 {total} 篇在等你。不是列表，是你自己的认知剖面。",
+        "hook": "往下，看它怎么变成了你",
     })
 
     # ---- 2. 镜子：最老的一篇 ----

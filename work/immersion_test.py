@@ -69,6 +69,11 @@ with sync_playwright() as pw:
     }))()""")
     chk("沉浸流能打开", st["shown"], f"显示={st['shown']}")
     chk("有多屏可刷", st["cards"] >= 4, f"{st['cards']} 屏")
+    # 开场文案不写死「47 篇」，且与开场动画第2幕不重复（都是"读懂几层"就假重复）
+    _open=pg.evaluate("""(()=>{const c=document.querySelector('#immStage .imm-card[data-i="0"]');
+      return c?c.innerText:'';})()""")
+    chk("开场用真实数据不写死", "47 篇" not in _open and ("天" in _open or "篇" in _open),
+        _open[:52].replace(chr(10),' '))
     # ★ 零模型调用是沉浸流的核心性能承诺（0.03s vs 生成要 20-45s），
     #   混入任何模型调用都会让"刷短剧"的节奏断掉。
     import json as _j, urllib.request as _ur
