@@ -345,6 +345,26 @@ def main():
               f"{len(minor or {})} 处检查，不达标 {len(bad)} 处 {list(bad.items())[:2]}")
 
         pg.screenshot(path="tmp/audit_visual.png")
+
+        # 开场认知生长动画：四幕必须依次出现且可跳过
+        pg2 = b.new_page(viewport={"width":1440,"height":900})
+        pg2.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid}sp');")
+        pg2.goto(BASE+"/")
+        seen=[]
+        for _ in range(18):
+            pg2.wait_for_timeout(250)
+            a=pg2.evaluate("""(()=>{for(let i=1;i<=4;i++){const x=document.getElementById('spAct'+i);
+              if(x&&x.classList.contains('on'))return i;}return 0;})()""")
+            if a and (not seen or seen[-1]!=a): seen.append(a)
+            if pg2.evaluate("document.getElementById('splash').classList.contains('gone')"): break
+        check("开场四幕动画完整", seen==[1,2,3,4], f"依次出现 {seen}")
+        pg2.goto(BASE+"/")
+        pg2.wait_for_timeout(500)
+        pg2.click("#spSkip")
+        pg2.wait_for_timeout(800)
+        check("开场动画可跳过",
+              pg2.evaluate("document.getElementById('splash').classList.contains('gone')"),
+              "点跳过后立即进入产品")
         b.close()
 
     print("=" * 66)

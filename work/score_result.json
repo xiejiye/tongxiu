@@ -93,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 5096.0KB / 1142 用户"
+   "evidence": "SQLite 5160.0KB / 1153 用户"
   },
   {
    "dim": "完成",
@@ -114,7 +114,7 @@
    "name": "刘看山官方素材",
    "weight": 3,
    "ok": true,
-   "evidence": "2/2 张加载成功"
+   "evidence": "1/1 张加载成功"
   },
   {
    "dim": "设计",

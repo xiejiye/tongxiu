@@ -342,7 +342,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .sm-node:hover{opacity:.8}
 .sm-node text{font-size:12px;fill:var(--text);pointer-events:none}
 .sm-detail{position:absolute;right:28px;top:110px;width:min(300px,30vw);
-  padding:18px 20px;border-radius:14px;background:var(--panel);
+  padding:18px 20px;border-radius:12px;background:var(--panel);
   border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.35);
   display:none}
 .sm-detail.show{display:block;animation:immIn .25s ease}
@@ -473,6 +473,67 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 皮肤选择器：点击弹出网格 */
 /* 吉祥物 · 小狐狸向导 */
+/* ===== 开场认知生长动画：四幕叙事 ===== */
+.sp-stage{position:relative;width:min(680px,92vw);height:420px}
+.sp-act{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;opacity:0;pointer-events:none}
+.sp-act.on{opacity:1;pointer-events:auto}
+.sp-line{font-size:34px;font-weight:800;color:var(--text);letter-spacing:2px}
+.sp-sub{font-size:13px;color:var(--dim);letter-spacing:1px;margin-top:10px}
+/* 幕1：卡片堆 */
+.sp-cards{position:relative;width:220px;height:160px;margin-bottom:30px}
+.sp-cards i{position:absolute;width:150px;height:100px;border-radius:8px;
+  --rot:0deg;
+  border:1px solid var(--line);background:var(--panel);
+  box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.sp-act1.on .sp-cards i{animation:spDrop .7s cubic-bezier(.2,0,0,1) both}
+@keyframes spDrop{from{opacity:0;transform:translateY(-160px) rotate(var(--rot))}
+  to{opacity:1;transform:translateY(0) rotate(var(--rot))}}
+.sp-l1,.sp-s1{animation:rise .7s .5s both}
+/* 幕2：塌缩 */
+.sp-collapse{width:14px;height:14px;border-radius:50%;background:var(--p1);
+  margin-bottom:36px;box-shadow:0 0 0 0 color-mix(in srgb,var(--p1) 40%,transparent)}
+.sp-act2.on .sp-collapse{animation:spPulse 1.1s cubic-bezier(.2,0,0,1) both}
+@keyframes spPulse{0%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--p1) 40%,transparent)}
+  70%{transform:scale(2.4);box-shadow:0 0 0 26px color-mix(in srgb,var(--p1) 0%,transparent)}
+  100%{transform:scale(1.6);box-shadow:0 0 0 0 transparent}}
+.sp-l2,.sp-s2{animation:rise .7s .35s both}
+/* 幕3：三条路径裂变 */
+.sp-branch{position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  width:600px;height:200px;pointer-events:none}
+.sp-path{stroke:var(--p1);stroke-width:2;opacity:.75;stroke-dasharray:260;
+  stroke-dashoffset:260}
+.sp-act3.on .sp-path{animation:spDraw .8s ease forwards}
+.sp-act3.on .p2{animation-delay:.15s} .sp-act3.on .p3{animation-delay:.3s}
+@keyframes spDraw{to{stroke-dashoffset:0}}
+.sp-branches{display:flex;gap:38px;align-items:flex-start;margin-top:150px}
+.sp-br{display:flex;flex-direction:column;align-items:center;gap:6px;
+  opacity:0;transform:translateY(14px);min-width:130px}
+.sp-act3.on .sp-br{animation:rise .5s .35s forwards}
+.sp-act3.on .sp-br2{animation-delay:.45s} .sp-act3.on .sp-br3{animation-delay:.55s}
+.sp-br b{font-size:17px;color:var(--text);font-weight:700}
+.sp-br span{font-size:11px;color:var(--text);opacity:.85}
+/* 幕4：落版 */
+.sp-logo{font-size:44px;font-weight:800;letter-spacing:10px;background:var(--pgrad);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sp-tagline{font-size:13px;color:var(--dim);letter-spacing:4px;margin-top:14px}
+.sp-act4.on .sp-logo{animation:rise .8s both}
+.sp-act4.on .sp-tagline{animation:rise .8s .2s both}
+.sp-progress{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);
+  width:200px;height:2px;background:var(--line);border-radius:2px;overflow:hidden}
+.sp-progress i{display:block;height:100%;width:0;background:var(--p1);
+  transition:width .5s ease}
+.sp-skip{position:absolute;bottom:24px;right:28px;background:none;border:none;
+  color:var(--faint);font-size:11px;cursor:pointer;font-family:inherit}
+.sp-skip:hover{color:var(--text)}
+@media (max-width:820px){
+  .sp-stage{height:380px}
+  .sp-line{font-size:26px}
+  .sp-branches{gap:12px}
+  .sp-br span{font-size:10px}
+  .sp-branch{width:100%}
+  .sp-logo{font-size:34px}
+}
 .splash-fox{width:104px;height:104px;object-fit:contain;margin-bottom:14px;
   animation:foxBob 2.6s ease-in-out infinite;filter:drop-shadow(0 8px 24px rgba(124,140,255,.35))}
 @keyframes foxBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
@@ -1287,12 +1348,42 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   </div>
 </div>
 
-<!-- Splash -->
+<!-- Splash：认知生长动画（四幕，把三套体验串成一条叙事） -->
 <div class="splash" id="splash">
-  <img src="/assets/kanshan/ks_wave.gif" alt="刘看山" class="splash-fox">
-  <div class="splash-logo">认知修炼</div>
-  <div class="splash-slogan">收藏了 47 篇，读懂了几层</div>
-  <div class="splash-dot"><i></i><i></i><i></i></div>
+  <div class="sp-stage">
+    <!-- 幕1：47 篇收藏如卡片堆落下 -->
+    <div class="sp-act sp-act1" id="spAct1">
+      <div class="sp-cards" id="spCards"></div>
+      <div class="sp-line sp-l1">你收了 47 篇</div>
+      <div class="sp-sub sp-s1">每一篇都写着「以后再看」</div>
+    </div>
+    <!-- 幕2：塌缩成一个问题 -->
+    <div class="sp-act sp-act2" id="spAct2">
+      <div class="sp-collapse" id="spCollapse"></div>
+      <div class="sp-line sp-l2">读懂了几层？</div>
+      <div class="sp-sub sp-s2">收藏不等于理解</div>
+    </div>
+    <!-- 幕3：三条路径裂变 -->
+    <div class="sp-act sp-act3" id="spAct3">
+      <svg class="sp-branch" viewBox="0 0 600 200" aria-hidden="true">
+        <path d="M300 190 Q300 110 120 40" class="sp-path p1" fill="none"/>
+        <path d="M300 190 Q300 100 300 30" class="sp-path p2" fill="none"/>
+        <path d="M300 190 Q300 110 480 40" class="sp-path p3" fill="none"/>
+      </svg>
+      <div class="sp-branches">
+        <div class="sp-br sp-br1"><b>陪你挖</b><span>三种人格 · 四层阶梯</span></div>
+        <div class="sp-br sp-br2"><b>照见你</b><span>9 屏认知剖面</span></div>
+        <div class="sp-br sp-br3"><b>连成网</b><span>可交互认知星图</span></div>
+      </div>
+    </div>
+    <!-- 幕4：落版 -->
+    <div class="sp-act sp-act4" id="spAct4">
+      <div class="sp-logo">认知修炼</div>
+      <div class="sp-tagline">从收藏，到真的懂</div>
+    </div>
+  </div>
+  <div class="sp-progress"><i id="spBar"></i></div>
+  <button class="sp-skip" id="spSkip">跳过 →</button>
 </div>
 
 <!-- 思维导图 overlay -->
@@ -2365,6 +2456,53 @@ async function showRescue(bubble, gap, answer){
   }catch(e){
     box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
   }
+}
+
+// ===== 开场认知生长动画 =====
+// 四幕把三套体验串成一条叙事；每幕都有明确视觉事件，不是静态 logo。
+// 用户可随时跳过——不能把演示时间耗在动画上。
+let _spSkip = false;
+function _spAct(n){
+  for(let i=1;i<=4;i++){
+    const a=document.getElementById('spAct'+i);
+    if(a) a.classList.toggle('on', i===n);
+  }
+  const bar=document.getElementById('spBar');
+  if(bar) bar.style.width = (n*25)+'%';
+}
+function skipSplash(){ _spSkip=true; }
+async function playSplash(){
+  const root=document.getElementById('splash');
+  if(!root) return;
+  _spSkip=false;
+  const skip=document.getElementById('spSkip');
+  if(skip) skip.onclick=skipSplash;
+  // 幕1：47 篇卡片堆落下（符号化 12 张，标题说 47）
+  const cards=document.getElementById('spCards');
+  if(cards && !cards.children.length){
+    for(let i=0;i<12;i++){
+      const c=document.createElement('i');
+      c.style.left=(i%4*22)+'px';
+      c.style.top=(Math.floor(i/4)*30)+'px';
+      c.style.setProperty('--rot', ((i%3)-1)*5+'deg');
+      c.style.animationDelay=(i*0.045)+'s';
+      cards.appendChild(c);
+    }
+  }
+  const acts=[
+    [1,1100],   // 收藏落下
+    [2,1000],   // 塌缩成问题
+    [3,1300],   // 三条路径裂变
+    [4,600],    // 落版
+  ];
+  for(const [n,dur] of acts){
+    if(_spSkip) break;
+    _spAct(n);
+    await sleep(dur);
+  }
+  _spAct(4);
+  if(!_spSkip) await sleep(300);
+  root.classList.add('gone');
 }
 
 // ============ 系统状态（技术透明度）============
@@ -4500,9 +4638,8 @@ async function main(){
   // 绑定引导
   $('#guideNext').onclick = guideNext;
   $('#guidePrev').onclick = guidePrev;
-  // Splash
-  await sleep(1700);
-  $('#splash').classList.add('gone');
+  // Splash：认知生长动画（四幕，可跳过）
+  await playSplash();
   showGuide();
 
   // 开场
