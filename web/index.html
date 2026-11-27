@@ -2382,6 +2382,12 @@ async function showSystemStatus(){
       <button class="km-exp-btn" id="restartBtn" style="flex:1"
         onclick="restartDemo()" title="清空本地状态，从头演示一遍">重来一遍</button>
     </div>
+    <button class="km-exp-btn" id="warmBtn" style="width:100%;margin-top:8px"
+      title="演示前点一次，把 8 个关键功能的结果预先算好并缓存">
+      演示前预热（约 1 分钟，之后全场秒开）
+    </button>
+    <div id="warmStatus" style="font-size:10.5px;color:var(--faint);
+      margin-top:6px;line-height:1.6;text-align:center"></div>
   </div>`;
 
   body.innerHTML = html;
@@ -2397,6 +2403,25 @@ async function showSystemStatus(){
     });
   });
 
+  // 演示前预热：8 个模型调用点全部算好并缓存，之后现场点哪都秒开
+  const wb = document.getElementById('warmBtn');
+  if(wb) wb.onclick = async ()=>{
+    wb.disabled = true;
+    const ws = document.getElementById('warmStatus');
+    ws.textContent = '预热中：8 个关键功能正在预生成，约 1 分钟…';
+    const t0 = Date.now();
+    try{
+      const r = await api('/api/warmup', {method:'POST', body:{topic:'费曼学习法'}});
+      const res = r.results || {};
+      const okN = Object.values(res).filter(v=>String(v).startsWith('ok')).length;
+      ws.textContent = `预热完成 ${okN}/${Object.keys(res).length} 项 · `
+        + `${((Date.now()-t0)/1000).toFixed(0)}s`
+        + (okN < Object.keys(res).length ? ` · 未就绪: ${JSON.stringify(res)}` : ' · 现在可以开始演示');
+      wb.textContent = '✓ 已预热（再点可重跑）';
+    }catch(e){
+      ws.textContent = '预热失败：' + (e.message||e) + '，可重试';
+    }finally{ wb.disabled = false; }
+  };
   const sb = document.getElementById('seedBtn');
   if(sb) sb.onclick = async ()=>{
     sb.disabled = true; sb.textContent = '正在填入…';

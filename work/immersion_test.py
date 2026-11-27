@@ -143,6 +143,25 @@ with sync_playwright() as pw:
 
     chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
 
+    # ===== 演示前预热入口（评委不会手动调 API）=====
+    # 先关掉沉浸流，否则全屏层会拦截点击
+    pg.evaluate("closeImmersion()")
+    pg.wait_for_timeout(300)
+    pg.evaluate("showSystemStatus()")
+    pg.wait_for_timeout(1500)
+    _wb = pg.evaluate("""(()=>{
+      const b=document.getElementById('warmBtn');
+      return b?{ok:true,vis:b.offsetHeight>0,t:b.innerText.trim()}:{ok:false};
+    })()""")
+    chk("预热入口可见", _wb.get("ok") and _wb.get("vis"), _wb.get("t", ""))
+    if _wb.get("vis"):
+        pg.click("#warmBtn")
+        pg.wait_for_timeout(4000)
+        _ws = pg.evaluate("document.getElementById('warmStatus').innerText")
+        chk("预热有真实反馈", "预热完成" in _ws or "预热中" in _ws, _ws[:70])
+        pg.evaluate("document.getElementById('sysClose').click()")
+        pg.wait_for_timeout(300)
+
     # ===== 冷启动：新用户点进来也能一键填入数据 =====
     cold = pw.chromium.launch(headless=True,
         executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
