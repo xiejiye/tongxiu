@@ -20,13 +20,21 @@ import httpx
 WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
 FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4free")
 # 免费层 failover 链：主力挂了自动换下一个（实测全部可用，3-6s 响应）
+# 快速链：非推理模型优先（实测 2-3s vs 推理模型 30-50s）
+# 给「找结构/抽字段」这类不需要深度推理的任务用
+FAST_CHAIN = os.environ.get(
+    "TX_FAST_CHAIN",
+    "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4free"
+).split(",")
+
 FREE_CHAIN = [
     m.strip() for m in os.environ.get(
         "TX_FREE_CHAIN",
         "hy4free,hy4flash-free,hy4flash,deepseek-v4.1-flash,glm-5.3-flash"
     ).split(",") if m.strip()
 ]
-PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4-pro")
+# 实测：deepseek-v4-pro 返回 400（额度/权限问题），deepseek-v4.1-flash 可用且快(2.1s)
+PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4.1-flash")
 ZH_MODEL = "zh-hackathon-model-1"
 
 # 任务分级 -> 默认层
@@ -168,13 +176,15 @@ def reset_stats():
             _stats[k] = 0
 
 
-async def _free_chain_call(messages: list, max_tokens: int = 2048) -> str:
+async def _free_chain_call(messages: list, max_tokens: int = 2048,
+                          fast: bool = False) -> str:
     """沿免费 failover 链依次尝试，返回第一个有内容的回复
 
-    抽成独立函数，因为两个地方要用：
-    ① 正常免费路径 ② 看山失败后的级联
+    Args:
+        fast: True 用快速链（非推理模型优先）。
+              不需要深度推理的任务（找结构/抽字段）用它，实测快 10 倍。
     """
-    chain = FREE_CHAIN or [FREE_MODEL]
+    chain = (FAST_CHAIN if fast else FREE_CHAIN) or [FREE_MODEL]
     if _free_circuit_open():
         chain = chain[-2:]
     last_err = ""
@@ -263,8 +273,12 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             # 付费模型：先试一次，失败就级联到免费链
             # 为什么不直接 raise：用户不该为「付费模型抽风」看到「连不上模型」
             if model != FREE_MODEL:
+                # 需要快速响应的任务给短超时：超了立刻走免费快速链
+                # （洞察链等 180s 用户早跑了，45s 内必须有结果）
+                _fast_tasks = {"insight_chain", "extensions", "insight_gaps", "fav_chain"}
+                _timeout = 40 if task in _fast_tasks else 180
                 try:
-                    async with httpx.AsyncClient(timeout=180) as client:
+                    async with httpx.AsyncClient(timeout=_timeout) as client:
                         r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
                             "model": model, "messages": messages,
                             "stream": False, "max_tokens": max_tokens,
@@ -287,7 +301,10 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                     text = await _free_chain_call(messages, max_tokens)
             else:
                 # 免费层：沿 failover 链依次尝试（一个挂了换下一个）
-                chain = FREE_CHAIN or [FREE_MODEL]
+                # 洞察链/延伸/缺口这类「找结构」任务走快速链，避免等 50s
+                _fast_tasks = {"insight_chain", "extensions", "insight_gaps", "fav_chain"}
+                chain = ((FAST_CHAIN if task in _fast_tasks else FREE_CHAIN)
+                         or [FREE_MODEL])
                 if _free_circuit_open():
                     # 熔断期间不硬等，但也不直接放弃——试链尾（更可能还有配额）
                     chain = chain[-2:]

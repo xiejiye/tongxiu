@@ -128,9 +128,10 @@ def main():
                 depth = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if depth and ("漏掉" in depth or "失调" in depth):
-                break
-            if depth and "⟳" not in depth and "正在" not in depth and len(depth) > 150:
+            # 必须先排除等待态：进度文案里也有「漏掉」二字（「正在找你上一层漏掉了什么」）
+            if depth and "⟳" in depth:
+                continue
+            if depth and ("漏掉" in depth or "失调" in depth) and len(depth) > 150:
                 break
         cost = time.time() - t0
         ok = ("漏掉" in depth or "失调" in depth) and len(depth) > 150
@@ -151,9 +152,9 @@ def main():
             except Exception:
                 continue
             # 等待态会渐进换文案（正在比对骨架/正在验证），不能只排一个词
+            if chain and "⟳" in chain:
+                continue
             if chain and "其实是同一件事" in chain:
-                break
-            if chain and "⟳" not in chain and "正在" not in chain and len(chain) > 60:
                 break
         cost = time.time() - t0
         ok = "其实是同一件事" in chain or "同一件" in chain
@@ -171,9 +172,9 @@ def main():
                 gaps = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
+            if gaps and "⟳" in gaps:
+                continue
             if gaps and "你现在" in gaps and "补上后" in gaps:
-                break
-            if gaps and "⟳" not in gaps and "正在" not in gaps and len(gaps) > 60:
                 break
         cost = time.time() - t0
         ok = "你现在" in gaps and "补上后" in gaps
@@ -210,7 +211,7 @@ def main():
                 except Exception:
                     continue
                 # 判定：正文完整（含洞察 + 足够长）就停
-                if deep and "漏掉" in deep and len(deep) > 150:
+                if deep and "⟳" not in deep and "漏掉" in deep and len(deep) > 150:
                     break
             # 稳定后再读一次：避免读到渲染中的半成品
             pg.wait_for_timeout(600)
@@ -236,7 +237,7 @@ def main():
                 growth = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
-            if growth and "正在整理你的思想史" not in growth:
+            if growth and "⟳" not in growth and "正在整理" not in growth:
                 break
         cost = time.time() - t0
         ok = "L1" in growth and "现在" in growth
@@ -254,9 +255,9 @@ def main():
                 badges = pg.locator("#depthBody").inner_text()
             except Exception:
                 continue
+            if badges and "⟳" in badges:
+                continue
             if badges and ("思维方式" in badges or "差一点" in badges):
-                break
-            if badges and "⟳" not in badges and "正在" not in badges and len(badges) > 40:
                 break
         cost = time.time() - t0
         ok = "思维方式" in badges or "差一点" in badges

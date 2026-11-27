@@ -505,8 +505,11 @@ async def depth_read(topic: str, layer: int, prior: List[str] = None,
             if _d.get("insight") and len(_d.get("insight", "")) >= 60:
                 text = _t
                 _best = _d
-                # 有 one_line 才算完整，否则再试一次
+                # 有 one_line 算完整，直接用
                 if _d.get("one_line"):
+                    break
+                # 没 one_line 只补试一次（判据别太贪：再试两轮可能白等 80s）
+                if _try >= 1:
                     break
             if not _best.get("insight"):
                 _best = _d
