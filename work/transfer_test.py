@@ -1,0 +1,58 @@
+"""第五层：范式迁移挑战 —— 四层读完后的真正升级
+
+用户要「认知感觉持续升级」「一直看下去」。四层是深度单位不是终点。
+这里验证：把结构搬到新领域、当场做题、程序判卷——零模型调用。
+
+特别锁住一个静默退化：挑战入口的 onclick 曾被异步的"下一篇推荐"
+覆盖 body.innerHTML 冲掉——界面在、点了没反应。
+"""
+import os, sys, time
+if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+from playwright.sync_api import sync_playwright
+
+BASE=os.environ.get("TX_BASE","http://127.0.0.1:8000")
+CID=f"tr-{int(time.time())}"
+res=[]
+def chk(n,ok,d):
+    res.append(ok); print(f"{'[PASS]' if ok else '[FAIL]'} {n} | {d}")
+
+with sync_playwright() as pw:
+    b=pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    pg=b.new_page(viewport={"width":1440,"height":900})
+    errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}');")
+    pg.goto(BASE+"/"); pg.wait_for_timeout(10000)
+    pg.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}'}},body:'{{}}'}})")
+    pg.wait_for_timeout(1600); pg.evaluate("restoreFromServer()"); pg.wait_for_timeout(1600)
+
+    pg.evaluate("showNextStops()"); pg.wait_for_timeout(2200)
+    chk("第五层挑战入口存在", pg.locator("#btnTransfer").count()>0,
+        "LEVEL 5 · 范式迁移")
+
+    # ★ 关键：等异步推荐加载完再点——测的就是绑定没被覆盖冲掉
+    pg.click("#btnTransfer"); pg.wait_for_timeout(1200)
+    scene=pg.evaluate("(document.querySelector('.tc-scene')||{}).innerText||''")
+    chk("挑战真的能点开", len(scene)>20, f"情境 {len(scene)}字: {scene[:34]}")
+
+    opts=pg.locator(".tc-opt").count()
+    chk("三个选项", opts==3, f"{opts} 个选项")
+
+    # 答一题，验证判卷 + 正确答案高亮 + 解释
+    pg.locator(".tc-opt").first.click(); pg.wait_for_timeout(800)
+    why=pg.evaluate("(document.querySelector('.tc-why')||{}).innerText||''")
+    marked=pg.locator(".tc-opt.right").count()
+    chk("当场判卷有解释", len(why)>20, why[:56].replace(chr(10)," "))
+    chk("正确答案被高亮", marked>=1, f"{marked} 个绿色标记")
+
+    # 能进下一题（回路未断）
+    nxt=pg.locator(".ladder-go.act-main").count()
+    chk("挑战回路未断", nxt>0, "有「下一题」出口")
+
+    chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
+    b.close()
+
+print("="*62)
+ok=sum(res)
+print(f"范式迁移挑战：{ok}/{len(res)} 通过")
+sys.exit(0 if ok==len(res) else 1)

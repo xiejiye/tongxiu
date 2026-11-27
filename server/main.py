@@ -1332,6 +1332,23 @@ async def insight_gaps_ep(body: Dict = None):
     return {"ok": True, **(d or {"gaps": []})}
 
 
+@app.get("/api/transfer/challenge")
+async def api_transfer_challenge(idx: int = 0):
+    """范式迁移挑战：四层读完后的第五层——迁移能力验证（零模型调用）"""
+    import transfer as _tr
+    learned = SESSION.get("learned") or []
+    return _tr.build_challenge(learned, idx)
+
+
+@app.post("/api/transfer/check")
+async def api_transfer_check(body: Dict):
+    """判卷：对/错 + 为什么。程序判，不用等模型。"""
+    import transfer as _tr
+    learned = SESSION.get("learned") or []
+    return _tr.check_answer(learned, int(body.get("idx") or 0),
+                            int(body.get("choice") or 0))
+
+
 @app.post("/api/warmup")
 async def warmup(body: Dict = None):
     """演示前预热：把关键功能的缓存填好，避免现场第一次点击等 30s
