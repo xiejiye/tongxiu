@@ -686,6 +686,30 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   font-family:inherit;transition:filter .2s}
 .le-btn:hover{filter:brightness(1.08)}
 
+/* ===== 下一站：四层之后的去处 ===== */
+.nextstop-card{padding:13px 15px;border-radius:12px;margin-bottom:10px;
+  background:rgba(255,255,255,.028);border:1px solid var(--line);
+  border-left:2px solid color-mix(in srgb,var(--p1) 55%,transparent)}
+.ns-head{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.ns-num{width:18px;height:18px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:var(--p1);
+  background:color-mix(in srgb,var(--p1) 16%,transparent)}
+.ns-title{font-size:13px;font-weight:600;color:var(--text)}
+.ns-why{font-size:12px;line-height:1.65;color:var(--dim);margin-bottom:8px}
+.ns-action{font-size:11.5px;line-height:1.65;color:var(--text);
+  padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.035)}
+.ns-action::before{content:"现在就做：";color:var(--amber);font-size:10px;
+  letter-spacing:1px;display:block;margin-bottom:3px}
+/* L4 收束：不是钩子，是"到顶了"的确认 */
+.depth-finish{margin-top:13px;padding:12px 14px;border-radius:10px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 10%,transparent),
+    color-mix(in srgb,var(--p2) 8%,transparent));
+  border:1px solid color-mix(in srgb,var(--p1) 22%,transparent)}
+.df-badge{display:inline-block;font-size:9.5px;letter-spacing:1.6px;font-weight:700;
+  color:var(--p1);margin-bottom:6px}
+.df-text{display:block;font-size:12px;line-height:1.7;color:var(--dim)}
+
 /* ===== 升级礼物 ===== */
 .gift-wrap{display:flex;flex-direction:column;gap:5px;margin-bottom:7px}
 .gift-mini{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:8px;
@@ -2557,6 +2581,11 @@ async function openDepth(layer) {
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
       ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.finished ? `<div class="depth-finish">
+        <span class="df-badge">四层读完了</span>
+        <span class="df-text">你从「发生了什么」一路读到「什么前提必须被推翻」。
+        现在这条结构已经不是知识，是你的一副眼镜了。</span>
+      </div>` : ''}
       ${d.basis === 'inferred' || d.caveat ? `<div class="depth-honest">
         <span class="honest-tag">${d.basis === 'grounded' ? '有据' : '推演'}</span>
         ${d.caveat ? `<span class="honest-caveat">${esc(d.caveat)}</span>` : '<span class="honest-caveat">这是一条解释框架，不是定论</span>'}
@@ -2571,7 +2600,7 @@ async function openDepth(layer) {
       _acts.innerHTML = `<button class="ladder-go act-ghost" id="dExt">看延伸方向</button>` +
         (d.layer < 4
           ? `<button class="ladder-go act-main" id="dNext">再深一层 →</button>`
-          : `<button class="ladder-go act-main" id="dExtOnly">看延伸方向 →</button>`);
+          : `<button class="ladder-go act-main" id="dStops">四层读完了 · 下一站去哪 →</button>`);
     }
 
     if (d.ladder) {
@@ -2583,8 +2612,8 @@ async function openDepth(layer) {
     if (dNext) dNext.onclick = () => openDepth(Math.min(4, (d.layer || 1) + 1));
     const dExt = document.getElementById('dExt');
     if (dExt) dExt.onclick = () => openExtensions((d.layer || 1) + 1);
-    const dExtOnly = document.getElementById('dExtOnly');
-    if (dExtOnly) dExtOnly.onclick = () => openExtensions((d.layer || 1) + 1);
+    const dStops = document.getElementById('dStops');
+    if (dStops) dStops.onclick = () => showNextStops(d.next_stops);
     // 新钩子可能进了队列，刷新侧栏计数
     try { loadOpenLoops(); } catch(e) {}
   } catch (e) {
@@ -2709,6 +2738,11 @@ async function openDepthForTopic(topic, layer) {
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
       ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.finished ? `<div class="depth-finish">
+        <span class="df-badge">四层读完了</span>
+        <span class="df-text">你从「发生了什么」一路读到「什么前提必须被推翻」。
+        现在这条结构已经不是知识，是你的一副眼镜了。</span>
+      </div>` : ''}
       ${d.basis === 'inferred' || d.caveat ? `<div class="depth-honest">
         <span class="honest-tag">${d.basis === 'grounded' ? '有据' : '推演'}</span>
         <span class="honest-caveat">${esc(d.caveat || '这是一条解释框架，不是定论')}</span>
@@ -3006,6 +3040,49 @@ async function showGrowth() {
       <div class="depth-insight">${esc(String(e.message || e))}<br><br>
         <span style="color:var(--faint);font-size:12px">读第一篇后这里就会开始记录。</span></div>
     </div>`;
+  }
+}
+
+// 下一站：四层读完之后去哪
+// 为什么不叫"延伸阅读"：延伸阅读是"再给你一篇"，
+// 下一站是"拿这副眼镜去看别的地方"——后者才是认知可迁移的证明。
+async function showNextStops(stops) {
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  ribbon.textContent = 'NEXT · 四层之后去哪';
+  const acts = document.getElementById('depthActions');
+  if (acts) acts.innerHTML = '';
+  ov.classList.add('show');
+  document.getElementById('depthClose').onclick = () => ov.classList.remove('show');
+
+  if (!stops || !stops.length) {
+    try {
+      const d = await api('/api/next-stops');
+      stops = d.stops || [];
+    } catch (e) { stops = []; }
+  }
+
+  let html = `<div class="depth-layer">✦ 这不是终点，是换一个用法</div>`;
+  html += `<div class="depth-insight" style="font-size:13px;color:var(--dim);margin-bottom:14px">
+    四层读完，你手上多了一条结构。真正的检验不是「我记住了」，
+    而是「我能在别的地方认出它」。<br>
+    <span style="font-size:11.5px;color:var(--faint)">三条都不需要再等模型——现在就能做。</span></div>`;
+  (stops || []).forEach((st, i) => {
+    html += `<div class="nextstop-card">
+      <div class="ns-head"><span class="ns-num">${i + 1}</span>
+        <span class="ns-title">${esc(st.title)}</span></div>
+      <div class="ns-why">${esc(st.why)}</div>
+      <div class="ns-action">${esc(st.action)}</div>
+    </div>`;
+  });
+  body.innerHTML = html;
+
+  const _acts = document.getElementById('depthActions');
+  if (_acts) {
+    _acts.innerHTML = `<button class="ladder-go act-ghost" id="nsChain">让我找一篇同结构的</button>`;
+    const c = document.getElementById('nsChain');
+    if (c) c.onclick = () => showInsightChain(true);
   }
 }
 

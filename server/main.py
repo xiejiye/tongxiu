@@ -1132,6 +1132,18 @@ async def ladder_depth(body: Dict):
     if not r.get("insight"):
         return {"ok": False, "error": "模型没给出内容，稍后再试", "layer": layer}
 
+    # ★ 到顶了就给他去处，别让四层变成死路
+    # 实测问题：L4 的 hook 写着"下一层要动的是这个主语"，但根本没有下一层。
+    # 用户读完最爽的一层被空头支票送走 —— 这比没有钩子更伤。
+    if layer >= 4:
+        try:
+            import nextstop as _ns
+            _stops = _ns.summary(r.get("insight") or "", layer)
+            r["next_stops"] = _stops["stops"]
+            r["finished"] = True
+        except Exception:
+            pass
+
     # 记录：这一层读过了（用于阶梯进度）
     learned = SESSION.setdefault("learned", [])
     learned.append({
@@ -1282,6 +1294,25 @@ async def warmup(body: Dict = None):
             results[name] = f"fail: {str(e)[:40]}"
 
     return {"ok": True, "results": results, "topic": topic}
+
+
+@app.get("/api/next-stops")
+async def api_next_stops():
+    """四层读完之后去哪 —— 三个具体去处
+
+    为什么单独开端点：用户可能没读完 L4 就想知道"读到底有什么用"，
+    这个预览本身就是拉力。
+    """
+    import nextstop as _ns
+    learned = SESSION.get("learned") or []
+    _ins = ""
+    if learned:
+        # 用最深那篇的 insight 判断该给哪一组
+        _deep = max(learned, key=lambda x: int(x.get("layer") or 0))
+        _ins = _deep.get("insight") or _deep.get("one_line") or ""
+    lv = max([int(x.get("layer") or 0) for x in learned], default=1)
+    s2 = _ns.summary(_ins, max(4, lv))
+    return {"ok": True, **s2, "deepest_layer": lv}
 
 
 @app.get("/api/gifts")
