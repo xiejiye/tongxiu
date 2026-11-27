@@ -1021,6 +1021,26 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 }
 
 /* ===== 洞察时刻：短促的视觉高潮（不是长动画，是 1.6s 的冲击） ===== */
+/* 顿悟碰撞：两个概念从左右飞入，撞在一起，再爆出共享结构 */
+.if-collide{position:absolute;top:38%;left:0;right:0;height:80px;pointer-events:none}
+.if-concept{position:absolute;top:0;max-width:34%;padding:10px 16px;border-radius:var(--r-md);
+  background:var(--panel);border:0.5px solid var(--line);font-size:13px;
+  color:var(--text);text-align:center;opacity:0;line-height:1.5}
+.if-concept.left{left:8%}
+.if-concept.right{right:8%}
+.insight-flash.collide .if-concept.left{animation:ifFlyL 1s cubic-bezier(.2,0,0,1) both}
+.insight-flash.collide .if-concept.right{animation:ifFlyR 1s cubic-bezier(.2,0,0,1) both}
+@keyframes ifFlyL{0%{opacity:0;transform:translateX(-40px)}
+  35%{opacity:1;transform:translateX(0)}
+  55%{opacity:1;transform:translateX(34%)}
+  72%,100%{opacity:0;transform:translateX(38%) scale(.9)}}
+@keyframes ifFlyR{0%{opacity:0;transform:translateX(40px)}
+  35%{opacity:1;transform:translateX(0)}
+  55%{opacity:1;transform:translateX(-34%)}
+  72%,100%{opacity:0;transform:translateX(-38%) scale(.9)}}
+.insight-flash.collide .if-core{animation-delay:.95s}
+.insight-flash.collide .if-text{animation-delay:1.05s}
+
 .insight-flash{position:fixed;inset:0;z-index:300;display:flex;
   align-items:center;justify-content:center;pointer-events:none;
   visibility:hidden;opacity:0}
@@ -1441,6 +1461,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 <div class="insight-flash" id="insightFlash">
   <div class="if-ring"></div>
   <div class="if-ring r2"></div>
+  <div class="if-collide" id="ifCollide">
+    <div class="if-concept left" id="ifA"></div>
+    <div class="if-concept right" id="ifB"></div>
+  </div>
   <div class="if-core">
     <div class="if-icon">⟡</div>
     <div class="if-text" id="ifText">两件事，原来是同一件</div>
@@ -3202,18 +3226,24 @@ async function openDepthForTopic(topic, layer) {
 
 // 洞察时刻：发现真结构时的 1.9s 视觉冲击
 // 设计意图：不是长动画，是「被击中」的那一下——多了会烦，少了不够爽
-function flashInsight(text, sub) {
+function flashInsight(text, sub, a, b) {
   const el_ = document.getElementById('insightFlash');
   if (!el_) return;
   const t = document.getElementById('ifText');
   const s2 = document.getElementById('ifSub');
+  const ea = document.getElementById('ifA');
+  const eb = document.getElementById('ifB');
   if (t) t.textContent = text || '两件事，原来是同一件';
   if (s2) s2.textContent = sub || '';
-  el_.classList.remove('show');
+  if (ea) ea.textContent = a || '';
+  if (eb) eb.textContent = b || '';
+  const collide = !!(a && b);
+  el_.classList.remove('show','collide');
   // 强制重排，让动画能重播
   void el_.offsetWidth;
   el_.classList.add('show');
-  setTimeout(()=>el_.classList.remove('show'), 1600);
+  if(collide) el_.classList.add('collide');
+  setTimeout(()=>{el_.classList.remove('show','collide');}, collide?2400:1600);
 }
 
 // ============ 洞察链 / 认知缺口 / 问题队列 ============
@@ -3257,7 +3287,7 @@ async function showInsightChain(refresh) {
     if (!d.ok) throw new Error(d.error || '没找到');
 
     try { kanshanWaiting(false); } catch(e) {}
-    flashInsight('两件事，原来是同一件', d.shared_structure || '');
+    flashInsight('两件事，原来是同一件', d.shared_structure || '', d.a || '', d.b || '');
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">⟡ 你学过的两件事，其实是同一件事</div>
       <div class="chain-pair">

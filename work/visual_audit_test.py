@@ -390,6 +390,21 @@ def main():
         check("恋人记得你卡在哪",
               "上次卡" in marks[2]["text"] and "我没忘" in marks[2]["text"],
               marks[2]["text"][:44])
+
+        # 顿悟碰撞：两个概念飞入→相撞→淡出→爆出共享结构（高维阅读的高潮点）
+        pg2.evaluate("""flashInsight('两件事，原来是同一件','共享结构',
+          '费曼学习法','商场一楼卖化妆品')""")
+        pg2.wait_for_timeout(350)
+        mid=pg2.evaluate("""(()=>{const f=document.getElementById('insightFlash');
+          return {show:f.classList.contains('show'),collide:f.classList.contains('collide'),
+                  a:document.getElementById('ifA').innerText,
+                  b:document.getElementById('ifB').innerText};})()""")
+        check("顿悟碰撞两概念同屏",
+              mid["show"] and mid["collide"] and mid["a"] and mid["b"],
+              f"{mid['a']} × {mid['b']}")
+        pg2.wait_for_timeout(1600)
+        faded=pg2.evaluate("getComputedStyle(document.getElementById('ifA')).opacity")
+        check("碰撞后概念淡出让位洞察", float(faded)<0.2, f"1.8s 透明度 {faded}")
         b.close()
 
     print("=" * 66)
