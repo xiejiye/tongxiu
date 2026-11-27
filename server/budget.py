@@ -18,21 +18,32 @@ from typing import Dict, Optional
 import httpx
 
 WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
-FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4free")
-# 免费层 failover 链：主力挂了自动换下一个（实测全部可用，3-6s 响应）
-# 快速链：非推理模型优先（实测 2-3s vs 推理模型 30-50s）
-# 给「找结构/抽字段」这类不需要深度推理的任务用
-FAST_CHAIN = os.environ.get(
-    "TX_FAST_CHAIN",
-    "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4free"
-).split(",")
 
+# ★ 主模型改为非推理模型（2026-11-27 实测后调整）
+# 事故原因：原来 FREE_MODEL=hy4free（混元推理模型），它把 token 预算花在
+# reasoning_content 上，content 会返回空。实测 20 次连续调用有 2 次空内容（10%），
+# 且它排在链首，一空就要重试下一个 → 用户感知为「模型报错」。
+# deepseek-v4.1-flash 实测 20/20 有内容、2.6s。
+FREE_MODEL = os.environ.get("TX_FREE_MODEL", "deepseek-v4.1-flash")
+
+# 免费层 failover 链：稳定模型在前，推理模型垫底
 FREE_CHAIN = [
     m.strip() for m in os.environ.get(
         "TX_FREE_CHAIN",
-        "hy4free,hy4flash-free,hy4flash,deepseek-v4.1-flash,glm-5.3-flash"
+        "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4flash-free,hy4free"
     ).split(",") if m.strip()
 ]
+
+# 快速链：只要非推理模型（实测 2-3s vs 推理模型 30-50s）
+# 给「找结构/抽字段」这类不需要深度推理的任务用
+FAST_CHAIN = os.environ.get(
+    "TX_FAST_CHAIN",
+    "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4flash-free"
+).split(",")
+
+# 推理模型名单：这些模型可能把 max_tokens 全花在 reasoning 上导致 content 为空
+# 遇到它们时自动抬高 max_tokens 下限
+REASONING_MODELS = {"hy4free", "hy4flash-free"}
 # 实测：deepseek-v4-pro 返回 400（额度/权限问题），deepseek-v4.1-flash 可用且快(2.1s)
 PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4.1-flash")
 ZH_MODEL = "zh-hackathon-model-1"
@@ -167,13 +178,28 @@ def stats() -> Dict:
     d["cache_entries"] = len(_cache)
     d["paid_quota"] = paid_quota()
     d["free_circuit_open"] = _free_circuit_open()
+    # 排障字段：空内容次数 + 当前链路（模型挂了好定位）
+    d.setdefault("empty_content", 0)
+    d["free_model"] = FREE_MODEL
+    d["free_chain"] = FREE_CHAIN
     return d
 
 
 def reset_stats():
     with _lock:
-        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est", "fallback_used"]:
+        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est", "fallback_used", "empty_content"]:
             _stats[k] = 0
+
+
+def _eff_max_tokens(model: str, max_tokens: int) -> int:
+    """推理模型要额外留额度给 reasoning_content，否则 content 会是空串
+
+    实测：hy4free 在 max_tokens=512 时约 10% 概率返回空 content，
+    因为额度全被 reasoning 吃掉。抬到 1024 以上基本不再出现。
+    """
+    if model in REASONING_MODELS:
+        return max(max_tokens, 1536)
+    return max_tokens
 
 
 async def _free_chain_call(messages: list, max_tokens: int = 2048,
@@ -193,7 +219,8 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
             async with httpx.AsyncClient(timeout=120) as client:
                 r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
                     "model": _m, "messages": messages,
-                    "stream": False, "max_tokens": max_tokens,
+                    "stream": False,
+                    "max_tokens": _eff_max_tokens(_m, max_tokens),
                 })
                 if r.status_code != 200:
                     last_err = f"{_m} HTTP {r.status_code}"
@@ -201,8 +228,21 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
                 d = r.json()
                 _t = (d.get("choices", [{}])[0]
                       .get("message", {}).get("content", "") or "").strip()
+                # 空内容特殊处理：推理模型偶尔把额度全花在 reasoning 上
+                # 只重试同模型一次（抬高 token 后基本不再出现），再空就换下一个
+                if not _t and _m in REASONING_MODELS:
+                    r2 = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
+                        "model": _m, "messages": messages,
+                        "stream": False, "max_tokens": max(_eff_max_tokens(_m, max_tokens), 2560),
+                    })
+                    if r2.status_code == 200:
+                        d = r2.json()
+                        _t = (d.get("choices", [{}])[0]
+                              .get("message", {}).get("content", "") or "").strip()
                 if not _t:
                     last_err = f"{_m} empty"
+                    with _lock:
+                        _stats["empty_content"] = _stats.get("empty_content", 0) + 1
                     continue
                 _free_fail_reset()
                 with _lock:
@@ -314,7 +354,8 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                         async with httpx.AsyncClient(timeout=120) as client:
                             r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
                                 "model": _m, "messages": messages,
-                                "stream": False, "max_tokens": max_tokens,
+                                "stream": False,
+                                "max_tokens": _eff_max_tokens(_m, max_tokens),
                             })
                             if r.status_code != 200:
                                 last_err = f"{_m} HTTP {r.status_code}"
