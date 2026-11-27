@@ -24,13 +24,15 @@ WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
 # reasoning_content 上，content 会返回空。实测 20 次连续调用有 2 次空内容（10%），
 # 且它排在链首，一空就要重试下一个 → 用户感知为「模型报错」。
 # deepseek-v4.1-flash 实测 20/20 有内容、2.6s。
-FREE_MODEL = os.environ.get("TX_FREE_MODEL", "deepseek-v4.1-flash")
+FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4flash")
 
 # 免费层 failover 链：稳定模型在前，推理模型垫底
+# 2026-11-27 用户明确指示：「看山和 MiniMax 都接到 Alma 了，省着点用，主要用免费混元」
+# 所以混元提到链首；DS/MiniMax 退居备份，只在混元连续失败/空内容时接管。
 FREE_CHAIN = [
     m.strip() for m in os.environ.get(
         "TX_FREE_CHAIN",
-        "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4flash-free,hy4free"
+        "hy4flash,hy4free,hy4flash-free,hy4std,deepseek-v4.1-flash,glm-5.3-flash"
     ).split(",") if m.strip()
 ]
 
@@ -38,12 +40,14 @@ FREE_CHAIN = [
 # 给「找结构/抽字段」这类不需要深度推理的任务用
 FAST_CHAIN = os.environ.get(
     "TX_FAST_CHAIN",
-    "deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4flash-free"
+    "hy4flash,hy4free,hy4std,deepseek-v4.1-flash,glm-5.3-flash"
 ).split(",")
 
 # 推理模型名单：这些模型可能把 max_tokens 全花在 reasoning 上导致 content 为空
-# 遇到它们时自动抬高 max_tokens 下限
-REASONING_MODELS = {"hy4free", "hy4flash-free"}
+# 2026-11-27 实测深度负载：hy4flash reasoning 吃 5400 token（content 2/3 为空），
+# hy4std 吃 5100+（3/3 空），hy4free 也吃 5400（1/3 空）。
+# 原来的名单漏了 hy4flash / hy4std —— 它们现在在链首，必须一起抬高下限。
+REASONING_MODELS = {"hy4free", "hy4flash", "hy4flash-free", "hy4std"}
 # 实测：deepseek-v4-pro 返回 400（额度/权限问题），deepseek-v4.1-flash 可用且快(2.1s)
 PAID_MODEL = os.environ.get("TX_PAID_MODEL", "deepseek-v4.1-flash")
 ZH_MODEL = "zh-hackathon-model-1"
@@ -51,7 +55,7 @@ ZH_MODEL = "zh-hackathon-model-1"
 # ---- MiniMax（本机客户端凭证，Anthropic 协议）----
 # 实测最快：M3 1.7s / M3.1-Flash 2.1s，比 workbuddy 免费链还快
 # 放在免费链最前面：同样一份活，能 2s 出结果就不该等 8s
-MINIMAX_FIRST = os.environ.get("TX_MINIMAX_FIRST", "1") == "1"
+MINIMAX_FIRST = os.environ.get("TX_MINIMAX_FIRST", "0") == "1"
 
 # 任务分级 -> 默认层
 TIER_MODEL = {
@@ -273,7 +277,9 @@ def _eff_max_tokens(model: str, max_tokens: int) -> int:
     因为额度全被 reasoning 吃掉。抬到 1024 以上基本不再出现。
     """
     if model in REASONING_MODELS:
-        return max(max_tokens, 1536)
+        # 深度 prompt 下 reasoning 稳定吃 5000-6500 token，
+        # 低于 7168 就会出现「HTTP 200 但 content 空」
+        return max(max_tokens, 7168)
     return max_tokens
 
 
@@ -320,8 +326,12 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
     last_err = ""
     for _m in chain:
         _t0 = time.time()
+        # ★ 混元是推理模型，偶尔会陷入 100s+ 的长思考（实测 132s）。
+        #   演示时用户早走了。给混元 25s 硬超时，超时就让链里下一个接管；
+        #   其它模型保持 90s。省 token 不能以"用户等到天荒地老"为代价。
+        _to = 25.0 if str(_m).startswith("hy") else 90.0
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
+            async with httpx.AsyncClient(timeout=_to) as client:
                 r = await client.post(f"{WORKBUDDY_BASE}/chat/completions", json={
                     "model": _m, "messages": messages,
                     "stream": False,
@@ -364,6 +374,23 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
             _health_rec(_m, False, (time.time() - _t0) * 1000)
             continue
     _free_fail()
+    # ★ 最后防线：免费链全挂（空内容/超时/熔断）时，试一次 MiniMax。
+    #   这不是"多用 MiniMax"——它只在免费彻底失败时出手，
+    #   正好符合用户「省着用，主要用免费混元」的指示。
+    #   没有这道防线，用户会看到空白（实测 8 次里 1 次 insight=0 字）。
+    # 兜底永远允许，即使 MINIMAX_FIRST=0（默认非链首）
+    try:
+        import minimax as _mm
+        if _mm.ok():
+            _txt = await _mm.call_minimax(messages, max_tokens=max_tokens, timeout=60.0)
+            if _txt:
+                with _lock:
+                    _stats["minimax"] += 1
+                    _stats["last_fallback_model"] = "free_exhausted->minimax"
+                return _txt
+    except Exception:
+        with _lock:
+            _stats["minimax_fail"] = _stats.get("minimax_fail", 0) + 1
     return ""
 
 

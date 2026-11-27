@@ -605,12 +605,9 @@ async def extensions(article_title: str, skills: List[str], layer: int,
     # 延伸方向也是高认知价值功能，值得用好模型（快 + 准）
     _req = backend
     if backend in ("auto", None):
-        try:
-            import budget as _bd
-            if _bd._paid_quota_ok():
-                _req = "paid"
-        except Exception:
-            pass
+        # 2026-11-27 用户指示：省着用付费/看山，主要走免费混元。
+        # auto 一律留在免费链；付费只在显式 requested="paid" 时使用。
+        _req = "auto"
 
     # 重试：延伸方向是「会不会点下一步」的关键，空了整块功能就废
     text = ""
@@ -695,12 +692,9 @@ async def insight_chain(learned: List[Dict], backend: str = "auto",
     # ★ 洞察链是最有认知价值的功能，值得用好模型（快 + 准）
     _req = backend
     if backend in ("auto", None):
-        try:
-            import budget as _bd
-            if _bd._paid_quota_ok():
-                _req = "paid"
-        except Exception:
-            pass
+        # 2026-11-27 用户指示：省着用付费/看山，主要走免费混元。
+        # auto 一律留在免费链；付费只在显式 requested="paid" 时使用。
+        _req = "auto"
 
     text = ""
     for _try in range(2):
@@ -726,12 +720,9 @@ async def insight_gaps(learned: List[Dict], backend: str = "auto") -> Dict:
     # 重试：缺口是「有就很有价值，没有就整块功能空白」，值得多试一次
     _req = backend
     if backend in ("auto", None):
-        try:
-            import budget as _bd
-            if _bd._paid_quota_ok():
-                _req = "paid"
-        except Exception:
-            pass
+        # 2026-11-27 用户指示：省着用付费/看山，主要走免费混元。
+        # auto 一律留在免费链；付费只在显式 requested="paid" 时使用。
+        _req = "auto"
     d = {}
     for _try in range(3):
         text = await _budget_call(messages, task="insight_gaps", requested=_req)

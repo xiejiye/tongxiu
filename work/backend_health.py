@@ -158,6 +158,10 @@ async def test_product_chain():
     rec("token 账对得上", (_mm_tok == 0) or (_tot >= _mm_tok * 0.9),
         f"总账 {_tot} vs MiniMax {_mm_tok}（总账不该小于主要后端）")
 
+    # 用户明确指示：省着用看山/MiniMax，主要用免费混元
+    rec("默认走免费混元", st.get("free_model", "").startswith("hy"),
+        f"free_model={st.get('free_model')} free_chain 前 2={(st.get('free_chain') or [])[:2]}")
+
 
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -179,7 +183,7 @@ async def main():
     ok_n = sum(1 for _, o, _ in _results if o)
     print(f"结论：{ok_n}/{len(_results)} 项通过")
     if ok_n == len(_results):
-        print("判定：积分耗尽不影响产品（MiniMax 免费顶住，workbuddy 作备份）")
+        print("判定：积分耗尽不影响产品（免费混元为主，DS/MiniMax 作备份与最后兜底）")
     print("=" * 66)
     return 0 if ok_n == len(_results) else 1
 
