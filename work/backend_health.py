@@ -1,0 +1,163 @@
+"""后端健康巡检 —— 证明「积分耗尽也不影响产品」
+
+用户的核心焦虑：workbuddy 积分快用完了，产品会不会瘫。
+这个脚本给出可复现的答案：把每个后端单独打一遍，谁活着、多快、出多少字。
+
+用法：
+    python work/backend_health.py            # 全部后端
+    python work/backend_health.py minimax    # 只测 MiniMax
+
+判定标准（演示可交付的底线）：
+  · 至少 2 个后端可用（单点故障不致命）
+  · 主链路（MiniMax 或免费链任一）成功率 ≥ 80%
+  · 主链路 P50 < 15s（超过 15s 观众会走神）
+"""
+
+import asyncio
+import json
+import os
+import sys
+import time
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
+
+PASS, FAIL = "[PASS]", "[FAIL]"
+_results = []
+
+
+def rec(name, ok, detail):
+    _results.append((name, ok, detail))
+    print(f"{PASS if ok else FAIL} {name} | {detail}")
+
+
+# 一个真实的、产品里会遇到的负载（不是"你好"这种玩具输入）
+PROMPT = (
+    "你是认知教练。用户收藏了一篇讲「为什么教别人能让自己学得更牢」的文章，读到第 2 层。\n"
+    "请用 JSON 输出，字段：upset（用户原来漏掉了什么）、insight（这一层的机制）、"
+    "evidence（一个具体例子）、one_line（一句话记住）、hook（指出下一层要拆什么）。\n"
+    "只输出 JSON。"
+)
+
+
+async def test_minimax():
+    import minimax
+
+    info = minimax.available()
+    rec("MiniMax 已配置", info["configured"],
+        f"token 剩 {info['expires_in_h']}h" + ("（已过期）" if info["expired"] else ""))
+    if not info["configured"]:
+        return
+
+    times = []
+    ok_n = 0
+    for i in range(3):
+        t0 = time.time()
+        try:
+            txt = await minimax.call_minimax(
+                [{"role": "user", "content": PROMPT}], max_tokens=3072, timeout=120)
+            dt = time.time() - t0
+            times.append(dt)
+            if len(txt) > 100:
+                ok_n += 1
+            print(f"     第{i+1}次: {dt:.1f}s · {len(txt)}字")
+        except Exception as e:
+            print(f"     第{i+1}次: {time.time()-t0:.1f}s · 失败 {str(e)[:80]}")
+
+    if times:
+        rec("MiniMax 成功率", ok_n >= 2, f"{ok_n}/3 次返回有效内容")
+        p50 = sorted(times)[len(times) // 2]
+        rec("MiniMax 速度", p50 < 15, f"P50 {p50:.1f}s（需 <15s）")
+
+
+async def test_workbuddy():
+    import httpx
+
+    base = os.environ.get("TX_WORKBUDDY_BASE", "http://127.0.0.1:8787/v1")
+    try:
+        async with httpx.AsyncClient(timeout=12) as c:
+            r = await c.get(f"{base}/models")
+        models = r.json().get("data", []) if r.status_code == 200 else []
+        rec("workbuddy 反代在线", r.status_code == 200, f"{len(models)} 个模型")
+    except Exception as e:
+        rec("workbuddy 反代在线", False, str(e)[:70])
+        return
+
+    for m in ["deepseek-v4.1-flash", "glm-5.3-flash"]:
+        t0 = time.time()
+        try:
+            async with httpx.AsyncClient(timeout=90) as c:
+                r = await c.post(f"{base}/chat/completions", json={
+                    "model": m, "max_tokens": 512, "stream": False,
+                    "messages": [{"role": "user", "content": PROMPT}],
+                })
+            dt = time.time() - t0
+            if r.status_code != 200:
+                rec(f"workbuddy {m}", False, f"HTTP {r.status_code}")
+                continue
+            d = r.json()
+            txt = (d.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+            rec(f"workbuddy {m}", len(txt) > 100, f"{dt:.1f}s · {len(txt)}字")
+        except Exception as e:
+            rec(f"workbuddy {m}", False, str(e)[:70])
+
+
+async def test_product_chain():
+    """产品真实链路：不指定后端，看它自己选谁"""
+    import budget
+
+    times = []
+    for i in range(3):
+        t0 = time.time()
+        try:
+            txt = await budget.call(
+                [{"role": "user", "content": PROMPT}],
+                task="depth_read", requested="auto", max_tokens=3072)
+            dt = time.time() - t0
+            if txt and len(txt) > 100:
+                times.append(dt)
+            print(f"     第{i+1}次: {dt:.1f}s · {len(txt or '')}字")
+        except Exception as e:
+            print(f"     第{i+1}次: {time.time()-t0:.1f}s · 失败 {str(e)[:70]}")
+
+    rec("产品链路可用", len(times) >= 3, f"{len(times)}/3 次有结果")
+    if times:
+        rec("产品链路速度", max(times) < 20, f"最慢 {max(times):.1f}s（需 <20s）")
+
+    st = budget.stats()
+    mm = (st.get("minimax") or {}).get("stats", {})
+    print(f"\n     后端出力分布: MiniMax={mm.get('ok', 0)} "
+          f"free={st.get('free', 0)} paid={st.get('paid', 0)} kanshan={st.get('kanshan', 0)}")
+    rec("零积分损耗", st.get("paid", 0) == 0,
+        f"paid={st.get('paid', 0)}（付费模型调用次数，应为 0）")
+
+
+async def main():
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
+    print("=" * 66)
+    print("后端健康巡检 —— 积分耗尽会不会影响产品？")
+    print("=" * 66)
+
+    if not only or only == "minimax":
+        print("\n[MiniMax]")
+        await test_minimax()
+    if not only or only == "workbuddy":
+        print("\n[workbuddy 反代]")
+        await test_workbuddy()
+    if not only or only == "chain":
+        print("\n[产品真实链路]")
+        await test_product_chain()
+
+    print("\n" + "=" * 66)
+    ok_n = sum(1 for _, o, _ in _results if o)
+    print(f"结论：{ok_n}/{len(_results)} 项通过")
+    if ok_n == len(_results):
+        print("判定：积分耗尽不影响产品（MiniMax 免费顶住，workbuddy 作备份）")
+    print("=" * 66)
+    return 0 if ok_n == len(_results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))
