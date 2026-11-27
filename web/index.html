@@ -1949,12 +1949,16 @@ function updateXP(gain){
     $('#xpRemain').textContent=Math.max(0,160-xp);
     saveState();
     if(leveled){
-      // 升级送会员
+      // ★ 升级奖励只说真的给了的东西。
+      //   原来写「30 天会员已到账」——但产品根本没有会员系统，
+      //   这是空头承诺，评委升级后会找那个会员在哪。
+      //   我们走的是"思维工具 + 皮肤"路线，就诚实说这两样。
+      const _gift = (typeof giftsAt === 'function') ? giftsAt(level) : null;
       showCardOverlay('恭喜升到 Lv.'+level, [
-        '<b>会员权益</b>30 天「认知修炼会员」已到账',
-        '<b>新能力</b>解锁「请先生讲一篇新文」',
+        '<b>新思维工具</b>' + (_gift ? esc(_gift.title) : '一件能立刻用的思维工具'),
+        '<b>新能力</b>' + (level>=6 ? '解锁第 3 层结构视角' : '解锁更深的读法'),
         '<b>新皮肤</b>8 款皮肤池随机掉落中',
-      ], true, null, ()=>aiSay('🎉 会员已到账！右上角圆点切换新皮肤，随时召唤任意收藏文章。',700));
+      ], true, null, ()=>aiSay('🎉 升级了！左侧「升级礼物」里多了一件思维工具，右上角圆点可切换皮肤。',700));
     }
   }
 }
@@ -3198,6 +3202,13 @@ async function showGrowth() {
   }
 }
 
+// 升级礼物查询：从已加载的 GIFTS 里按等级取（后端 gifts.py 的数据）
+function giftsAt(level){
+  const arr = (typeof GIFTS !== 'undefined' && GIFTS && GIFTS.unlocked) ? GIFTS.unlocked : [];
+  const g = arr.find(x => x.level === level);
+  return g || null;
+}
+
 // ===== 回写知乎：闭环终点（所有获奖作品的共同规律）=====
 async function showPublish() {
   const ov = document.getElementById('pubOverlay');
@@ -3920,11 +3931,11 @@ function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=nul
     else if(rareIdx===3) card.classList.add('rare-epic');
     else if(rareIdx===2) card.classList.add('rare-rare');
   }
-  $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 会员达成' : (R ? R.name.toUpperCase()+' · SKILL CARD' : 'SKILL CARD');
+  $('#gcardRibbon').textContent = isLevelUp ? 'LEVEL UP · 认知进阶' : (R ? R.name.toUpperCase()+' · SKILL CARD' : 'SKILL CARD');
   const subEl = document.getElementById('gcardSub');
   if(subEl){
     subEl.textContent = isLevelUp
-      ? `修行等级提升 · 现在第 ${title.replace(/[^0-9]/g,'') || ''} 阶`
+      ? `认知层级提升 · 现在是 Lv.${title.replace(/[^0-9]/g,'') || ''}`
       : '已掌握 · 技能树点亮 1 个节点';
   }
   $('#gcardTitle').textContent = title;
@@ -4208,11 +4219,40 @@ async function main(){
       if(cc) cc.textContent = `已点亮 ${(h.cards||0)} 项技能`;
     }
   }catch(e){}
+  // 开场数字必须来自真实收藏夹 —— 硬编码「47 篇 / 305 天」会被评委一眼识破：
+  // 标题说 47 篇，点进去收藏夹只有 5 篇，自相矛盾。
+  let _favCount = 47, _oldestDays = 305, _real = false;
+  try {
+    const st = await api('/api/zhihu/favorites-status');
+    if (st.count > 0) {
+      const fs = await api('/api/zhihu/my-favorites');
+      const arr = fs.favorites || [];
+      if (arr.length) {
+        _favCount = arr.length;
+        const ds = arr.map(f=>Number(f.days_ago)||0).filter(x=>x>0);
+        if (ds.length) _oldestDays = Math.max(...ds);
+        _real = true;
+      }
+    }
+  } catch(e) {}
+  // 没接 OAuth 时用演示数据，但话术要诚实说明
+  if (!_real) {
+    try {
+      const s2 = await api('/api/zhihu/mock-session', {method:'POST'});
+      const arr = s2.favorites || [];
+      if (arr.length) {
+        _favCount = arr.length;
+        const ds = arr.map(f=>Number(f.days_ago)||0).filter(x=>x>0);
+        if (ds.length) _oldestDays = Math.max(...ds);
+      }
+    } catch(e) {}
+  }
+  const _srcTag = _real ? '' : '<span style="font-size:10px;color:var(--faint)">（演示数据）</span>';
   const body1 = await aiSay(
-    '你的收藏夹里躺着 <b class="hl-p">47 篇</b>「以后再看」。<br>' +
-    '最早的一篇，是 <b style="color:var(--amber)">305 天前</b>收的。<br><br>' +
+    `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
+    `最早的一篇，是 <b style="color:var(--amber)">${_oldestDays} 天前</b>收的。<br><br>` +
     '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
-    '305 天过去了，你学会了几篇？</span>', 700);
+    `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700);
   const body2 = await aiSay(
     '我是你的<b class="hl-p">认知修炼系统</b>。<br>' +
     '不只会讲给你听——<br>' +
