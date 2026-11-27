@@ -44,14 +44,14 @@
    "name": "闭环回写知乎",
    "weight": 10,
    "ok": true,
-   "evidence": "生成 631 字可发布回答"
+   "evidence": "生成 452 字可发布回答"
   },
   {
    "dim": "场景",
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 273字 / 有失调=True"
+   "evidence": "insight 181字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -93,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 3608.0KB / 829 用户"
+   "evidence": "SQLite 3812.0KB / 872 用户"
   },
   {
    "dim": "完成",

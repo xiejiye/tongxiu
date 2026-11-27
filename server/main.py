@@ -1210,6 +1210,8 @@ async def ladder_depth(body: Dict):
         "at": _time.time(),
     })
     SESSION["learned"] = learned[-80:]
+    # 记住刚读完的话题，供 /api/next-read 排除——避免"刚读完又推继续读"
+    SESSION["last_article_topic"] = topic
 
     # ★ 问题队列：每层留下的钩子攒成「你还有 N 个没想通的问题」
     # Zeigarnik 效应的时间尺度版——积压的未完成比单个钩子驱动更强
@@ -1421,6 +1423,12 @@ async def api_next_read():
     # 已经推过的（用户还没点进去的）—— 不要反复推同一篇
     # 实测：回合 2 推 B、回合 4 又推 B，逻辑没错但体验像骚扰
     _shown = SESSION.get("next_read_shown") or []
+    # ★ 刚读完的那篇也要排除：回路实测抓到"读完费曼 L4 后，
+    #   下一站又推『费曼读到 L2，继续读』"——用户视角是系统在梦游。
+    #   SESSION["last_article"] 由 /api/ladder/depth 写入。
+    _just_read = SESSION.get("last_article_topic")
+    if _just_read and _just_read not in _shown:
+        _shown = list(_shown) + [_just_read]
     s2 = _nr.summary(learned, favs, qs, exclude=_shown)
     # 记住这次推了什么（保留最近 5 条，避免无限膨胀）
     _new_shown = list(dict.fromkeys(
