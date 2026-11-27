@@ -50,6 +50,17 @@ def test_hot_cache():
     return "第二次请求命中缓存"
 
 
+@t("开场无写死假天数")
+def test_no_fake_days():
+    import urllib.parse as _up
+    r=httpx.get(BASE+"/api/open?persona="+_up.quote("先生"),timeout=30).json()
+    meta=(r.get("article") or {}).get("meta") or ""
+    wake=r.get("wake") or ""
+    assert "187" not in meta+wake, f"仍有写死187天: {meta+wake}"
+    assert "天" in meta, f"开场meta无真实天数: {meta}"
+    return meta
+
+
 @t("收藏夹演示会话")
 def test_fav():
     d = httpx.post(f"{BASE}/api/zhihu/mock-session", timeout=15).json()
