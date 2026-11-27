@@ -4,6 +4,7 @@
 三档验证：轻（反问一句）/ 中（挑误区）/ 重（讲给 AI 听，AI 找盲区）
 核心要求：AI 的追问与反驳必须引用原文段落（原文锚点）
 """
+import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -492,28 +493,20 @@ async def depth_read(topic: str, layer: int, prior: List[str] = None,
         {"role": "user", "content": prompt},
     ]
     import ladder_salvage
-    # ★ 分层模型策略（2026-11-27 实测后确定）
-    #    L1/L2：免费快速链（3-5s）—— 演示首屏快，评委不会走神
-    #    L3/L4：看山 model-2（100 万上下文 + 知乎原生）—— 用户已决定深入，愿意等
-    #    看山挂了/熔断 → 自动降级到 DS → 再降到免费链，永不给用户看兜底
-    #
-    # 为什么不全部用看山：实测看山 74s vs 免费链 52s，慢 1.4 倍。
-    # 演示时第一次点击等 74s 是不可接受的。
+    # ★ 分层模型策略（2026-11-27 用户指示后更新）
+    #    用户明确说「看山和 MiniMax 都接到 Alma 了，省着点用，主要用免费混元」。
+    #    所以 L1-L4 **一律走免费链**，不再因为"深入了"就主动切看山/付费。
+    #    看山只在显式 requested="kanshan" 时使用（评审/调试）。
+    #    免费链是推理模型混元时约 20-45s，等待文案会诚实说明。
     _req = backend
-    if backend in ("auto", None) and layer >= 3:
-        try:
-            import budget as _bd
-            if _bd._kanshan_ok():
-                _req = "kanshan"       # L3/L4 优先看山
-            elif _bd._paid_quota_ok():
-                _req = "paid"          # 看山熔断 → DS
-        except Exception:
-            pass
+    if backend in ("auto", None):
+        _req = "auto"
 
-    # ★ L3/L4 竞速：看山（质量高但慢）+ 快速链（快）同时发，谁先给出合格结果用谁
-    # 为什么竞速而不是串行：看山 47-74s，快速链 5-10s。串行要等到看山超时才发现慢，
-    # 竞速让用户 5-10s 就能看到内容；如果看山更快返回则拿到更高质量。
-    if backend in ("auto", None) and layer >= 3:
+    # ★ 竞速已按用户指示关闭（2026-11-27）：
+    #   原来 L3/L4 会**每次默认并发一个看山请求**——那是在消耗用户说"省着用"的看山。
+    #   现在 auto 一律走免费链；看山只在你显式 requested="kanshan" 时才会调用。
+    #   保留这段代码结构但不触发，便于以后需要时一行恢复。
+    if False and backend in ("auto", None) and layer >= 3:
         import asyncio as _aio
         try:
             import budget as _bd
@@ -547,11 +540,15 @@ async def depth_read(topic: str, layer: int, prior: List[str] = None,
                 out["salvaged"] = not _d.get("one_line")
                 return out
 
-    # 最多试 3 次：免费模型波动大，但重试通常就过了
-    # 判据不是「有返回」而是「能抽出 insight」——否则重试没意义
+    # 最多试 3 次，但**整个循环有 40s 总预算**。
+    # 实测踩过：3 次 × 25s 链超时 = 80s，评委早走了。
+    # 到达预算就用已有结果退出，宁可少一次重试也不能让用户等一分半。
     text = ""
     _best = {}
+    _deadline = time.time() + 40.0
     for _try in range(3):
+        if _try > 0 and time.time() > _deadline:
+            break
         # 深度解读要输出 5 个字段，2048 会被截断（实测 insight 断在半句）
         _t = await _budget_call(messages, task="depth_read", requested=_req,
                                 max_tokens=3072)
