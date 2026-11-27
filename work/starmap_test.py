@@ -1,0 +1,96 @@
+"""认知星图 —— 第三个完整交互体验（聊天 / 沉浸流 / 星图）
+
+GitHub-inspired 设计证据：
+调研 VisActor/VGraph(47★) 的 README，提炼三个核心能力：
+  ① 多布局（layout on demand）  ② 富交互（节点点击/拖动）  ③ 图分析（枢纽识别）
+本模块是自写实现，不是照抄代码。
+
+断言验证的是这三条范式真的落地，而不是"有个 SVG 就过"。
+"""
+import os, sys, time
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("TX_BASE", "http://127.0.0.1:8000")
+CID = f"sm-{int(time.time())}"
+P, F = "[PASS]", "[FAIL]"
+res = []
+
+def chk(n, ok, d):
+    res.append(ok)
+    print(f"{P if ok else F} {n} | {d}")
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    pg = b.new_page(viewport={"width":1440,"height":900})
+    errs=[]
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}');")
+    pg.goto(BASE + "/")
+    pg.wait_for_timeout(11000)
+    pg.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}'}},body:'{{}}'}})")
+    pg.wait_for_timeout(2000)
+    pg.evaluate("restoreFromServer()")
+    pg.wait_for_timeout(2000)
+
+    pg.click("#btnStarMap")
+    pg.wait_for_timeout(2200)
+    st = pg.evaluate("""(()=>({
+      shown:document.getElementById('starMap').classList.contains('show'),
+      nodes:document.querySelectorAll('#smSvg .sm-node').length,
+      edges:document.querySelectorAll('#smSvg path').length,
+      hubs:[...document.querySelectorAll('#smSvg .sm-node')]
+        .filter(n=>n.querySelector('circle').getAttribute('fill')==='var(--amber)').length,
+      labels:[...document.querySelectorAll('#smSvg .sm-node text')].map(t=>t.textContent)
+    }))()""")
+    chk("星图能打开", st["shown"], f"显示={st['shown']}")
+    chk("节点与连线齐全", st["nodes"] >= 10 and st["edges"] >= 10,
+        f"{st['nodes']} 节点 / {st['edges']} 边")
+    chk("枢纽技能被放大标色", st["hubs"] >= 2, f"{st['hubs']} 个枢纽（琥珀色）")
+    chk("中心是用户自己", "你" in st["labels"], "有「你」节点")
+
+    # VGraph 范式1：多布局
+    before = pg.evaluate("""[...document.querySelectorAll('#smSvg .sm-node')]
+      .map(n=>n.getAttribute('transform'))""")
+    pg.click('.sm-layout[data-l="force"]')
+    pg.wait_for_timeout(500)
+    after = pg.evaluate("""[...document.querySelectorAll('#smSvg .sm-node')]
+      .map(n=>n.getAttribute('transform'))""")
+    chk("布局可切换", before != after, "环形 → 自由，节点位置改变")
+    pg.click('.sm-layout[data-l="byDomain"]')
+    pg.wait_for_timeout(400)
+    chk("第三种布局可用", pg.locator("#smSvg .sm-node").count() >= 10, "分簇布局正常")
+
+    # VGraph 范式2：节点交互（点击详情）
+    hub = pg.locator("#smSvg .sm-node").filter(has_text="以教促学")
+    if hub.count() == 0:
+        hub = pg.locator("#smSvg .sm-node").nth(1)
+    hub.first.click()
+    pg.wait_for_timeout(500)
+    det = pg.evaluate("document.getElementById('smDetail').innerText")
+    chk("点击节点有详情", "枢纽技能" in det or "技能" in det, det[:70].replace(chr(10)," | "))
+
+    # VGraph 范式2b：拖动节点
+    pg.click('.sm-layout[data-l="radial"]')
+    pg.wait_for_timeout(400)
+    node = pg.locator("#smSvg .sm-node").nth(1)
+    box = node.bounding_box()
+    if box:
+        pg.mouse.move(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
+        pg.mouse.down()
+        pg.mouse.move(box["x"]+box["width"]/2+60, box["y"]+box["height"]/2+40, steps=5)
+        pg.mouse.up()
+        pg.wait_for_timeout(300)
+        moved = node.get_attribute("transform")
+        chk("节点可拖动", moved != before[1], f"transform={moved}")
+
+    chk("零 JS 错误", len(errs)==0, f"{len(errs)} 个")
+    pg.screenshot(path="tmp/shots/171_starmap_test.png")
+    b.close()
+
+print("=" * 62)
+ok = sum(res)
+print(f"认知星图：{ok}/{len(res)} 通过")
+sys.exit(0 if ok == len(res) else 1)

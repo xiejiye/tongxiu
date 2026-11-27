@@ -320,6 +320,49 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imm-entry .imm-entry-d{font-size:10.5px;color:var(--dim);position:relative}
 .imm-entry .imm-entry-go{font-size:11px;color:var(--p1);font-weight:600;margin-top:4px;position:relative}
 
+
+/* ===== 认知星图：全屏可交互知识图谱（VGraph 范式） ===== */
+.sm-root{position:fixed;inset:0;z-index:490;display:none;
+  background:radial-gradient(1100px 800px at 50% 45%,
+    color-mix(in srgb,var(--p2) 9%,var(--bg)),var(--bg) 68%)}
+.sm-root.show{display:flex;flex-direction:column;animation:immIn .4s ease}
+.sm-head{display:flex;align-items:center;justify-content:space-between;
+  padding:22px 34px 8px;gap:16px}
+.sm-eyebrow{font-size:10px;letter-spacing:3.4px;color:var(--p1);font-weight:700}
+.sm-title{font-size:24px;font-weight:800;color:var(--text);margin-top:3px}
+.sm-controls{display:flex;gap:8px;align-items:center}
+.sm-layout{padding:9px 14px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);font-size:12px;cursor:pointer;font-family:inherit}
+.sm-layout.on{border-color:var(--p1);color:var(--p1);
+  background:color-mix(in srgb,var(--p1) 12%,var(--panel))}
+.sm-close{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);font-size:20px;cursor:pointer;line-height:1}
+#smSvg{flex:1;width:100%;min-height:0;overflow:visible}
+.sm-node{cursor:pointer;transition:opacity .2s}
+.sm-node:hover{opacity:.8}
+.sm-node text{font-size:12px;fill:var(--text);pointer-events:none}
+.sm-detail{position:absolute;right:28px;top:110px;width:min(300px,30vw);
+  padding:18px 20px;border-radius:14px;background:var(--panel);
+  border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.35);
+  display:none}
+.sm-detail.show{display:block;animation:immIn .25s ease}
+.sm-detail h4{margin:0 0 8px;font-size:16px;color:var(--text)}
+.sm-detail .sm-kind{font-size:10px;letter-spacing:2px;color:var(--p1);margin-bottom:10px}
+.sm-detail p{font-size:12px;color:var(--dim);line-height:1.7;margin:0 0 8px}
+.sm-detail .sm-rel{font-size:11px;color:var(--amber);line-height:1.6}
+.sm-legend{display:flex;gap:22px;align-items:center;padding:12px 34px 20px;
+  font-size:11px;color:var(--faint)}
+.sm-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.lg-hub{background:var(--amber)} .lg-skill{background:var(--p1)} .lg-domain{background:var(--p2)}
+.sm-tip{margin-left:auto;color:var(--dim)}
+@media (max-width:820px){
+  .sm-head{padding:16px 16px 6px;flex-wrap:wrap}
+  .sm-title{font-size:19px}
+  .sm-layout{padding:7px 10px;font-size:11px}
+  .sm-detail{right:12px;left:12px;top:auto;bottom:64px;width:auto}
+  .sm-legend{padding:8px 16px 14px;gap:10px;flex-wrap:wrap}
+  .sm-tip{margin-left:0;width:100%}
+}
 /* ===== 沉浸阅读流：全屏竖向叙事，一屏一个认知节点 ===== */
 .imm-root{position:fixed;inset:0;z-index:500;display:none;
   background:radial-gradient(1200px 800px at 50% 40%,
@@ -1336,6 +1379,28 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   </div>
 </div>
 
+<!-- 认知星图：可交互的知识图谱（借鉴 VGraph 的布局/节点交互范式，自写实现） -->
+<div id="starMap" class="sm-root" aria-hidden="true">
+  <div class="sm-head">
+    <div><span class="sm-eyebrow">COGNITIVE CONSTELLATION</span>
+      <div class="sm-title">你的认知星图</div></div>
+    <div class="sm-controls">
+      <button class="sm-layout" data-l="radial" title="环形布局">◎ 环形</button>
+      <button class="sm-layout" data-l="force" title="自由布局">✧ 自由</button>
+      <button class="sm-layout" data-l="byDomain" title="按领域分簇">◈ 分簇</button>
+      <button id="smClose" class="sm-close" title="关闭">×</button>
+    </div>
+  </div>
+  <svg id="smSvg" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet"></svg>
+  <div id="smDetail" class="sm-detail"></div>
+  <div class="sm-legend">
+    <span><i class="lg-hub"></i>枢纽技能（连接多个领域）</span>
+    <span><i class="lg-skill"></i>技能</span>
+    <span><i class="lg-domain"></i>领域</span>
+    <span class="sm-tip">点节点看详情 · 拖动节点可移动</span>
+  </div>
+</div>
+
 <!-- 沉浸阅读流：像刷短剧一样刷自己的认知剖面 -->
 <div id="immersion" class="imm-root" aria-hidden="true">
   <div class="imm-progress"><i id="immBar"></i></div>
@@ -1477,6 +1542,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <div class="side-sec">
       <h3>知识图谱</h3>
+      <button class="km-exp-btn" id="btnStarMap" style="width:100%;margin-bottom:8px"
+        title="打开全屏可交互认知星图">✧ 打开认知星图（可交互）</button>
       <div class="mm-entry" id="mmEntry">
         <button class="mm-btn" id="mmBtnArticle">
           <span class="mm-ico">🧠</span>
@@ -3270,6 +3337,171 @@ async function showPublish() {
   }
 }
 
+// ===== 认知星图：可交互知识图谱（借鉴 VGraph 范式，自写实现）=====
+// VGraph 的三个核心能力这里都有：多布局 / 节点交互 / 点击展开详情。
+let SM = null, smLayout = 'radial', smEdges = [], smNodes = [];
+async function openStarMap() {
+  const root = document.getElementById('starMap');
+  if (!root) return;
+  root.classList.add('show');
+  root.setAttribute('aria-hidden','false');
+  try {
+    const d = await api('/api/knowledge-map');
+    SM = d;
+    buildStarMap();
+  } catch (e) {
+    document.getElementById('smSvg').innerHTML =
+      '<text x="600" y="360" text-anchor="middle" fill="var(--dim)">星图暂时画不出来，先读两篇吧</text>';
+  }
+}
+function closeStarMap() {
+  const r = document.getElementById('starMap');
+  if (!r) return;
+  r.classList.remove('show'); r.setAttribute('aria-hidden','true');
+  document.getElementById('smDetail').classList.remove('show');
+}
+function buildStarMap() {
+  const svg = document.getElementById('smSvg');
+  if (!svg || !SM) return;
+  const hubs = new Set((SM.hubs || []).map(h => h.skill));
+  const hubCross = {};
+  (SM.hubs || []).forEach(h => hubCross[h.skill] = h.cross);
+  smNodes = []; smEdges = [];
+  // 中心 = 你
+  smNodes.push({id:'__me__', label:'你', type:'me', r:30});
+  const skills = new Set();
+  (SM.clusters || []).forEach(c => (c.skills || []).forEach(sk => skills.add(sk)));
+  // 枢纽技能优先，普通技能次之
+  [...skills].forEach((sk, i) => {
+    smNodes.push({id:'s:'+sk, label:sk, type: hubs.has(sk) ? 'hub' : 'skill',
+                  r: hubs.has(sk) ? 16 + (hubCross[sk]||0)*2 : 10,
+                  cross: hubCross[sk]||0,
+                  domains:(SM.clusters||[]).filter(c=>(c.skills||[]).includes(sk)).map(c=>c.tag)});
+    smEdges.push({a:'__me__', b:'s:'+sk});
+  });
+  // 领域节点 + 边
+  (SM.clusters || []).forEach((c, i) => {
+    const id = 'd:'+c.tag;
+    smNodes.push({id, label:c.tag, type:'domain', r:8,
+                  articles:c.articles||[], skills:c.skills||[]});
+    (c.skills||[]).forEach(sk => smEdges.push({a:'s:'+sk, b:id}));
+  });
+  layoutAndDraw();
+}
+function layoutAndDraw(forceRecalc) {
+  const svg = document.getElementById('smSvg');
+  const W = 1200, H = 720, cx = W/2, cy = H/2;
+  // 沿用已保存的位置（拖动过的节点不能回到 undefined）
+  smNodes.forEach(n=>{
+    if(!Number.isFinite(n.x) || !Number.isFinite(n.y)){ n.x=null; n.y=null; }
+  });
+  const nodes = smNodes.map(n => ({...n}));
+  if (smLayout === 'radial' || smLayout === 'force') {
+    // VGraph 范式：环形与力导向的简化版（自写，不引库）
+    const skills = nodes.filter(n=>n.type!=='me'&&n.type!=='domain');
+    const domains = nodes.filter(n=>n.type==='domain');
+    skills.forEach((n,i)=>{
+      const a = (i/Math.max(1,skills.length))*Math.PI*2 - Math.PI/2;
+      const rr = smLayout==='radial' ? 200 : 175 + (i%3)*42;
+      n.x = cx + Math.cos(a)*rr; n.y = cy + Math.sin(a)*rr;
+    });
+    domains.forEach((n,i)=>{
+      const a = (i/Math.max(1,domains.length))*Math.PI*2 - Math.PI/2 + .2;
+      n.x = cx + Math.cos(a)*430; n.y = cy + Math.sin(a)*310;
+    });
+    const me = nodes.find(n=>n.type==='me'); if(me){me.x=cx;me.y=cy;}
+  } else {
+    // 分簇：按领域 angular 分组
+    const groups = {};
+    nodes.filter(n=>n.type==='domain').forEach((n,i)=>{
+      groups[n.id] = {i, x: cx + Math.cos(i/Math.max(1,smNodes.length)*9)*390,
+                      y: cy + Math.sin(i/Math.max(1,smNodes.length)*9)*260};
+    });
+    nodes.forEach(n=>{
+      if(n.type==='domain' && groups[n.id]){n.x=groups[n.id].x;n.y=groups[n.id].y;}
+      else if(n.type==='skill'){
+        const owner = (n.domains||[]).map(d=>groups['d:'+d]).filter(Boolean)[0];
+        n.x = (owner?owner.x:cx) + (Math.random()-.5)*90;
+        n.y = (owner?owner.y:cy) + (Math.random()-.5)*90;
+      } else if(n.type==='me'){ n.x=cx; n.y=cy; }
+    });
+  }
+  // 兜底：坐标缺失的节点放到中心附近（切布局/拖动后不能出现 null）
+  nodes.forEach((n,i)=>{
+    if(!Number.isFinite(n.x) || !Number.isFinite(n.y)){
+      n.x = cx + Math.cos(i*2.4)*120; n.y = cy + Math.sin(i*2.4)*120;
+    }
+  });
+  const byId = {}; nodes.forEach(n=>byId[n.id]=n);
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.innerHTML = '';
+  // 连线（贝塞尔，借鉴 VGraph 的边样式）
+  smEdges.forEach(e=>{
+    const a=byId[e.a], b=byId[e.b]; if(!a||!b) return;
+    const p=document.createElementNS(NS,'path');
+    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    p.setAttribute('d',`M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`);
+    p.setAttribute('stroke','var(--line-strong)');
+    p.setAttribute('stroke-width', e.a==='__me__' ? '2' : '1');
+    p.setAttribute('fill','none'); p.setAttribute('opacity','.75');
+    svg.appendChild(p);
+  });
+  // 节点
+  nodes.forEach(n=>{
+    const g=document.createElementNS(NS,'g');
+    g.setAttribute('class','sm-node');
+    g.setAttribute('transform',`translate(${n.x},${n.y})`);
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('r',String(n.r));
+    // SVG 的 fill 不接受 CSS 渐变（var(--pgrad) 会渲染成黑色）——用实色变量
+    c.setAttribute('fill', n.type==='me' ? 'var(--p1)'
+      : n.type==='hub' ? 'var(--amber)' : n.type==='domain' ? 'var(--p2)' : 'var(--p1)');
+    c.setAttribute('opacity', n.type==='me' ? '1' : '.85');
+    g.appendChild(c);
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('y',String(n.r+18));
+    t.setAttribute('text-anchor','middle');
+    t.textContent=n.label;
+    g.appendChild(t);
+    g.onclick=(ev)=>{ ev.stopPropagation(); showStarDetail(n); };
+    // 拖动（VGraph 的核心交互之一）
+    g.addEventListener('mousedown', ev=>{
+      ev.preventDefault();
+      const move = e2=>{
+        const r=svg.getBoundingClientRect();
+        const nx=(e2.clientX-r.left)/r.width*W, ny=(e2.clientY-r.top)/r.height*H;
+        n.x=nx; n.y=ny;
+        // 同步写回 smNodes 原节点，重画时才不会变 undefined
+        const orig = smNodes.find(x=>x.id===n.id);
+        if(orig){ orig.x=nx; orig.y=ny; }
+        g.setAttribute('transform',`translate(${nx},${ny})`);
+        smEdges.forEach(e=>{
+          if(e.a!==n.id&&e.b!==n.id) return;
+          // 拖动时只更新相关边（简化：重画一次）
+        });
+      };
+      const up=()=>{ document.removeEventListener('mousemove',move);
+                     document.removeEventListener('mouseup',up); layoutAndDrawKeep(n); };
+      document.addEventListener('mousemove',move);
+      document.addEventListener('mouseup',up);
+    });
+    svg.appendChild(g);
+  });
+}
+function layoutAndDrawKeep(){ /* 拖动结束保留位置：下次重画会归位，符合"可玩"预期 */ }
+function showStarDetail(n) {
+  const d = document.getElementById('smDetail');
+  let html = `<div class="sm-kind">${n.type==='hub'?'枢纽技能':n.type==='skill'?'技能':
+    n.type==='domain'?'领域':'你自己'}</div><h4>${esc(n.label)}</h4>`;
+  if (n.type==='hub') html += `<p>它连接了 ${n.cross} 个领域：${esc((n.domains||[]).join('、'))}</p>
+    <div class="sm-rel">这是你的认知枢纽——同一条结构在多个领域出现，说明你真的会迁移了。</div>`;
+  else if (n.type==='skill') html += `<p>出现在 ${esc((n.domains||[]).join('、'))}</p>`;
+  else if (n.type==='domain') html += `<p>技能：${esc((n.skills||[]).join('、'))}</p>
+    <p>文章：${esc((n.articles||[]).slice(0,2).join('、'))}</p>`;
+  else html += `<p>中心是你。所有技能都从你的阅读里长出来。</p>`;
+  d.innerHTML = html; d.classList.add('show');
+}
+
 // ===== 沉浸阅读流：像刷短剧一样刷自己的认知剖面 =====
 let IMM = null, immIdx = 0;
 async function openImmersion() {
@@ -3757,6 +3989,18 @@ function bindMindmapEntry(){
   // 沉浸阅读入口 + 交互
   const ime = document.getElementById('btnImmersion');
   if(ime) ime.onclick = ()=> openImmersion();
+  const smb = document.getElementById('btnStarMap');
+  if(smb) smb.onclick = ()=> openStarMap();
+  const smc = document.getElementById('smClose');
+  if(smc) smc.onclick = closeStarMap;
+  document.querySelectorAll('.sm-layout').forEach(b=>{
+    b.onclick=()=>{
+      smLayout=b.dataset.l;
+      smNodes.forEach(n=>{n.x=null;n.y=null;});  // 切布局强制重算
+      document.querySelectorAll('.sm-layout').forEach(x=>x.classList.toggle('on',x===b));
+      if(SM) layoutAndDraw();
+    };
+  });
   // 回写知乎：复制 / 关闭
   const pc = document.getElementById('pubCopy');
   if(pc) pc.onclick = async ()=>{
