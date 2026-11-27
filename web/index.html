@@ -701,6 +701,20 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.035)}
 .ns-action::before{content:"现在就做：";color:var(--amber);font-size:10px;
   letter-spacing:1px;display:block;margin-bottom:3px}
+/* 下一篇读哪 */
+.nr-head{font-size:10.5px;letter-spacing:2px;color:var(--faint);
+  margin:16px 0 9px;padding-top:14px;border-top:1px solid var(--line)}
+.nr-card{display:flex;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:7px;
+  background:rgba(255,255,255,.022);border:1px solid var(--line);
+  cursor:pointer;transition:border-color .2s,background .2s}
+.nr-card:hover{border-color:color-mix(in srgb,var(--p1) 40%,transparent);
+  background:rgba(255,255,255,.04)}
+.nr-ico{font-size:13px;color:var(--p1);flex-shrink:0;line-height:1.3}
+.nr-body{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nr-body b{font-size:12px;font-weight:600;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-body i{font-size:11px;line-height:1.55;color:var(--dim);font-style:normal}
+
 /* L4 收束：不是钩子，是"到顶了"的确认 */
 .depth-finish{margin-top:13px;padding:12px 14px;border-radius:10px;
   background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 10%,transparent),
@@ -3077,6 +3091,34 @@ async function showNextStops(stops) {
     </div>`;
   });
   body.innerHTML = html;
+
+  // 三、下一篇读哪（找结构上最缺的那一块）
+  try {
+    const nr = await api('/api/next-read');
+    const recs = nr.recommendations || [];
+    if (recs.length) {
+      html = body.innerHTML + `<div class="nr-head">下一篇读哪</div>`;
+      recs.forEach(r => {
+        const ico = r.kind === 'continue' ? '↗' : r.kind === 'new_domain' ? '◇'
+                  : r.kind === 'hot' ? '🔥' : r.kind === 'revisit' ? '↻' : '·';
+        html += `<div class="nr-card" data-topic="${esc(r.topic || '')}" data-kind="${esc(r.kind||'')}">
+          <span class="nr-ico">${ico}</span>
+          <span class="nr-body"><b>${esc((r.title||'').slice(0,30))}</b>
+            <i>${esc(r.reason||'')}</i></span>
+        </div>`;
+      });
+      body.innerHTML = html;
+      // 点卡片：能直接读的就开读
+      body.querySelectorAll('.nr-card').forEach(c2 => {
+        c2.onclick = () => {
+          const tp = c2.getAttribute('data-topic');
+          const kd = c2.getAttribute('data-kind');
+          if (kd === 'hot') { try { startHotFlow(); } catch(e) {} return; }
+          if (tp) { try { openDepthForTopic(tp); } catch(e) {} }
+        };
+      });
+    }
+  } catch (e) { /* 推荐失败不影响主流程 */ }
 
   const _acts = document.getElementById('depthActions');
   if (_acts) {

@@ -752,6 +752,8 @@ async def demo_seed(body: Dict = None):
             "topic": SEED[idx]["article"],
             "layer": lay,
             "one_line": line,
+            # tags 是领域标签：下一篇推荐靠它判断「你读过哪些领域、还缺哪块」
+            "tags": SEED[idx].get("tags") or [],
             "at": int(now - SEED[idx]["days_ago"] * 86400),
         })
 
@@ -1294,6 +1296,27 @@ async def warmup(body: Dict = None):
             results[name] = f"fail: {str(e)[:40]}"
 
     return {"ok": True, "results": results, "topic": topic}
+
+
+@app.get("/api/next-read")
+async def api_next_read():
+    """下一篇读哪 —— 找结构上最缺的那一块，不是「猜你喜欢」
+
+    为什么不能用普通推荐：猜你喜欢优化点击率，会让你一直读同一类东西。
+    在短视频里叫信息茧房，在这个产品里叫认知停滞 —— 读 10 篇同领域浅层，
+    技能树还是一根柱子。
+    """
+    import nextread as _nr
+    learned = SESSION.get("learned") or []
+    favs = SESSION.get("real_favorites") or []
+    if not favs:
+        try:
+            favs = zhihu_auth.MOCK_FAVORITES
+        except Exception:
+            favs = []
+    qs = SESSION.get("open_questions") or []
+    s2 = _nr.summary(learned, favs, qs)
+    return {"ok": True, **s2}
 
 
 @app.get("/api/next-stops")
