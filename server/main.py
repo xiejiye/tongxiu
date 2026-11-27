@@ -426,10 +426,21 @@ async def publish_draft(body: Dict):
 只输出回答正文，不要任何解释或前缀。"""
 
     try:
-        text = await budget.call([{"role": "user", "content": prompt}], task="publish", requested=body.get("backend", "auto"))
+        # max_tokens 给足：600 字中文约 1200 token，但模型常在结尾多写半段
+        # 实测 2048 时草稿断在「不过，「能讲清」」——半句话挂在末尾，用户不敢发
+        text = await budget.call([{"role": "user", "content": prompt}], task="publish",
+                                 requested=body.get("backend", "auto"), max_tokens=3072)
         draft = (text or "").strip()
         if len(draft) < 60:
             raise ValueError("too short")
+        # 截断检测：结尾没有句末标点 = 被切断了
+        # 补齐比撒谎好 —— 让草稿能直接发，而不是留个半句话
+        if draft and draft[-1] not in "。！？…」』）)":
+            _Q = "你们有没有那种收藏了很久、一直没敢打开的文章？"
+            if not draft.rstrip().endswith(("？", "?")):
+                draft = draft.rstrip().rstrip("，,、；;：: ") + "。"
+                if _Q not in draft:
+                    draft = draft + chr(10) + chr(10) + _Q
     except Exception:
         draft = f"""我以前也是收藏了几十篇「以后再看」，然后就没有以后了。
 
