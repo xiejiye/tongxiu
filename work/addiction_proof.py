@@ -133,10 +133,13 @@ def main():
     # ---------- 判定 ----------
     print()
     ok_all = True
+    chk_pass = [0, 0]   # [通过数, 总数] —— 给最后的总结行用
 
     def chk(name, ok, detail):
         nonlocal ok_all
         ok_all = ok_all and ok
+        chk_pass[0] += 1 if ok else 0
+        chk_pass[1] += 1
         print(f"{'[PASS]' if ok else '[FAIL]'} {name} | {detail}")
 
     # 1. 四层都拿到了
@@ -213,6 +216,9 @@ def main():
     path = os.path.join(os.path.dirname(__file__), "..", "tmp", "addiction_evidence.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    # ★ 明确的总结行放最后：run_all_tests.py 用正则取"最后一个 n/n"，
+    #   脚本里有 1/3 2/3 3/3 4/4 多个分数，不写这行会抓错（实测抓成 2/3 假 FAIL）
+    print(f"沉迷效果：{chk_pass[0]}/{chk_pass[1]} 通过")
     print(f"证据已落盘: tmp/addiction_evidence.json")
     return 0 if ok_all else 1
 
