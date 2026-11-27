@@ -3785,14 +3785,30 @@ function bindMindmapEntry(){
     if(Math.abs(e.deltaY) < 12) return;
     immMove(e.deltaY > 0 ? 1 : -1);
   }, {passive:false});
-  // 触屏上下滑动（手机没有滚轮，不能只写 wheel）
+  // 触屏上下滑动 + 跟手位移（借鉴 FlashSwipe 的卡片物理感，不是照抄代码）
+  // 手指拖动时卡片微微跟着走，松手回弹—— swipe 才有"刮卡片"的触感，
+  // 否则只是"按了一下翻页"，少了那层拟物反馈。
   let _touchY = null;
   const rootImm = document.getElementById('immersion');
-  rootImm.addEventListener('touchstart', e=>{ _touchY = e.touches[0].clientY; }, {passive:true});
+  rootImm.addEventListener('touchstart', e=>{
+    _touchY = e.touches[0].clientY;
+  }, {passive:true});
+  rootImm.addEventListener('touchmove', e=>{
+    if(_touchY === null) return;
+    const dy = e.touches[0].clientY - _touchY;
+    const card = document.querySelector('.imm-card.active');
+    if(card){
+      // 阻尼 0.25：跟手但不完全跟，手感更"重"
+      card.style.transform = `translateY(${dy * 0.25}px)`;
+      card.style.opacity = String(Math.max(0.45, 1 - Math.abs(dy) / 500));
+    }
+  }, {passive:true});
   rootImm.addEventListener('touchend', e=>{
     if(_touchY === null) return;
     const dy = _touchY - e.changedTouches[0].clientY;
     _touchY = null;
+    const card = document.querySelector('.imm-card.active');
+    if(card){ card.style.transform=''; card.style.opacity=''; }  // 回弹
     if(Math.abs(dy) > 45) immMove(dy > 0 ? 1 : -1);
   }, {passive:true});
   // 徽章数量提示（异步，不阻塞）

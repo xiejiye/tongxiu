@@ -238,6 +238,25 @@ with sync_playwright() as pw:
     mp.wait_for_timeout(700)
     mafter = mp.evaluate("document.getElementById('immCount').textContent")
     chk("触屏上滑能继续", mbefore != mafter, f"{mbefore} → {mafter}")
+
+    # 跟手物理感：touchmove 时卡片要跟着位移（借鉴 FlashSwipe 的卡片手感）
+    # 只测"翻页"会漏掉"刮卡片"这层拟物反馈
+    mp.evaluate("""(()=>{
+      const r=document.getElementById('immersion');
+      const t1=new Touch({identifier:2,target:r,clientX:195,clientY:600});
+      r.dispatchEvent(new TouchEvent('touchstart',{touches:[t1],bubbles:true}));
+      const t2=new Touch({identifier:2,target:r,clientX:195,clientY:520});
+      r.dispatchEvent(new TouchEvent('touchmove',{touches:[t2],bubbles:true}));
+    })()""")
+    mp.wait_for_timeout(200)
+    _tf = mp.evaluate("""(()=>{const c=document.querySelector('.imm-card.active');
+      return c?c.style.transform:'';})()""")
+    chk("卡片有跟手位移", "translateY" in _tf, _tf or "无位移")
+    mp.evaluate("""(()=>{
+      const r=document.getElementById('immersion');
+      const t=new Touch({identifier:2,target:r,clientX:195,clientY:520});
+      r.dispatchEvent(new TouchEvent('touchend',{changedTouches:[t],bubbles:true}));
+    })()""")
     chk("移动端零 JS 错误", len(merrs)==0, f"{len(merrs)} 个")
     mob.close()
 
