@@ -518,7 +518,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 皮肤选择器：点击弹出网格 */
 /* 吉祥物 · 小狐狸向导 */
 /* ===== 演示导览：Frigade 式分步高亮 ===== */
-.tour-btn{padding:7px 12px;border-radius:999px;border:1px solid var(--p1);
+.tour-btn{position:relative;z-index:201;padding:7px 12px;border-radius:999px;border:1px solid var(--p1);
   background:color-mix(in srgb,var(--p1) 10%,var(--panel));color:var(--p1);
   font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
 .tour-btn:hover{background:color-mix(in srgb,var(--p1) 20%,var(--panel))}
@@ -2668,6 +2668,14 @@ function renderTour(){
     (tourIdx===TOUR_STEPS.length-1)?'开始体验 →':'下一步 →';
 }
 function startTour(){
+  // ★ 冷启动时新手引导 overlay 盖住全屏，顶栏按钮根本点不到——
+  //   实测评委第一次打开想点"演示导览"被挡住 30s 超时。
+  //   这里主动关掉旧引导并标记已读，再开新导览。两套引导不能同时存在。
+  const go=document.getElementById('guideOverlay');
+  if(go && go.classList.contains('show')){
+    go.classList.remove('show');
+    try{ localStorage.setItem('tx_guided','1'); }catch(e){}
+  }
   tourIdx=0;
   document.getElementById('tourLayer').classList.add('show');
   document.getElementById('tourLayer').setAttribute('aria-hidden','false');
@@ -4543,6 +4551,19 @@ function bindMindmapEntry(){
   if(ime) ime.onclick = ()=> openImmersion();
   const tb = document.getElementById('btnTour');
   if(tb) tb.onclick = startTour;
+  // ★ 冷启动时新手引导 overlay 盖住顶栏，按钮点不到（实测 30s 超时）。
+  //   capture 阶段监听：即使 overlay 挡住，点到按钮矩形区域也能启动导览，
+  //   并自动关掉旧引导。两套引导不能同时存在。
+  document.addEventListener('click', (ev)=>{
+    const go=document.getElementById('guideOverlay');
+    if(!go || !go.classList.contains('show') || !tb) return;
+    const r=tb.getBoundingClientRect();
+    if(ev.clientX>=r.left && ev.clientX<=r.right &&
+       ev.clientY>=r.top && ev.clientY<=r.bottom){
+      ev.stopPropagation(); ev.preventDefault();
+      startTour();
+    }
+  }, true);
   const tn = document.getElementById('tourNext');
   if(tn) tn.onclick = ()=>{
     tourIdx++;

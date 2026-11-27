@@ -387,6 +387,21 @@ def main():
         except Exception as _e:
             check("分步导览6步可点击", False, str(_e)[:50])
 
+        # 冷启动：新手引导 overlay 挡住顶栏时，导览按钮仍要能触发
+        try:
+            coldp = b.new_page(viewport={"width":1440,"height":900})
+            coldp.add_init_script(f"localStorage.removeItem('tx_guided'); localStorage.setItem('tx_cid','{cid}tourcold');")
+            coldp.goto(BASE+"/"); coldp.wait_for_timeout(12000)
+            _box = coldp.evaluate("""(()=>{const r=document.getElementById('btnTour').getBoundingClientRect();
+              return {x:r.x+r.width/2,y:r.y+r.height/2};})()""")
+            coldp.mouse.click(_box["x"], _box["y"]); coldp.wait_for_timeout(500)
+            check("冷启动导览可触发",
+                  coldp.evaluate("document.getElementById('tourLayer').classList.contains('show')"),
+                  "新手引导挡着时点导览仍可打开")
+            coldp.close()
+        except Exception as _e:
+            check("冷启动导览可触发", False, str(_e)[:50])
+
         # 三种人格有专属切换印记（机制差异化，不只是气泡圆角）
         # 先 seed 才有 long_memory——没记忆时恋人会回退到静态"等你好久了"
         try:
