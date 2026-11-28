@@ -250,10 +250,74 @@ async def health():
             "persist": store.stats()}
 
 
+# ── 人格意图状态机 ────────────────────────────────────────────────
+# 问题：30 轮后用户开始闲聊（问记忆/道别/说打算），教学机制没有抓手，
+# 三个人格一起滑成普通陪聊（实测先生 1/6、同伴 1/6）。
+# 单纯堆「闲聊也要追问」的 prompt 约束是错的 —— 用户说「我去睡了」，
+# 先生回「那如果 Y 呢？」不像人。
+# 正确做法：识别场景，切换说话方式，但保留人格味道。
+_CHIT_CHAT = ("睡了", "晚安", "再见", "拜拜", "先这样", "改天", "回头聊",
+              "累", "困", "歇", "明天再说", "记住", "记得我", "你还记得",
+              "我是谁", "我叫什么", "谢谢", "好的", "行吧", "嗯嗯")
+
+
+def _mode_of(text: str) -> str:
+    """study / chitchat —— 极轻量判断，不调模型。"""
+    t = (text or "").strip()
+    if len(t) <= 6:
+        return "chitchat"
+    if any(k in t for k in _CHIT_CHAT):
+        return "chitchat"
+    if t.endswith(("？", "?")) and len(t) > 10:
+        return "study"
+    return "study"
+
+
+_MODE_SUFFIX = {
+    ("先生", "chitchat"): (
+        "【当前场景：闲聊】User 在闲聊，不要在此时逼他做题、不要摆出提问架势。"
+        "先像人一样回一句（可以短到 10 个字），然后**用一个很轻的反问接住他刚才那句话里的某个词**，"
+        "让对话有个自然的下一句，但不要成为考试。总长 ≤40 字。"),
+    ("同伴", "chitchat"): (
+        "【当前场景：闲聊】User 在闲聊。回一句人话，然后**自曝一件你自己的小事**"
+        "（刚发生的、具体的，比如你刚也困得看不进去），不要说教、不要提问、不要给建议。总长 ≤40 字。"),
+    ("恋人", "chitchat"): (
+        "【当前场景：闲聊】User 在闲聊。把这句话接在你们之间的事情上（约定/习惯/他上次说过的话），"
+        "不要说「我可以帮你」这类客服话，不要提问考试。总长 ≤40 字。"),
+}
+
+
+def _apply_mode(msgs):
+    """给 system 消息追加场景后缀（幂等）。"""
+    if not msgs:
+        return msgs
+    last_user = ""
+    for m in reversed(msgs):
+        if m.get("role") == "user":
+            last_user = m.get("content") or ""
+            break
+    mode = _mode_of(last_user)
+    if mode != "chitchat":
+        return msgs
+    for m in msgs:
+        if m.get("role") != "system":
+            continue
+        c = m.get("content") or ""
+        if "【当前场景：" in c:
+            return msgs
+        who = "先生" if "「先生」" in c else ("同伴" if "同桌" in c else ("恋人" if "恋人" in c else ""))
+        suf = _MODE_SUFFIX.get((who, "chitchat"))
+        if suf:
+            m["content"] = c + chr(10) + suf
+        return msgs
+    return msgs
+
+
 @app.post("/api/chat")
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
     msgs = [m.model_dump() for m in req.messages]
+    msgs = _apply_mode(msgs)
 
     async def gen():
         async for piece in chat_stream(msgs, req.model or "zhida-thinking-1p5",
