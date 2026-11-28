@@ -249,7 +249,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .quote .q-author{font-size:11px;color:var(--p1);padding:6px 12px 0;font-weight:600}
 .q-demo{font-size:9px;color:var(--amber);border:1px solid var(--amber);
   border-radius:4px;padding:1px 4px;margin-left:5px}
-.sb-expand{padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+.sb-expand{min-height:36px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);
   background:transparent;color:var(--p1);font-size:10.5px;cursor:pointer;font-family:inherit}
 .sb-expand:hover{border-color:var(--p1)}
 .source-drawer{display:none;margin:6px 12px 0;padding:14px;border-radius:12px;
@@ -600,7 +600,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 皮肤选择器：点击弹出网格 */
 /* 吉祥物 · 小狐狸向导 */
 /* ===== 演示控制台：8 张体验卡 ===== */
-.console-btn{padding:7px 14px;border-radius:999px;border:1px solid var(--p2);
+.console-btn{min-height:36px;padding:7px 14px;border-radius:999px;border:1px solid var(--p2);
   background:color-mix(in srgb,var(--p2) 10%,var(--panel));color:var(--p2);
   font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
 .console-btn:hover{background:color-mix(in srgb,var(--p2) 20%,var(--panel))}
@@ -698,7 +698,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   width:200px;height:2px;background:var(--line);border-radius:2px;overflow:hidden}
 .sp-progress i{display:block;height:100%;width:0;background:var(--p1);
   transition:width .5s ease}
-.sp-skip{position:absolute;bottom:24px;right:28px;background:none;border:none;
+.sp-skip{min-height:36px;padding:0 10px;position:absolute;bottom:24px;right:28px;background:none;border:none;
   color:var(--faint);font-size:11px;cursor:pointer;font-family:inherit}
 .sp-skip:hover{color:var(--text)}
 @media (max-width:820px){
@@ -748,7 +748,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 
 /* 系统状态（技术透明度） */
-.sys-dot{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
+.sys-dot{min-height:36px;min-width:36px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
   background:var(--panel-strong);cursor:pointer;display:flex;align-items:center;
   justify-content:center;padding:0;margin-right:8px;transition:.2s}
 .sys-dot:hover{border-color:var(--p1);transform:scale(1.08)}
@@ -1933,10 +1933,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <h3>知识图谱</h3>
       <button class="km-exp-btn" id="btnStarMap" style="width:100%;margin-bottom:8px"
         title="打开全屏可交互认知星图">✧ 打开认知星图（可交互）</button>
-      <button class="km-exp-btn" id="btnCard" style="width:100%;margin-bottom:8px"
-        title="把你的认知状态生成一张可分享的名片">◈ 生成我的认知名片</button>
-      <button class="km-exp-btn" id="btnArch" style="width:100%;margin-bottom:8px"
-        title="把你的知乎收藏夹铺成时间长河，看兴趣怎么漂移">⌛ 收藏夹考古</button>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="km-exp-btn" id="btnCard" style="flex:1;min-width:0"
+          title="把你的认知状态生成一张可分享的名片">◈ 认知名片</button>
+        <button class="km-exp-btn" id="btnArch" style="flex:1;min-width:0"
+          title="把你的知乎收藏夹铺成时间长河">⌛ 收藏夹考古</button>
+      </div>
       <div class="mm-entry" id="mmEntry">
         <button class="mm-btn" id="mmBtnArticle">
           <span class="mm-ico">🧠</span>
@@ -2823,7 +2825,7 @@ async function showRescue(bubble, gap, answer){
 
 // ===== 演示控制台：8 个体验一张地图（Frigade checklist 完整形态）=====
 const DEMO_CARDS = [
-  {n:'01',title:'开场四幕',desc:'47 篇收藏落下 → 塌缩成一个问题 → 三条路径裂变。4.5 秒讲清产品是什么。',meta:'⚡ 零等待',act:()=>{ closeDemoConsole(); showSplashAgain(); }},
+  {n:'01',title:'开场四幕',desc:'一堆收藏落下 → 塌缩成一个问题 → 三条路径裂变。4.5 秒讲清产品是什么。',meta:'⚡ 零等待',act:()=>{ closeDemoConsole(); showSplashAgain(); }},
   {n:'02',title:'三个人格',desc:'先生拆前提 / 同伴共读找茬 / 恋人记得你卡在哪——三种教学机制，不是语气。',meta:'需一次判卷',act:()=>{ closeDemoConsole(); setPersona('先生'); }},
   {n:'03',title:'沉浸流 9 屏',desc:'把你的知乎收藏夹变成一部认知纪录片：镜子→跃迁→洞察→它记得你→回知乎。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); openImmersion(); }},
   {n:'04',title:'认知星图',desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在多个领域出现，说明你会迁移。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); openStarMap(); }},
