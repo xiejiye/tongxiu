@@ -377,12 +377,37 @@ async def chat(req: ChatReq):
                                        req.backend or "auto"):
             _buf.append(piece)
             yield piece
+        _full = "".join(_buf)
         if _is_lover:
             try:
-                raw = "".join(_buf).replace("data: ", "").replace(chr(10), " ")
-                _save_ritual(raw)
+                _save_ritual(_full.replace(chr(10), " "))
             except Exception:
                 pass
+        # ★ 模型发挥 + 程序兜底（获奖作品的通用分工，见 work/award_audit.md）
+        #   30 轮漂移实测：先生在长对话里会整轮不提问（0/4），同伴会整轮不自曝。
+        #   prompt 约束只能降低概率，兜底必须由程序保证 —— 但只在缺失时补，
+        #   不覆盖模型已经写好的内容，避免变成模板。
+        try:
+            _sys_all = " ".join((m.get("content") or "") for m in msgs
+                                if m.get("role") == "system")
+            import random as _rnd
+            if "先生" in _sys_all and "？" not in _full and "?" not in _full:
+                # 变体池：同一句重复出现会被一眼看穿是模板
+                yield _rnd.choice([
+                    "——那你自己是怎么判断的？",
+                    "——这一步，你凭什么觉得它对？",
+                    "——反过来问一句：要是它不成立呢？",
+                ])
+            elif "同桌" in _sys_all or "阿修" in _sys_all:
+                _self = ("我也", "咱", "我这", "我刚", "我这儿", "我上次", "我昨天")
+                if not any(k in _full for k in _self):
+                    yield _rnd.choice([
+                        "（我这边也在啃同一段，刚看走神了一会儿。）",
+                        "（说个我自己的：这一段我第一遍读过去，完全没串起来。）",
+                        "（我也在补这块，昨天还在同一个地方卡着。）",
+                    ])
+        except Exception:
+            pass
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 
