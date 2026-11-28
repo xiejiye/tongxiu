@@ -5777,12 +5777,12 @@ async function main(){
   // ★ 没有真实收藏时间就别编天数（导入的收藏只带标题/链接）
   const body1 = _daysKnown
     ? await aiSay(
-        `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
+        `你的<b>知乎收藏夹</b>里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
         `最早的一篇，是 <b style="color:var(--amber)">${_oldestDays} 天前</b>收的。<br><br>` +
         '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
         `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700)
     : await aiSay(
-        `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br><br>` +
+        `你的<b>知乎收藏夹</b>里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br><br>` +
         '<span style="color:var(--dim)">每一篇都是你当时觉得「这个有用，等有空再看」。<br>' +
         '收藏的那一刻你其实想读懂它——后来读了几篇？</span>', 700);
   // ★ 评委视角（2026-11-28）：原来这里 7 行产品介绍，挡住了一切动作。
