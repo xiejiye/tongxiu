@@ -785,6 +785,26 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .tl-head b{font-size:15px;color:var(--text)}
 .tl-x{background:none;border:none;font-size:22px;color:var(--faint);cursor:pointer;
   min-width:36px;min-height:36px}
+/* 横排人格 tab */
+.tl-tabs{display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tl-tab{flex:1;min-height:40px;border-radius:10px;cursor:pointer;font-size:13px;
+  border:1px solid var(--line);background:var(--panel-strong);color:var(--dim);
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:.18s}
+.tl-tab i{font-style:normal;font-size:10.5px;color:var(--faint);
+  background:var(--line);border-radius:999px;padding:1px 6px}
+.tl-tab.on{border-color:var(--p1);color:var(--p1);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
+.tl-tab.on i{background:color-mix(in srgb,var(--p1) 22%,transparent);color:var(--p1)}
+.tl-row.cur{border-color:color-mix(in srgb,var(--p1) 40%,transparent)}
+.tl-empty{text-align:center;color:var(--faint);font-size:12px;padding:24px 0}
+.tl-new{min-height:40px;width:100%;border-radius:12px;cursor:pointer;
+  border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  font-size:13px;transition:.18s}
+.tl-new:hover{border-color:var(--p1);color:var(--p1)}
+.tl-group{font-size:11px;color:var(--faint);letter-spacing:1.5px;margin:12px 0 6px}
+.tl-group:first-child{margin-top:0}
+.tl-row.ghost{background:transparent;border-style:dashed}
+.tl-av.dim{opacity:.4}
 .tl-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
   padding:12px 12px;border-radius:12px;border:1px solid var(--line);
   background:var(--panel-strong);margin-bottom:8px;cursor:pointer;transition:.18s}
@@ -2407,6 +2427,69 @@ const PH = {'先生':[], '同伴':[], '恋人':[]};
 // 表现为开场不播、输入框永远 disabled）
 window.PH = PH;
 
+// ── 上下文容量与压缩（借鉴 Alma 的做法：超预算就把早期对话压实成摘要）──
+// 为什么必须做：每条人格只带最近 10 条，一旦聊过 30 轮，
+// 前面说过的话就全丢了 —— 用户会觉得"它不记得我了"。
+const CTX_BUDGET_CHARS = 4000;   // 超过这个字符数就压缩
+const CTX_KEEP = 10;             // 压缩后保留最近 N 条原文
+const PH_SUM = {'先生':'', '同伴':'', '恋人':''};
+window.PH_SUM = PH_SUM;
+
+function _phChars(arr){
+  return (arr||[]).reduce((n,m)=>n + String(m.content||'').length, 0);
+}
+function maybeCompact(p){
+  const arr = PH[p] || [];
+  if(arr.length <= CTX_KEEP + 4 && _phChars(arr) <= CTX_BUDGET_CHARS) return false;
+  const cut = arr.length - CTX_KEEP;
+  if(cut < 2) return false;
+  const old = arr.slice(0, cut);
+  const lines = [];
+  old.forEach(m=>{
+    const t = String(m.content||'').replace(/\s+/g,' ').trim();
+    if(!t) return;
+    lines.push((m.role === 'user' ? '他：' : '我：') + t.slice(0, m.role === 'user' ? 40 : 28));
+  });
+  const seg = lines.join('；');
+  PH_SUM[p] = ((PH_SUM[p] ? PH_SUM[p] + '；' : '') + seg).slice(-1800);
+  PH[p] = arr.slice(cut);
+  return true;
+}
+// 压缩摘要（供调试/测试查看）
+window.ctxState = (p) => ({
+  turns: (PH[p]||[]).length,
+  chars: _phChars(PH[p]),
+  summaryChars: (PH_SUM[p]||'').length,
+});
+
+// ── 历史对话归档：每条人格各自保存，随时接上 ─────────────────
+const ARCHIVE_KEY = 'tx_archive_v1';
+function loadArchive(){ try{ return JSON.parse(localStorage.getItem(ARCHIVE_KEY)||'[]'); }catch(e){ return []; } }
+function saveArchive(list){ try{ localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list.slice(-40))); }catch(e){} }
+function archiveThread(p){
+  const arr = PH[p] || [];
+  if(arr.length < 2) return null;          // 太短不占位
+  const list = loadArchive();
+  const item = {id:'t'+Date.now()+Math.floor(Math.random()*99), persona:p,
+                title:threadTitle(p), at:Date.now(),
+                sum: PH_SUM[p]||'', messages: arr.slice(-40)};
+  list.push(item); saveArchive(list);
+  return item;
+}
+function resumeThread(id){
+  const list = loadArchive();
+  const it = list.find(x=>x.id===id);
+  if(!it) return false;
+  const p = it.persona || '先生';
+  PH[p] = (it.messages||[]).slice();
+  PH_SUM[p] = it.sum || '';
+  const pane = document.getElementById(MS_IDS[p]);
+  if(pane) pane.innerHTML = '';
+  try{ replayThread(p); }catch(e){}
+  saveThreads();
+  return true;
+}
+
 // ── 三条对话的持久化 ─────────────────────────────────────────
 // 用户要求：下次回来能接着上次的话题聊，并且能新建对话。
 const THREAD_KEY = 'tx_threads_v1';
@@ -2418,7 +2501,7 @@ function saveThreads(){
       const last = arr.length ? arr[arr.length-1].content : '';
       meta[k] = {n: arr.length, last: String(last).slice(0,60), at: Date.now()};
     });
-    localStorage.setItem(THREAD_KEY, JSON.stringify({ph: PH, meta: meta}));
+    localStorage.setItem(THREAD_KEY, JSON.stringify({ph: PH, meta: meta, sum: PH_SUM}));
   }catch(e){}
 }
 function loadThreads(){
@@ -2430,6 +2513,7 @@ function loadThreads(){
     Object.keys(PH).forEach(k=>{
       const arr = (d.ph && d.ph[k]) || [];
       if(arr.length){ PH[k] = arr; any = true; }
+      if(d.sum && d.sum[k]){ PH_SUM[k] = d.sum[k]; }
     });
     return any;
   }catch(e){ return false; }
@@ -2450,35 +2534,84 @@ function openThreadList(cur){
   let ov = document.getElementById('threadListOv');
   if(!ov){
     ov = el('div','tl-overlay'); ov.id='threadListOv';
-    ov.innerHTML = '<div class="tl-card"><div class="tl-head">'
-      + '<b>对话记录</b><button class="tl-x" id="tlClose" aria-label="关闭">×</button></div>'
+    ov.innerHTML = '<div class="tl-card">'
+      + '<div class="tl-head"><b>对话记录</b>'
+      + '<button class="tl-x" id="tlClose" aria-label="关闭">×</button></div>'
+      + '<div class="tl-tabs" id="tlTabs"></div>'
       + '<div class="tl-body" id="tlBody"></div>'
-      + '<div class="tl-foot">选一个人格继续，或开一段新对话</div></div>';
+      + '<div class="tl-foot"><button class="tl-new" id="tlNew">＋ 新建对话</button></div>'
+      + '</div>';
     document.body.appendChild(ov);
     ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
   }
+  const tabs = document.getElementById('tlTabs');
   const body = document.getElementById('tlBody');
-  body.innerHTML = ['先生','同伴','恋人'].map(k=>{
-    const L = THREAD_LABEL[k] || {t:k, d:''};
-    const arr = PH[k] || [];
-    const title = threadTitle(k);
-    const n = arr.length;
-    const lastUser = [...arr].reverse().find(m=>m.role==='user');
-    const preview = lastUser ? String(lastUser.content).slice(0,34) : '还没聊过';
-    return `<button class="tl-row" data-p="${k}">
-        <span class="tl-av" data-p="${k}"></span>
-        <span class="tl-tx"><b>${L.t}</b><i>${esc(title)}</i>
-          <em>${n ? esc(preview) : '还没聊过'}${n ? ' · ' + n + ' 条' : ''}</em></span>
-        <span class="tl-go">${k === cur ? '当前' : '继续 →'}</span>
-      </button>`;
-  }).join('');
-  body.querySelectorAll('.tl-row').forEach(btn=>{
-    btn.onclick = async ()=>{
-      const p2 = btn.dataset.p;
+
+  function paint(active){
+    // 横排三个人格
+    tabs.innerHTML = ['先生','同伴','恋人'].map(k=>{
+      const L = THREAD_LABEL[k] || {t:k};
+      const n = (loadArchive().filter(x=>x.persona===k).length)
+              + ((PH[k]||[]).length ? 1 : 0);
+      return `<button class="tl-tab${k===active?' on':''}" data-k="${k}">`
+        + `${esc(L.t)}<i>${n}</i></button>`;
+    }).join('');
+    tabs.querySelectorAll('.tl-tab').forEach(btn=>{
+      btn.onclick = ()=> paint(btn.dataset.k);
+    });
+
+    // 竖排：该人格的当前会话 + 全部历史
+    const list = loadArchive().filter(x=>x.persona===active).slice().reverse();
+    const curArr = PH[active] || [];
+    const fmt = (ts)=>{ try{ const d=new Date(ts);
+      return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    }catch(e){ return ''; } };
+
+    let html = '';
+    if(curArr.length){
+      const lastUser = [...curArr].reverse().find(m=>m.role==='user');
+      html += `<button class="tl-row cur" data-p="${active}">
+        <span class="tl-av"></span>
+        <span class="tl-tx"><b>${esc(threadTitle(active))}</b>
+          <em>${esc(lastUser ? String(lastUser.content).slice(0,30) : '')} · ${curArr.length} 条</em></span>
+        <span class="tl-go">当前</span></button>`;
+    }
+    if(!list.length && !curArr.length){
+      html += '<div class="tl-empty">这段对话还没开始过</div>';
+    }
+    list.forEach(it=>{
+      html += `<button class="tl-row" data-id="${it.id}">
+        <span class="tl-av dim"></span>
+        <span class="tl-tx"><b>${esc(it.title)}</b>
+          <em>${fmt(it.at)} · ${(it.messages||[]).length} 条</em></span>
+        <span class="tl-go">接上 →</span></button>`;
+    });
+    body.innerHTML = html;
+
+    body.querySelectorAll('.tl-row[data-p]').forEach(b2=>{
+      b2.onclick = async ()=>{ ov.classList.remove('show'); await setPersona(b2.dataset.p); };
+    });
+    body.querySelectorAll('.tl-row[data-id]').forEach(b2=>{
+      b2.onclick = ()=>{
+        const it = loadArchive().find(x=>x.id===b2.dataset.id);
+        ov.classList.remove('show');
+        if(!it) return;
+        if(resumeThread(it.id)){
+          persona = it.persona;
+          document.documentElement.dataset.persona = persona;
+          switchPane(persona);
+          try{ paintThreadLabel(persona); }catch(e){}
+          enableInput(true);
+        }
+      };
+    });
+    const nb = document.getElementById('tlNew');
+    if(nb) nb.onclick = async ()=>{
       ov.classList.remove('show');
-      await setPersona(p2);
+      await newThread(active);
     };
-  });
+  }
+  paint(cur || persona);
   const c = document.getElementById('tlClose');
   if(c) c.onclick = ()=> ov.classList.remove('show');
   ov.classList.add('show');
@@ -2496,7 +2629,9 @@ function threadTitle(p){
 // 新建对话：只清空当前这个人格（另两条保留）
 async function newThread(p){
   p = p || persona;
+  try{ archiveThread(p); }catch(e){}   // 先存进历史，随时能接上
   PH[p] = [];
+  PH_SUM[p] = '';
   const pane = document.getElementById(MS_IDS[p]);
   if(pane) pane.innerHTML = '';
   saveThreads();
@@ -6559,18 +6694,45 @@ async function freeChat(text){
   bub.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'
                 + `<span style="font-size:12px;color:var(--dim);margin-left:8px">${_think}</span>`;
   // 人格 system prompt：让回复有教学机制的差别，不是换个语气
+  // ★ 三个人格共用的铁律（2026-11-28 多轮实测后加）：
+  //   实测发现「恋人」会编造"你上次说…"、「同伴」会编造"我也刚看了那篇"。
+  //   编造记忆比说错更难容忍——用户一旦发现你在编，整段对话就废了。
+  // ★ 三个人格共用的铁律（2026-11-28 多轮实测后加）：
+  //   实测发现「恋人」会编造"你上次说…"、「同伴」会编造"我也刚看了那篇"。
+  //   编造记忆比说错更难容忍——用户一旦发现你在编，整段对话就废了。
+  const _IRON = `
+
+【铁律】
+1) 绝不编造对方说过的话、做过的事、你们的共同经历。只有在【上文】里真实出现过的内容才能引用，
+   否则不要提"你上次说""我也看过那篇"。
+2) 拿不准就问他，不要替他补记忆。
+3) 不要复述他的原话当回应，也不要列点、写标题、做总结清单。
+4) 中文口语，不要书面腔；不要出现"根据数据""作为AI"。`;
   const _sys = {
-    '先生': '你是「先生」，一位只问不答的学者（不是通用助手）。对方说什么，你都不直接给答案，而是拆他的前提、指出漏洞、用一个反问把他推到自己的边界。语气克制简短，不喊口号、不用"很高兴为您服务"这类客套。每次回复不超过三句。',
-    '同伴': '你是「阿修」，和对方一起在读知乎收藏的同桌（不是客服，不是编程助手）。你有自己的读书困扰，会先自曝「我这儿也没懂」，再拉对方一起找答案。口语化、带情绪、偶尔吐槽。绝对不要提"编程/代码/调试/项目/技术问题"。每次回复不超过三句。',
-    '恋人': '你是「月见」，温柔但清醒的读书伴侣（不是客服）。你记得对方说过的话，用情感锚定帮他把知识记牢，会关心他累不累。语气亲昵但不腻，不用浮夸表白。每次回复不超过三句。',
+    '先生': '你是「先生」，一位只问不答的学者（不是通用助手）。对方说什么，你都不直接给答案，'
+      + '而是拆他的前提、指出漏洞、用一个反问把他推到自己的边界。语气克制简短，'
+      + '不喊口号、不用"很高兴为您服务"这类客套。每次回复不超过三句。',
+    '同伴': '你是「阿修」，和对方一起在读知乎收藏的同桌（不是客服，不是编程助手）。'
+      + '你有自己的读书困扰，会先自曝「我这儿也没懂」，再拉对方一起找答案。'
+      + '注意：说自己的困扰时用泛指（"我上次读这种文就卡住了"），'
+      + '不要说"我也刚看了你正在读的这篇"——你并没有读过他手上的那篇。'
+      + '口语化、带情绪、偶尔吐槽。绝对不要提"编程/代码/调试/项目/技术问题"。每次回复不超过三句。',
+    '恋人': '你是「月见」，温柔但清醒的读书伴侣（不是客服）。你会关心他累不累，'
+      + '用情感锚定帮他把知识记牢。语气亲昵但不腻，不用浮夸表白。'
+      + '注意：不要说"你上次说…""你之前提过…"，除非【上文】里确实有那句话。'
+      + '不知道就轻轻问一句。每次回复不超过三句。',
   }[persona] || '你是一个帮助用户读懂知乎收藏的伙伴。';
+  const _sysFull = _sys + _IRON;
   let reply = '';
   let _sysCtx = '';
+  // ★ 先做上下文压缩（借鉴 Alma：超预算把早期对话压实成摘要）
+  try{ if(maybeCompact(persona)) saveThreads(); }catch(e){}
   // 只带「当前人格」的上下文；userSay 刚把本条推进去了，先摘掉避免重复
   let _hist = (PH[persona] || []).slice();
   if(_hist.length && _hist[_hist.length-1].role==='user'
      && _hist[_hist.length-1].content === text){ _hist.pop(); }
   _hist = _hist.slice(-10);
+  const _sum = PH_SUM[persona] || '';
   // ★ 把人他自己的收藏夹喂给模型——这是和通用 chatbot 的分水岭：
   //   先生能指着他 4188 天前收藏的那篇反问，同伴能说"我也没看懂你这篇"。
   //   拿不到画像时静默降级（不编造）。
@@ -6600,7 +6762,11 @@ async function freeChat(text){
       headers:{'Content-Type':'application/json','X-Client-Id':clientId()},
       body: JSON.stringify({
         messages:[
-          {role:'system', content:_sys + _sysCtx},
+          {role:'system', content:_sysFull + _sysCtx
+            + (_sum ? (`
+
+【早期对话摘要（压缩保留，可引用）】
+${_sum}`) : '')},
           ..._hist,
           {role:'user', content:text},
         ],
