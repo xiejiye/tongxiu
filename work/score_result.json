@@ -44,14 +44,14 @@
    "name": "闭环回写知乎",
    "weight": 10,
    "ok": true,
-   "evidence": "生成 508 字可发布回答"
+   "evidence": "生成 529 字可发布回答"
   },
   {
    "dim": "场景",
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 180字 / 有失调=True"
+   "evidence": "insight 172字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -93,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 14720.0KB / 2661 用户"
+   "evidence": "SQLite 15328.0KB / 2872 用户"
   },
   {
    "dim": "完成",
@@ -107,7 +107,7 @@
    "name": "圆角统一",
    "weight": 4,
    "ok": true,
-   "evidence": "4 种主体圆角（人格圆角另计，是设计意图）"
+   "evidence": "5 种主体圆角（人格圆角另计，是设计意图）"
   },
   {
    "dim": "设计",

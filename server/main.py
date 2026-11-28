@@ -394,7 +394,7 @@ async def chat(req: ChatReq):
             if "先生" in _sys_all and "？" not in _full and "?" not in _full:
                 # 变体池：同一句重复出现会被一眼看穿是模板
                 yield _rnd.choice([
-                    "——那你自己是怎么判断的？",
+                    "——那这个说法依赖什么前提？",
                     "——这一步，你凭什么觉得它对？",
                     "——反过来问一句：要是它不成立呢？",
                 ])
@@ -921,9 +921,13 @@ async def demo_seed(body: Dict = None):
     #   （沉浸流冷启动自动填 / 演示控制台），真实收藏夹就被 5 条演示数据顶掉，
     #   画像条从 197 篇变 5 篇 —— 用户自己的数据被系统悄悄替换，极严重。
     #   现在：已有真实收藏时不覆盖；需要强制重置时传 force=true。
+    #   ★ 2026-11-29 补：只保护「用户真实导入」的数据。
+    #   演示用的 profile 切换（study→market）本身就要覆盖演示数据，
+    #   否则「同一个产品、不同收藏夹、不同剖面」这个演示动作会失效。
     _has_real = bool(SESSION.get("real_favorites") or [])
+    _from_user = bool(SESSION.get("fav_from_user"))
     _force = bool((body or {}).get("force"))
-    if _has_real and not _force:
+    if _has_real and _from_user and not _force:
         SESSION["learned"] = SESSION.get("learned") or []
     else:
         SESSION["real_favorites"] = [
@@ -2557,6 +2561,7 @@ async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", sta
         # 把真实收藏注入产品流程（第一篇自动成为当前文章候选）
         if favorites:
             SESSION["real_favorites"] = favorites
+            SESSION["fav_from_user"] = True   # 用户真实导入，seed 不得覆盖
             SESSION["real_user"] = profile
 
         return {
@@ -2721,6 +2726,7 @@ async def zhihu_import_favorites(body: Dict):
         return {"ok": False, "error": "没有解析出任何有效条目", "count": 0}
 
     SESSION["real_favorites"] = clean
+    SESSION["fav_from_user"] = True   # 用户真实导入（主路径），seed 不得覆盖
     SESSION["real_user"] = body.get("user") or {
         "name": "知乎用户", "headline": f"导入 {len(clean)} 篇收藏"}
     # 清掉基于旧数据的缓存，避免拿演示数据的洞察冒充真实
