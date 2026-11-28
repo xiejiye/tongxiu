@@ -6197,11 +6197,66 @@ async function startHotFlow(){
     startFavFlow(meta);
   }
 }
+// ── 热榜：先介绍「这是什么」，再问读者想怎么用 ────────────────
+// ★ 2026-11-28 用户明确要求：
+//   「问一篇知乎热榜，能思考30秒，还没有给我介绍这篇热榜讲了什么就开始问我，
+//    这个学习的权利要给读者而不是逼着读者什么都学」
+//   改法：① 立刻给出这条在争什么（快链 ~5s，不再 30s）
+//         ② 由读者决定：带我读懂 / 简单说说 / 来辩一场
+//         ③ 只有他选了，才去跑重的拆解
 async function hotPicked(item){
+  CUR_TOPIC = {title: item.title, content: item.title};
+  const mmName2 = document.getElementById('mmArtName');
+  if(mmName2) mmName2.textContent = item.title;
+
+  // ① 先给「这条是什么」——不等模型，标题本身就是问题
+  const b0 = await aiSay(
+    `这一条：<b>《${esc(item.title)}》</b>`
+    + (item.hot ? `<br><span style="font-size:12px;color:var(--amber)">🔥 ${esc(item.hot)}</span>` : ''),
+    400);
+
+  // ② 快链简介：5 秒内说清在争什么
+  let brief = null;
+  const lb = await aiSay(
+    '<span class="typing"><i></i><i></i><i></i></span>'
+    + '<span style="font-size:12px;color:var(--dim);margin-left:6px">先帮你弄清这条在争什么…</span>', 300);
+  try{
+    brief = await api('/api/zhihu/brief', {method:'POST', body: JSON.stringify({title:item.title, hot:item.hot||''})});
+    const _bub = lb.querySelector('.bubble');
+    if(_bub){
+      _bub.innerHTML = `<b>这条在争什么：</b>${esc(brief.what||'')}`
+        + (brief.why ? `<br><span style="color:var(--dim)"><b>为什么值得关心：</b>${esc(brief.why)}</span>` : '')
+        + ((brief.angles||[]).length
+            ? `<br><span style="font-size:12px;color:var(--p1)">可深挖的角度：${esc((brief.angles||[]).join(' · '))}</span>`
+            : '');
+    }
+  }catch(e){
+    lb.querySelector('.bubble').textContent = '这条的简介没取到——不影响，你想怎么看它都行。';
+  }
+
+  // ③ 把选择权交给读者
+  const askB = await aiSay(
+    '接下来你想怎么用它？<br><span style="font-size:12px;color:var(--dim)">你说了算——不想深入也完全可以。</span>', 350);
+  const box = el('div','opts');
+  const mk = (num, title, sub, fn)=>{
+    const o = el('button','opt');
+    o.innerHTML = `<span class="num">${num}</span><span><b>${title}</b><br>`
+      + `<span style="font-size:11.5px;color:var(--dim)">${sub}</span></span>`;
+    o.onclick = fn; box.appendChild(o);
+  };
+  mk('1','带我读懂这件事','讲清来龙去脉，再考我两句——我确实想搞懂',
+     ()=> hotDeepDive(item, 'learn'));
+  mk('2','简单说说就行','只给我结论和几个角度，别考我',
+     ()=> hotDeepDive(item, 'quick'));
+  mk('3','来辩一场','让我选边站，你追问我的依据',
+     ()=> hotDeepDive(item, 'debate'));
+  askB.appendChild(box);
+}
+
+async function hotDeepDive(item, mode){
   CUR_TOPIC = {title:item.title, content:(item.detail||item.excerpt||item.title)};
   const mmName2 = document.getElementById('mmArtName');
   if(mmName2) mmName2.textContent = item.title;
-  await aiSay(`好，这一条：<b>《${esc(item.title)}》</b>`,600);
   const loading = await aiSay('<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在搜索全网观点并拆解立场（约 30 秒）…</span>',500);
   try{
     const d = await api('/api/zhihu/breakdown',{method:'POST',body:JSON.stringify({title:item.title,backend})});
@@ -6220,6 +6275,17 @@ async function hotPicked(item){
       b2.appendChild(q);
     });
     hideBoard(); showInterrupt(false);
+
+    // ★ 按读者选择分流（他选什么就做什么，不替他决定）
+    if(mode === 'quick'){
+      await aiSay(
+        '以上就是这条的大致情况和几种立场。<br>'
+        + '<span style="color:var(--dim)">你只是想了解一下，那到这儿就够了——'
+        + '想深入的时候，再点「带我读懂」或「来辩一场」。</span>', 500);
+      stage = 'idle';
+      return;
+    }
+
     const b3 = await aiSay(`现在，轮到你：<br><b>${esc(d.question||'你支持哪边？')}</b>`,900);
     const opts = el('div','opts');
     (d.stances||[]).forEach((st,i)=>{

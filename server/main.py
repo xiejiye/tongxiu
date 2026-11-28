@@ -2099,6 +2099,53 @@ async def set_persona(body: Dict):
 import time as _time
 _CACHE: Dict = {}
 
+@app.post("/api/zhihu/brief")
+async def zhihu_brief(body: Dict):
+    """热榜条目的「先讲这是什么」——2~4 秒出，不逼用户等 30 秒。
+
+    用户明确要求：不能还没介绍就开始提问，学习的权利要给读者。
+    所以进入一条热榜时，先给「这条在争什么 / 为什么值得看 / 有哪几个角度」，
+    再问他要不要深入学、简单听、还是辩一场。
+    """
+    title = (body.get("title") or "").strip()
+    if not title:
+        return {"ok": False, "error": "缺少标题"}
+    import json as _json
+    prompt = (
+        "下面是知乎热榜的一条问题标题。请用中文回答，只输出 JSON，不要解释。"
+        + chr(10) + "格式：{\"what\": \"...\", \"why\": \"...\", \"angles\": [\"...\", \"...\"]}"
+        + chr(10) + "要求："
+        + chr(10) + "what：一句话（30~50字）说清这条到底在争什么，不要复述标题。"
+        + chr(10) + "why：一句话（25~40字）说明普通人为什么值得关心。"
+        + chr(10) + "angles：2~3 个可深挖的角度，每个 8~14 字。"
+        + chr(10) + chr(10) + "标题：" + title
+    )
+    try:
+        import budget as _b
+        text = await _b.call(
+            [{"role": "system", "content": "你擅长把复杂议题一句话说清。"},
+             {"role": "user", "content": prompt}],
+            task="hot_brief", requested="free", max_tokens=420)
+        d = {}
+        try:
+            import re as _re
+            m = _re.search(r"\{.*\}", text or "", _re.S)
+            d = _json.loads(m.group(0)) if m else {}
+        except Exception:
+            d = {}
+        what = (d.get("what") or "").strip()
+        why = (d.get("why") or "").strip()
+        angles = [str(x).strip() for x in (d.get("angles") or []) if str(x).strip()][:3]
+        if not what:
+            # 兜底：不假装成功，但也不让用户空等
+            what = "这条在讨论：" + title[:60]
+        return {"ok": True, "what": what, "why": why, "angles": angles,
+                "hot": body.get("hot") or "", "title": title}
+    except Exception as e:
+        return {"ok": True, "what": "这条在讨论：" + title[:60], "why": "",
+                "angles": [], "degraded": str(e)[:80], "title": title}
+
+
 @app.post("/api/zhihu/breakdown")
 async def breakdown(body: Dict):
     """热榜话题拆解：真实搜索 + AI 提炼对立观点（知乎生态闭环）"""
