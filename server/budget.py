@@ -254,6 +254,8 @@ def stats() -> Dict:
     # 排障字段：空内容次数 + 当前链路（模型挂了好定位）
     d.setdefault("empty_content", 0)
     d["free_model"] = FREE_MODEL
+    d["kanshan_quota_left"] = _kanshan_quota_left()
+    d["kanshan_daily_cap"] = KANSHAN_DAILY_CAP
     d["free_chain"] = FREE_CHAIN
     # MiniMax 的真实状态（token 还剩多久、熔断与否、出了多少力）
     try:
@@ -399,7 +401,36 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
 # 但实测看山比免费链慢 1.4 倍（74s vs 52s），所以**不做默认首选**，
 # 只在「用户已经决定深入」的场景（L3/L4）用它 —— 那时他愿意等，也更在乎质量。
 # 分层策略在 engine.depth_read 里按 layer 决定，这里只保留显式请求。
-KANSHAN_PREFERRED_TASKS: set = set()
+# ★ 分级策略（2026-11-28 恢复）：看山 = 比赛资源，用在"用户愿意等、也更在乎质量"的环节。
+#   实测看山 9.2s 返回、质量明显优于免费 flash 模型。但积分有限，必须设上限。
+#   高价值任务走看山；日常判卷/轻问答继续免费，失败自动回落。
+KANSHAN_PREFERRED_TASKS: set = {
+    "depth_read",        # 深读精讲 —— 用户愿意等，最吃模型质量
+    "insight_chain",     # 认知链洞察 —— 跨文章连接，评委核心看点
+    "fav_chain",         # 冷启动收藏夹洞察链（engine.favorites_chain 的真实 task 名）
+    "extensions",        # 更高维度延伸解读 —— "颅内高潮"那一层
+    "insight_gaps",      # 认知缺口诊断
+    "judge_heavy",       # 重档判卷（不是轻/中档）
+}
+
+# 每日看山配额：超过后自动回落免费（防演示当天烧光积分）
+KANSHAN_DAILY_CAP = int(os.environ.get("TX_KANSHAN_CAP", "120"))
+_kanshan_day = {"date": "", "used": 0}
+
+
+def _kanshan_quota_left() -> int:
+    """今天还能用几次看山。跨天自动重置。"""
+    today = time.strftime("%Y-%m-%d")
+    with _lock:
+        if _kanshan_day["date"] != today:
+            _kanshan_day["date"] = today
+            _kanshan_day["used"] = 0
+        return KANSHAN_DAILY_CAP - _kanshan_day["used"]
+
+
+def _kanshan_quota_use() -> None:
+    with _lock:
+        _kanshan_day["used"] += 1
 
 
 def resolve_model(task: str, requested: str = "auto") -> tuple:
@@ -417,7 +448,8 @@ def resolve_model(task: str, requested: str = "auto") -> tuple:
         return "openai", FREE_MODEL
     if requested == "minimax":
         return "minimax", "minimax-fast"
-    if requested in ("auto", None) and task in KANSHAN_PREFERRED_TASKS and _kanshan_ok():
+    if (requested in ("auto", None) and task in KANSHAN_PREFERRED_TASKS
+            and _kanshan_ok() and _kanshan_quota_left() > 0):
         return "kanshan", ZH_MODEL
     if requested == "paid" or task in PAID_TASKS:
         return "openai", PAID_MODEL
@@ -442,6 +474,9 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
         return cached
 
     backend, model = resolve_model(task, requested)
+    # 真的要用看山了才扣配额（resolve 里只是判断"能不能用"）
+    if backend == "kanshan":
+        _kanshan_quota_use()
     with _lock:
         _stats["calls"] += 1
 
