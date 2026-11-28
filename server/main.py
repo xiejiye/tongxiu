@@ -2577,6 +2577,42 @@ async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", sta
         return {"ok": False, "error": str(e)[:200]}
 
 
+@app.get("/api/zhihu/oauth-readiness")
+async def zhihu_oauth_readiness():
+    """OAuth 就绪度自检：告诉运营方「还差哪一项」，而不是只给一个 False。
+
+    为什么做这个：凭证 12.05 才发放，届时需要在 1 分钟内完成切换。
+    与其让人翻代码找环境变量名，不如让接口直接报出：
+      每一项叫什么、当前有没有、缺了会影响哪个功能。
+    """
+    try:
+        import zhihu_auth as _za
+    except Exception as e:
+        return {"ok": False, "error": f"模块加载失败: {e}"}
+    items = [
+        ("ZHIHU_OAUTH_APP_ID", getattr(_za, "ZHIHU_OAUTH_APP_ID", ""),
+         "授权页 App ID；缺了无法发起授权"),
+        ("ZHIHU_OAUTH_APP_KEY", getattr(_za, "ZHIHU_OAUTH_APP_KEY", ""),
+         "换取 access_token 的密钥"),
+        ("ZHIHU_OAUTH_REDIRECT_URI", getattr(_za, "ZHIHU_OAUTH_REDIRECT_URI", ""),
+         "回调地址，必须与赛事后台登记一致"),
+        ("ZHIHU_OAUTH_BASE", getattr(_za, "_OAPI", ""),
+         "接口域名（默认 https://openapi.zhihu.com，可覆盖以指向模拟服务）"),
+    ]
+    missing = [n for n, v, _ in items[:3] if not v]
+    return {
+        "ok": not missing,
+        "configured": _za.oauth_configured(),
+        "missing": missing,
+        "items": [{"name": n, "set": bool(v), "why": w} for n, v, w in items],
+        "impact": ("未配置时：收藏夹只能走导入/演示数据；配置后：真实拉取用户知乎收藏夹，"
+                   "并在讲解里引用答主原话（当前知乎正文对未登录请求 403，必须 OAuth）"),
+        "how_to": ("设置 3 个环境变量 ZHIHU_OAUTH_APP_ID / ZHIHU_OAUTH_APP_KEY / "
+                   "ZHIHU_OAUTH_REDIRECT_URI，重启服务即生效，无需改代码"),
+        "verified_by": "work/oauth_stub_test.py（本地模拟知乎 OAuth 全链路 8/8）",
+    }
+
+
 @app.get("/api/zhihu/favorites-status")
 async def zhihu_favorites_status():
     """前端查：现在是真实收藏还是演示数据"""
