@@ -37,6 +37,16 @@ chk("溯源链接带段落锚点", all("#p-" in (s.get("trace_url") or "") for s
     "点击直达引用段落")
 chk("演示数据诚实标注", all(s.get("demo") is True for s in sources.values()),
     "标注演示 · OAuth 后替换真实答主")
+# ★ 所有 AI 输出都要有来源（不只是 judge/heavy）
+for name, body, key in [
+    ("insight/chain", {}, "sources"),
+    ("insight/gaps", {}, "source"),
+    ("ladder/extensions", {"title":"费曼学习法","layer":2}, "source"),
+]:
+    d = post("/api/"+name, body)
+    chk(f"{name}带来源", bool(d.get(key)),
+        f"{key}={str(d.get(key))[:44]}")
+
 # 前端按钮
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:

@@ -57,3 +57,35 @@ def attach(result: Dict, article, default_para: int = 3) -> Dict:
     para = result.get("quote_para") or default_para
     result["source"] = build_source(article, para, result.get("quote") or "")
     return result
+
+
+def from_favorites(learned_or_favs) -> Dict[str, Dict]:
+    """从 SESSION 的 learned + real_favorites 建「标题 → 溯源」映射
+
+    洞察链的 a/b、缺口的主题、延伸的来源都能用它找到对应知乎原文。
+    """
+    mapping: Dict[str, Dict] = {}
+    for it in (learned_or_favs or []):
+        title = it.get("topic") or it.get("article") or it.get("title") or ""
+        if not title or title in mapping:
+            continue
+        mapping[title] = {
+            "title": title,
+            "url": it.get("url") or "",
+            "author": it.get("author") or "知乎答主",
+            "author_url": it.get("author_url") or "",
+            "demo": "demo" in str(it.get("url") or "").lower(),
+        }
+    return mapping
+
+
+def pair_sources(mapping: Dict[str, Dict], a: str, b: str) -> Dict:
+    """洞察链两篇的溯源对——让"其实是同一件事"能点回两篇知乎原文"""
+    def one(t):
+        v = mapping.get(t) or {}
+        return {"title": t, "url": v.get("url") or "",
+                "author": v.get("author") or "知乎答主",
+                "trace_url": (v.get("url") + "#all") if v.get("url") else "",
+                "demo": v.get("demo", True)}
+    return {"a": one(a), "b": one(b),
+            "note": "洞察来自你收藏的两篇知乎内容 · 可点击溯源"}

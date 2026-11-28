@@ -1261,7 +1261,18 @@ async def ladder_extensions(body: Dict):
     layer = int(body.get("layer") or 2)
     skills = [it.get("skill") for it in (SESSION.get("learned") or []) if it.get("skill")][:6]
     r = await engine_extensions(title, skills, layer, backend=(body.get("backend") or "auto"))
-    return {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
+    _out = {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
+    try:
+        import source as _src
+        _a = SESSION.get("article")
+        if not _a and title:
+            from engine import Article
+            _a = Article(title=title, url="", content="")
+        if _a:
+            _out["source"] = _src.build_source(_a, 3, "")
+    except Exception:
+        pass
+    return _out
 
 
 @app.post("/api/insight/chain")
@@ -1272,6 +1283,20 @@ async def insight_chain_ep(body: Dict = None):
     """
     body = body or {}
     learned = SESSION.get("learned") or []
+
+    def _with_sources(_r):
+        """给洞察结果挂两篇知乎原文的溯源——任何 AI 答案都能点回来源"""
+        try:
+            import source as _src
+            _favs = (SESSION.get("real_favorites") or [])
+            _map = _src.from_favorites(list(learned) + list(_favs))
+            a = _r.get("a") or ""
+            b = _r.get("b") or ""
+            if a or b:
+                _r["sources"] = _src.pair_sources(_map, a, b)
+        except Exception:
+            pass
+        return _r
 
     # ★ 冷启动：还没学过任何文章 → 用收藏夹内容找联系
     # 新用户一进来就能看到「你收藏的这两篇其实是同一件事」，
@@ -1290,12 +1315,12 @@ async def insight_chain_ep(body: Dict = None):
             ).hexdigest()[:10]
             _fc = SESSION.get("chain_cache") or {}
             if _fk in _fc:
-                return {"ok": True, **_fc[_fk], "cached": True}
+                return _with_sources({"ok": True, **_fc[_fk], "cached": True})
             d = await engine_favorites_chain(favs, backend=(body.get("backend") or "auto"))
             if d:
                 _fc[_fk] = d
                 SESSION["chain_cache"] = dict(list(_fc.items())[-5:])
-                return {"ok": True, **d, "cached": False, "cold_start": True}
+                return _with_sources({"ok": True, **d, "cached": False, "cold_start": True})
         return {"ok": False,
                 "error": "至少读过 2 篇才能发现跨文章的联系",
                 "need": max(0, 2 - len(learned))}
@@ -1313,7 +1338,7 @@ async def insight_chain_ep(body: Dict = None):
             body = dict(body)
             body["avoid"] = [_prev_pair.get("a"), _prev_pair.get("b")]
     elif key in _cache:
-        return {"ok": True, **_cache[key], "cached": True}
+        return _with_sources({"ok": True, **_cache[key], "cached": True})
 
     d = await engine_insight_chain(learned, backend=(body.get("backend") or "auto"),
                                    avoid=body.get("avoid"))
@@ -1336,7 +1361,7 @@ async def insight_chain_ep(body: Dict = None):
     # 给沉浸流用：最近一次洞察链的结论
     SESSION["last_chain"] = d
     SESSION["chain_seen"] = (SESSION.get("chain_seen") or 0) + 1
-    return {"ok": True, **d, "cached": False}
+    return _with_sources({"ok": True, **d, "cached": False})
 
 
 @app.post("/api/insight/gaps")
@@ -1351,7 +1376,15 @@ async def insight_gaps_ep(body: Dict = None):
         SESSION["gaps_seen"] = (SESSION.get("gaps_seen") or 0) + 1
         # 给沉浸流用：最近一次认知缺口
         SESSION["last_gaps"] = d.get("gaps") or []
-    return {"ok": True, **(d or {"gaps": []})}
+    _out = {"ok": True, **(d or {"gaps": []})}
+    try:
+        import source as _src
+        _a = SESSION.get("article")
+        if _out.get("gaps") and _a:
+            _out["source"] = _src.build_source(_a, 3, "")
+    except Exception:
+        pass
+    return _out
 
 
 @app.get("/api/transfer/challenge")
