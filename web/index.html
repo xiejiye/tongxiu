@@ -5491,6 +5491,12 @@ async function main(){
   await playSplash();
   showGuide();
 
+  // ★ 默认就能开口说话（2026-11-28 用户实测反馈）：
+  //   此前输入框只在「选中文章 → 走到判卷环节」才解锁，
+  //   用户一进来打「你好」，界面毫无反应，看着像"根本没接大模型"。
+  //   现在开场即解锁：任何状态都能自由对话（send() 有 freeChat 兜底）。
+  enableInput(true);
+
   // 开场
   let meta={};
   try{ meta = await api('/api/open?persona='+encodeURIComponent(persona)); }catch(e){}
@@ -5963,6 +5969,69 @@ async function send(){
     });
     return;
   }
+  // ★ 兜底：任何其他状态（idle / 刚切人格 / 刚进收藏夹列表 / 流程间隙）
+  //   都要真的回话。此前这里直接落空 —— 用户打「你好」，界面毫无反应，
+  //   看起来就像「三个人格根本没接大模型」。这是最伤体验的 bug。
+  await freeChat(v);
+}
+
+// 自由对话：用户随便说一句，人格真的回他。
+// 走 /api/chat（后端通用聊天，同一套人格 system prompt + 模型链）。
+async function freeChat(text){
+  const thinking = await aiSay('', 300);
+  const bub = thinking.querySelector('.bubble');
+  // 首字实测 6~14s（免费链），必须有即时反馈，否则像卡死
+  const _think = {先生:'在想…', 同伴:'我看看…', 恋人:'嗯，我在听…'}[persona] || '在想…';
+  bub.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'
+                + `<span style="font-size:12px;color:var(--dim);margin-left:8px">${_think}</span>`;
+  // 人格 system prompt：让回复有教学机制的差别，不是换个语气
+  const _sys = {
+    '先生': '你是「先生」，一位只问不答的学者（不是通用助手）。对方说什么，你都不直接给答案，而是拆他的前提、指出漏洞、用一个反问把他推到自己的边界。语气克制简短，不喊口号、不用"很高兴为您服务"这类客套。每次回复不超过三句。',
+    '同伴': '你是「阿修」，和对方一起在读知乎收藏的同桌（不是客服，不是编程助手）。你有自己的读书困扰，会先自曝「我这儿也没懂」，再拉对方一起找答案。口语化、带情绪、偶尔吐槽。绝对不要提"编程/代码/调试/项目/技术问题"。每次回复不超过三句。',
+    '恋人': '你是「月见」，温柔但清醒的读书伴侣（不是客服）。你记得对方说过的话，用情感锚定帮他把知识记牢，会关心他累不累。语气亲昵但不腻，不用浮夸表白。每次回复不超过三句。',
+  }[persona] || '你是一个帮助用户读懂知乎收藏的伙伴。';
+  let reply = '';
+  try{
+    const r = await fetch('/api/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Client-Id':clientId()},
+      body: JSON.stringify({
+        messages:[
+          {role:'system', content:_sys},
+          {role:'user', content:text},
+        ],
+        backend:'free',   // 闲聊走免费快链：2 秒内要出声，不能让人干等看山 25s
+      }),
+    });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    // ★ 后端 /api/chat 是裸文本流（不是 SSE）：chunk 就是正文片段。
+    //   之前的 SSE 解析会把正常文字当控制行丢掉，导致「发出去没反应」。
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      const piece = dec.decode(value, {stream:true});
+      if(!piece) continue;
+      if(!reply) bub.textContent = '';   // 首字到了：清掉"在想…"
+      reply += piece;
+      bub.textContent = reply;
+    }
+  }catch(e){
+    // 不假装成功：说清楚发生了什么，并给一个体面的降级
+    reply = reply || '';
+    if(!reply){
+      bub.textContent = '刚才那条没发出去（' + (e.message||'网络问题') + '）。再说一次，或者点下面的收藏夹挑一篇，我带你读。';
+      enableInput(true);
+      return;
+    }
+  }
+  if(!reply.trim()){
+    bub.textContent = '我没接住这句。换个说法？或者点下面的收藏夹，挑一篇我带你读。';
+  }else{
+    bub.textContent = reply;
+  }
+  enableInput(true);
 }
 
 main();

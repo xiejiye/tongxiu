@@ -17,6 +17,9 @@ SUITES = [
     # 统一用纯数字正则：子进程中文输出可能是 GBK，匹配中文会失败
     # 取「最后一次」匹配——各套件的总结都在末尾
     ("E2E 全链路", "work/e2e_test.py", r"(\d+)/(\d+)"),
+    # ★ 2026-11-28 用户实测踩到：打「你好」界面毫无反应。
+    #   根因是输入框默认禁用 + send() 没兜底分支。这套固化住。
+    ("自由对话", "work/free_chat_test.py", r"(\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
