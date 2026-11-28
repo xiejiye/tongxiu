@@ -16,10 +16,14 @@ ZHIHU_OAUTH_APP_KEY = os.environ.get("ZHIHU_OAUTH_APP_KEY", "")
 ZHIHU_OAUTH_REDIRECT_URI = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "")
 ZHIHU_ACCESS_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
 
-AUTHORIZE_URL = "https://openapi.zhihu.com/authorize"
-TOKEN_URL = "https://openapi.zhihu.com/access_token"
-PROFILE_URL = "https://openapi.zhihu.com/user"
-USER_API = "https://developer.zhihu.com/api/v1/user"
+# 默认指向知乎开放平台；可用环境变量覆盖。
+# 为什么要可覆盖：① 私有化部署 ② 用本地模拟服务端到端验证 OAuth 链路
+#（真凭证到位前，能证明代码路径是对的，而不是"等凭证再说"）
+_OAPI = os.environ.get("ZHIHU_OAUTH_BASE", "https://openapi.zhihu.com")
+AUTHORIZE_URL = os.environ.get("ZHIHU_AUTHORIZE_URL", _OAPI + "/authorize")
+TOKEN_URL = os.environ.get("ZHIHU_TOKEN_URL", _OAPI + "/access_token")
+PROFILE_URL = os.environ.get("ZHIHU_PROFILE_URL", _OAPI + "/user")
+USER_API = os.environ.get("ZHIHU_USER_API", "https://developer.zhihu.com/api/v1/user")
 
 # 会话存储（demo 级；生产换 Redis）
 _sessions: Dict[str, Dict] = {}
