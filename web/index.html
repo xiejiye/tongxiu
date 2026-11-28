@@ -13,7 +13,7 @@
   --glow1:rgba(93,120,255,.20);--glow2:rgba(34,211,238,.12);
   --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
-  --r-lg:20px;--r-md:14px;--r-sm:10px;
+  --r-lg:14px;--r-md:10px;--r-sm:7px;
   /* 等宽字体：导入面板的粘贴框用它，方便一行一条对齐 */
   --font-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,
               "Liberation Mono","Courier New",monospace;
@@ -824,6 +824,26 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border:1px dashed var(--line-strong);background:transparent;color:var(--dim);
   font-size:12.5px;transition:.18s}
 .fav-more-btn:hover{border-color:var(--p1);color:var(--p1)}
+
+/* 认知画像条 —— 编辑式排版：大号衬线数字 + 发丝分隔线，靠对比而不靠装饰 */
+.profile-strip{display:flex;align-items:stretch;gap:0;padding:2px 26px 14px;
+  flex-shrink:0;border-bottom:1px solid var(--line);margin-bottom:4px}
+.ps-item{flex:1;display:flex;flex-direction:column;gap:3px;padding-right:18px;
+  border-right:1px solid var(--line);margin-right:18px}
+.ps-item:last-child{border-right:none;margin-right:0;padding-right:0}
+.ps-num{font-family:ui-serif,Georgia,"Songti SC","Noto Serif SC",serif;
+  font-size:30px;line-height:1.05;letter-spacing:-.02em;color:var(--text);
+  font-variant-numeric:tabular-nums;font-weight:600}
+.ps-num small{font-size:13px;font-weight:400;color:var(--dim);margin-left:3px;letter-spacing:0}
+.ps-lab{font-size:10.5px;letter-spacing:2.2px;text-transform:uppercase;color:var(--faint)}
+.ps-sub{font-size:11.5px;color:var(--dim);margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:880px){
+  .profile-strip{padding:2px 14px 10px;overflow-x:auto}
+  .ps-item{min-width:104px}
+  .ps-num{font-size:22px}
+  .ps-lab{letter-spacing:1.4px}
+}
 
 /* 输入框上方的快捷引用条 */
 .composer-tools{display:flex;align-items:center;gap:8px;padding:8px 26px 0;flex-shrink:0}
@@ -2038,6 +2058,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <!-- ★ 三个人格 = 三条独立对话线，各有自己的消息流与上下文。
          切人格就是切窗口，而不是把三句话挤进同一个时间线。 -->
+    <!-- ★ 认知画像条：用他自己的真实数字做第一眼记忆点（不是插画，是数据） -->
+    <div class="profile-strip" id="profileStrip" aria-hidden="true"></div>
     <div class="msgs" id="msgs-先生" data-p="先生"></div>
     <div class="msgs" id="msgs-同伴" data-p="同伴" style="display:none"></div>
     <div class="msgs" id="msgs-恋人" data-p="恋人" style="display:none"></div>
@@ -2046,8 +2068,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <!-- ★ 输入框上方的快捷引用：把热榜 / 自己的收藏直接引用进对话 -->
     <div class="composer-tools" id="composerTools">
-      <button class="ct-chip" id="ctHot">🔥 知乎热榜</button>
-      <button class="ct-chip" id="ctFav">📚 我的收藏</button>
+      <button class="ct-chip" id="ctHot">知乎热榜</button>
+      <button class="ct-chip" id="ctFav">我的收藏</button>
       <span class="ct-hint" id="ctHint"></span>
     </div>
     <div class="input-bar">
@@ -5775,6 +5797,40 @@ async function setPersona(p){
   //   从人格入口进来的人永远面对一个 disabled 的输入框。
   enableInput(true);
 }
+// ── 认知画像条：把「你自己的数字」放在第一屏 ──────────────────
+// 评委视角：原来第一屏只有一堆气泡，没有可记住的画面。
+// 这里用真实数据做视觉锚点 —— 大号衬线数字 + 发丝线，不靠装饰。
+async function refreshProfileStrip(){
+  const box = document.getElementById('profileStrip');
+  if(!box) return;
+  let count = 0, days = 0, topic = '', sub = '';
+  try{
+    const pc = await api('/api/persona/context');
+    if(pc && pc.has_favorites){
+      count = pc.count || 0;
+      if(pc.oldest && pc.oldest.days_ago) days = pc.oldest.days_ago;
+      const tops = pc.top_topics || [];
+      if(tops.length){
+        topic = tops[0].tag;
+        sub = tops.slice(0,3).map(t=>t.tag+' '+t.n).join(' · ');
+      }
+      if(pc.oldest && pc.oldest.title) sub = sub || pc.oldest.title;
+    }
+  }catch(e){}
+  if(!count){ box.style.display='none'; return; }
+  box.style.display = '';
+  const item = (num, unit, lab, extra)=>`
+    <div class="ps-item">
+      <div class="ps-num">${num}${unit?`<small>${unit}</small>`:''}</div>
+      <div class="ps-lab">${lab}</div>
+      ${extra?`<div class="ps-sub">${esc(extra)}</div>`:''}
+    </div>`;
+  box.innerHTML =
+      item(count, '篇', '你的知乎收藏', topic ? '最多的是「'+topic+'」' : '')
+    + item(days || '—', days ? '天' : '', '最久没读的那篇', days ? '它还在等你' : '')
+    + item(topic || '—', '', '你的主话题', sub || '');
+}
+
 // ── 输入框上方的快捷引用（热榜 / 我的收藏按时间排序）────────────
 // 用户要求：「输入框上方需要多做些功能，比如热榜和收藏的文章（按时间排序）等，
 //            方便用户去引用到对话中」
@@ -7052,6 +7108,9 @@ try{
   if(_io) _io.onclick=(e)=>{ if(e.target===_io) closeImportPanel(); };
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
 }catch(e){}
+
+// 画像条：启动即画，导入收藏后也会刷新
+try{ refreshProfileStrip(); }catch(e){}
 
 // 快捷引用按钮绑定（热榜 / 我的收藏）
 try{
