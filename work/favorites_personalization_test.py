@@ -44,6 +44,28 @@ if ta and tb:
 op=a["cards"][0]
 chk("开场用真实收藏数", "5 篇" in op["body"] and "知乎收藏夹" in op["body"],
     op["body"][:50])
+
+# 前端一键切换入口：评委现场可演示"两个收藏夹不同"
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    br=pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    pg=br.new_page(viewport={"width":1440,"height":900})
+    cid=f"uitest-{int(time.time())}"
+    pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid}');")
+    pg.goto(BASE+"/"); pg.wait_for_timeout(11000)
+    pg.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
+      headers:{{'Content-Type':'application/json','X-Client-Id':'{cid}'}},body:'{{}}'}})""")
+    pg.wait_for_timeout(1500); pg.evaluate("restoreFromServer()"); pg.wait_for_timeout(1500)
+    pg.evaluate("openImmersion()"); pg.wait_for_timeout(1000)
+    chk("有一键切换收藏夹入口",
+        pg.locator("#immProfileSwitch").count()==1,
+        "沉浸流底部换收藏夹按钮")
+    pg.click("#immProfileSwitch"); pg.wait_for_timeout(2200)
+    chk("切换后偏好屏真的变化",
+        "商业运营" in pg.evaluate("document.getElementById('immStage').textContent"),
+        "知识管理 → 商业运营")
+    br.close()
 print("="*62)
 ok=sum(res)
 print(f"收藏夹个性化：{ok}/{len(res)} 通过")

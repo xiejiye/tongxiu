@@ -450,6 +450,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imm-nav #immNext{background:var(--pgrad);color:var(--bg);border:none;font-weight:650}
 .imm-nav span{font-size:12px;color:var(--faint);min-width:52px;text-align:center;
   font-variant-numeric:tabular-nums}
+.imm-profile-switch{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);
+  padding:7px 14px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--dim);font-size:11px;cursor:pointer;
+  font-family:inherit;white-space:nowrap}
+.imm-profile-switch:hover{border-color:var(--p1);color:var(--p1)}
+@media(max-width:820px){.imm-profile-switch{bottom:110px;font-size:10px}}
 .imm-hint{position:absolute;bottom:18px;left:0;right:0;text-align:center;
   font-size:10.5px;color:var(--faint);letter-spacing:1px}
 .hint-mob{display:none}
@@ -1680,6 +1686,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     <span id="immCount">1 / 8</span>
     <button id="immNext">往下刷 ↓</button>
   </div>
+  <button class="imm-profile-switch" id="immProfileSwitch"
+    title="切换演示用户 —— 每个知乎用户的收藏夹都不同">◈ 换个知乎收藏夹（演示差异）</button>
   <div class="imm-hint"><span class="hint-desk">滚轮 / 方向键 / 空格继续</span>
     <span class="hint-mob">点按钮或上下滑动继续</span></div>
 </div>
@@ -2644,19 +2652,20 @@ async function showRescue(bubble, gap, answer){
 // ===== 演示导览：Frigade 式分步引导 =====
 // 借鉴 Frigade demo 的 onboarding checklist 范式：不替用户操作，
 // 而是高亮真实元素 + 一句话讲清"为什么这里值得点"。代码自写。
+let _immProfile = "two_weeks";
 const TOUR_STEPS = [
-  {sel:'#msgs', title:'痛点从这里开始',
-   desc:'开场不介绍功能，先问你一句「收藏了这么多，读懂了几层？」——这是整个产品的出发点。'},
-  {sel:'.persona', title:'三个人格 = 三种教学机制',
-   desc:'先生拆你的前提、同伴说「我也卡过」、恋人记得你上次卡在哪。不是三种语气，是三种不同的教法学。'},
-  {sel:'#btnImmersion', title:'沉浸流：9 屏认知剖面',
-   desc:'点这里，把收藏夹变成一部关于你自己的纪录片。零模型调用，刷的节奏不会被打断。'},
-  {sel:'#btnStarMap', title:'认知星图：看结构怎么连成网',
-   desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在多个领域出现，说明你真的会迁移。'},
-  {sel:'#btnCard', title:'认知名片：让学会变成资产',
-   desc:'把等级、枢纽技能、遗忘留存浓缩成一张可下载的 PNG，发到知乎还能带上钩子。'},
+  {sel:'#msgs', title:'从知乎收藏夹开始',
+   desc:'开场不问功能，先问你一句：收藏夹里那么多回答，真正读懂了几篇？这是整个产品的出发点。'},
+  {sel:'.persona', title:'三个人格 = 三种读知乎的方式',
+   desc:'先生拆你收藏回答里的前提、同伴陪你共读找茬、恋人把知识点绑在你们之间。不是三种语气，是三种不同的教学机制。'},
+  {sel:'#btnImmersion', title:'沉浸流：10 屏知乎收藏夹剖面',
+   desc:'点这里，把你的知乎收藏夹变成一部关于自己的纪录片——里面有你的收藏偏好指纹，刷完还能直接写回答发回知乎。'},
+  {sel:'#btnStarMap', title:'认知星图：你收藏的回答怎么连成网',
+   desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在你收藏的不同领域回答里出现，说明你真的会迁移。'},
+  {sel:'#btnCard', title:'认知名片：把学会变成可分享资产',
+   desc:'把等级、枢纽技能、遗忘留存浓缩成 PNG，发出去自带钩子「我的枢纽是X，你的呢？」——把讨论带回知乎。'},
   {sel:'#btnTour', title:'现在轮到你了',
-   desc:'导览结束。真正有意思的部分是第五层——读完四层后，系统会出题验证你会不会把结构搬到新领域。'},
+   desc:'导览结束。第五层系统会出题验证：你能不能把这篇回答的结构搬到知乎上另一个完全不同的问题里。'},
 ];
 let tourIdx=0;
 function renderTour(){
@@ -4579,6 +4588,21 @@ function bindMindmapEntry(){
   // 沉浸阅读入口 + 交互
   const ime = document.getElementById('btnImmersion');
   if(ime) ime.onclick = ()=> openImmersion();
+  // ★ 评委一键切换知乎收藏夹：证明"每个用户收藏夹不一样"
+  const ips = document.getElementById('immProfileSwitch');
+  if(ips) ips.onclick = async ()=>{
+    _immProfile = (_immProfile==='two_weeks') ? 'market' : 'two_weeks';
+    ips.textContent = '◈ 当前：'+(_immProfile==='market'?'商业向收藏夹':'学习向收藏夹')+'（点我切换）';
+    try{
+      await api('/api/demo/seed',{method:'POST',body:{profile:_immProfile}});
+      if(typeof restoreFromServer==='function') await restoreFromServer();
+      // 原地重载沉浸流（openImmersion 会重新拉 API）
+      immIdx=0;
+      const d=await api('/api/immersion'); IMM=d.cards||[]; renderImmersion();
+      const taste=IMM.map((c,i)=>c.kind==='taste'?i:-1).find(i=>i>=0);
+      if(taste!==undefined && taste>=0){ immIdx=taste; renderImmersion(); }
+    }catch(e){}
+  };
   const tb = document.getElementById('btnTour');
   if(tb) tb.onclick = startTour;
   // ★ 冷启动时新手引导 overlay 盖住顶栏，按钮点不到（实测 30s 超时）。
