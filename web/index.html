@@ -884,6 +884,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border:1px solid var(--line-strong);background:transparent;color:var(--dim);transition:.18s}
 .fs-chip:hover{border-color:var(--p1);color:var(--p1)}
 
+/* 侧栏小标题下的主线副句：让「镜子/长出来」的叙事落到每一栏 */
+.sec-sub{font-size:11px;font-weight:400;letter-spacing:0;color:var(--faint);
+  margin-left:8px;text-transform:none;display:inline-block}
+
 /* 3 分钟评审路线 */
 .route-layer{position:fixed;inset:0;z-index:350;display:none;align-items:center;
   justify-content:center;background:rgba(20,16,12,.5);backdrop-filter:blur(6px)}
@@ -2164,12 +2168,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <span class="imm-entry-go">开始 ↓</span>
     </button>
     <div class="side-sec" id="secLadder" style="display:none">
-      <h3>认知阶梯</h3>
+      <h3>认知阶梯<span class="sec-sub">一篇收藏，你能挖到第几层</span></h3>
       <div id="ladderPanel"></div>
       <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
     </div>
     <div class="side-sec">
-      <h3>洞察链</h3>
+      <h3>洞察链<span class="sec-sub">你以为不相干的两篇，其实是同一件事</span></h3>
       <div class="insight-entry">
         <button class="mm-btn" id="btnChain">
           <span class="mm-ico">⟡</span>
@@ -2190,7 +2194,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       </div>
     </div>
     <div class="side-sec">
-      <h3>升级礼物</h3>
+      <h3>升级礼物<span class="sec-sub">升一级，换一件能立刻用的工具</span></h3>
       <div class="gift-wrap" id="giftWrap"></div>
       <button class="mm-btn gift-open" id="btnGifts">
         <span class="mm-ico">✦</span>
@@ -2198,7 +2202,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       </button>
     </div>
     <div class="side-sec">
-      <h3>技能树</h3>
+      <h3>技能树<span class="sec-sub">读懂一篇，就长出一根枝</span></h3>
       <div class="tree-wrap" id="treeWrap"></div>
       <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
     </div>
@@ -2232,7 +2236,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
     </div>
     <div class="side-sec">
-      <h3>记忆曲线</h3>
+      <h3>记忆曲线<span class="sec-sub">你快要忘的，会自己回来找你</span></h3>
       <div id="memPanel"><div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div></div>
     </div>
     <div class="side-sec">
