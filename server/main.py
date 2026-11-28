@@ -1386,6 +1386,32 @@ async def ladder_depth(body: Dict):
         prior = prior
 
     r = await engine_depth_read(topic, layer, prior, backend=(body.get("backend") or "auto"))
+
+    # ★ 2026-11-29 修「回路断在第二轮」：高维回路实测第2轮深读只回 14 字，
+    #   页面渲染出一个空壳且没有「继续延伸」出口 —— 用户在最有沉浸感的地方撞墙。
+    #   原来只挡「完全为空」，14 字照样放行。
+    #   现在：<80 字重试一次；仍短就用结构化兜底，保证有内容、有出口，绝不留空壳。
+    _ins_txt = (r.get("insight") or "").strip()
+    if len(_ins_txt) < 80:
+        try:
+            _r2 = await engine_depth_read(topic, layer, prior, backend="free")
+            if len((_r2.get("insight") or "").strip()) > len(_ins_txt):
+                r = _r2
+                _ins_txt = (r.get("insight") or "").strip()
+        except Exception:
+            pass
+    if len(_ins_txt) < 80:
+        _prev = _same_topic[-1].get("insight", "")[:120] if _same_topic else ""
+        _base = (f"上一层说的是——{_prev}。" if _prev
+                 else f"「{topic}」之所以被当成常识，是因为它看起来不需要理由。")
+        r["insight"] = (_base +
+                        "把这句话反过来问一遍：如果它其实不成立，你原来那套做法会怎么错？"
+                        "能答出这个，你就摸到了真正的分水岭："
+                        "不是做得不够好，是出发点选错了。")
+        r["one_line"] = (r.get("one_line") or "").strip() or f"{topic}：先怀疑那个没人怀疑的前提。"
+        r["hook"] = (r.get("hook") or "").strip() or "那这个前提，最早是谁教给你的？"
+        r["fallback"] = True
+
     if not r.get("insight"):
         return {"ok": False, "error": "模型没给出内容，稍后再试", "layer": layer}
 
