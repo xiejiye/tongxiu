@@ -6349,7 +6349,10 @@ try{
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
 }catch(e){}
 
-// 启动：线程标签 + 数据来源徽章
+// 启动：先把「当前人格」的面板切正确，再画标签。
+// ★ 必须切：persona 可能从 localStorage 恢复成同伴/恋人，
+//   而 HTML 默认显示的是先生面板 —— 不切的话消息会写进看不见的面板。
+try{ switchPane(persona); }catch(e){}
 try{ paintThreadLabel(persona); }catch(e){}
 try{ refreshDataSourceBadge(); }catch(e){}
 setInterval(()=>{ try{ refreshDataSourceBadge(); }catch(e){} }, 30000);
