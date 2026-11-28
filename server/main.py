@@ -1495,72 +1495,11 @@ async def favorites_archaeology():
     if not favs:
         return {"ok": False, "error": "还没有收藏数据"}
 
-    # ★ 话题分类（纯关键词，可解释、不调用模型）
-    #   真实导入的收藏往往没有 tags/days_ago 字段，不能指望它们存在。
-    _TOPIC_RULES = [
-        ("AI 与大模型", ["AI", "ai", "人工智能", "模型", "token", "deepseek", "DeepSeek",
-                         "ChatGPT", "GPT", "大模型", "智能体", "算法", "机器学习", "提示词",
-                         "Claude", "Gemini", "算力", "训练"]),
-        ("编程与技术", ["编译器", "操作系统", "代码", "编程", "计算机", "程序", "架构", "前端",
-                        "后端", "安卓", "android", "Android", "iOS", "数据库", "Linux", "git",
-                        "Git", "开发", "工程师", "技术栈", "框架", "API", "服务器"]),
-        ("学术与研究", ["证明", "黎曼", "论文", "数学", "研究", "联合声明", "学术", "物理",
-                        "化学", "实验", "博士", "导师", "SCI", "期刊", "假说"]),
-        ("职场与生存", ["工作", "职场", "创业", "裁员", "面试", "加班", "工资", "就业",
-                        "跳槽", "实习", "老板", "同事", "简历", "晋升", "副业", "失业",
-                        "求职", "国企", "公务员", "编制"]),
-        ("财富与投资", ["炒股", "股票", "投资", "理财", "储蓄", "通胀", "债", "经济",
-                        "基金", "房价", "买房的", "首付", "存款", "收入", "赚钱", "财务",
-                        "资产", "亏", "牛市", "A股", "楼市", "资本", "中产", "财富",
-                        "币圈", "美股", "稳定币", "合约", "爆仓", "原始积累", "返贫",
-                        "开户", "盈利", "套利", "返利", "预算", "省钱", "撸货", "闲鱼",
-                        "灰产", "暴利", "挣钱", "搞钱", "自媒体", "副业赚钱", "赚不到钱"]),
-        ("教育与成长", ["大学", "学生", "考研", "学习", "教育", "年轻人", "20 岁", "成长",
-                        "高考", "专业", "读书", "自学", "知识", "课程", "老师", "学历",
-                        "保研", "留学", "选专业", "英语", "技能", "训练", "背单词",
-                        "学习方法", "名校", "考试"]),
-        ("社会与人生", ["人生", "阶层", "破局", "普通人", "社会", "饿死", "监狱", "农村",
-                        "命运", "意义", "活着", "婚姻", "结婚", "爱情", "分手", "父母",
-                        "孩子", "养老", "焦虑", "孤独", "人性", "道德", "公平",
-                        "出路", "强者", "失败", "成功", "自尊", "忍辱", "好处", "爱好",
-                        "困住", "出路", "悲剧", "希望", "幸福", "选择", "努力", "天赋",
-                        "认知", "思维", "格局", "自律", "变强", "提升自己", "独立思考",
-                        "翻身", "信息茧房", "忠告", "建议", "一事无成", "能力"]),
-
-        ("人物与观点", ["如何评价", "怎么评价", "怎样评价", "中肯评价", "马斯克", "孙宇晨",
-                        "张一鸣", "李新野", "雷军", "马云", "罗永浩", "罗翔", "张雪峰",
-                        "这个人", "这个人的", "思想深度", "是不是疯了", "创始人",
-                        "CEO", "大佬", "名人", "明星"]),
-        ("身心健康", ["健康", "跑步", "健身", "睡眠", "失眠", "减肥", "饮食", "心理",
-                      "抑郁", "焦虑症", "运动", "疾病", "医", "养生"]),
-        ("历史与文化", ["历史", "朝代", "古代", "战争", "民国", "唐朝", "宋", "明", "清",
-                        "文化", "传统", "哲学", "儒家", "宗教", "马基雅维利"]),
-
-        ("学业竞赛", ["ACM", "acm", "蓝桥杯", "leetcode", "LeetCode", "kaggle", "Kaggle",
-                      "竞赛", "算法题", "刷题", "保研", "夏令营", "大创", "建模", "数模"]),
-
-        ("专业与工程", ["机械", "solidworks", "SolidWorks", "工科", "土木", "电气",
-                        "材料", "自动化", "设计图", "CAD", "车间", "制造"]),
-
-        ("工具与效率", ["PS", "PR", "AE", "C4D", "剪辑", "视频", "软件", "工具",
-                        "笔记本", "电脑", "Excel", "PPT", "Notion", "插件", "快捷键",
-                        "效率", "自动化脚本"]),
-
-        ("影视与娱乐", ["番", "动漫", "电影", "剧", "综艺", "游戏", "B站", "哔哩",
-                        "up主", "UP主", "主播", "小说", "漫画", "音乐"]),
-
-        ("健康与形象", ["正畸", "牙套", "牙", "牙龈", "变帅", "颜值", "护肤", "穿搭",
-                        "身材", "增肌", "体态", "痘痘", "脱发", "整容", "医美"]),
-    ]
+    # ★ 话题分类 → 统一走 server/topics.py（单一事实来源）
+    import topics as _topics
 
     def _classify(title: str) -> str:
-        t = title or ""
-        best, hits = "其他", 0
-        for name, kws in _TOPIC_RULES:
-            n = sum(1 for k in kws if k in t)
-            if n > hits:
-                best, hits = name, n
-        return best
+        return _topics.classify(title)
 
     items = []
     all_tags = []
@@ -2347,6 +2286,53 @@ async def zhihu_my_favorites(sid: str = ""):
     return {"mode": "mock", "user": zhihu_auth.MOCK_USER,
             "favorites": zhihu_auth.MOCK_FAVORITES}
 
+
+
+@app.get("/api/persona/context")
+async def persona_context():
+    """给三个人格提供"他收藏夹里到底有什么"的紧凑上下文（零模型调用）。
+
+    为什么需要：人格对话如果只会说空话，和通用 chatbot 没区别。
+    真正值钱的是——先生能指着你 4188 天前收藏的那篇反问，
+    同伴能说"我这儿也没看懂你收藏的那篇"。
+    """
+    favs = SESSION.get("real_favorites") or []
+    if not favs:
+        return {"ok": False, "has_favorites": False, "count": 0}
+
+    # ★ 话题分类 → 同一个 server/topics.py（单一事实来源）
+    import topics as _topics
+    _cnt, top_topics = _topics.profile(favs, top_n=4)
+
+    def _classify(title: str) -> str:
+        return _topics.classify(title)
+
+    # 最久没读的一篇（有天数才有意义）
+    _dated = [f for f in favs if isinstance(f.get("days_ago"), int) and f["days_ago"] > 0]
+    oldest = max(_dated, key=lambda f: f["days_ago"]) if _dated else None
+
+    # 代表性标题：每个主要话题挑 1 条，最多 5 条
+    picks, seen_topics = [], set()
+    for f in (_dated or favs):
+        tp = _classify(f.get("title") or "")
+        if tp in seen_topics or tp == "其他":
+            continue
+        seen_topics.add(tp)
+        picks.append((f.get("title") or "")[:60])
+        if len(picks) >= 5:
+            break
+
+    return {
+        "ok": True,
+        "has_favorites": True,
+        "count": len(favs),
+        "top_topics": [{"tag": t, "n": n} for t, n in top_topics],
+        "oldest": ({
+            "title": (oldest.get("title") or "")[:70],
+            "days_ago": oldest.get("days_ago"),
+        } if oldest else None),
+        "samples": picks,
+    }
 
 
 @app.post("/api/zhihu/import-favorites")

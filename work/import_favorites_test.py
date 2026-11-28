@@ -156,6 +156,39 @@ def main():
           and "不编造" in (ar3.get("story") or ""),
           f"time_known={ar3.get('time_known')} story={((ar3.get('story') or '')[:34])}")
 
+    # ⑫ 人格上下文端点：必须给出真收藏的画像（两端口径要一致）
+    CID4 = f"imp-pc-{int(time.time())}"
+    H4 = {"X-Client-Id": CID4}
+    dated = [
+        {"title": "机械专业未来往哪个方向走？", "url": "https://www.zhihu.com/question/1",
+         "type": "answer", "days_ago": 400},
+        {"title": "大学该怎么学英语？", "url": "https://www.zhihu.com/question/2",
+         "type": "answer", "days_ago": 90},
+        {"title": "普通人如何攒下第一笔钱？", "url": "https://www.zhihu.com/question/3",
+         "type": "answer", "days_ago": 30},
+        {"title": "为什么跑步让人快乐？", "url": "https://www.zhihu.com/question/4",
+         "type": "answer", "days_ago": 10},
+    ]
+    httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H4, timeout=60,
+               json={"favorites": dated})
+    pc = httpx.get(f"{BASE}/api/persona/context", headers=H4, timeout=60).json()
+    check("人格画像可读", pc.get("ok") and pc.get("has_favorites") and pc.get("count") == 4,
+          f"count={pc.get('count')}")
+    check("画像给出最久未读", (pc.get("oldest") or {}).get("days_ago") == 400,
+          f"oldest={(pc.get('oldest') or {}).get('title','')[:24]} "
+          f"{(pc.get('oldest') or {}).get('days_ago')}天")
+    check("画像有话题分布", len(pc.get("top_topics") or []) >= 2,
+          str([(t['tag'], t['n']) for t in (pc.get('top_topics') or [])]))
+
+    # ⑬ 两端口径一致（考古 vs 画像）——同一份数据不能算出两个数
+    ar4 = httpx.get(f"{BASE}/api/favorites/archaeology", headers=H4, timeout=60).json()
+    a4 = {d['tag']: d['n'] for d in (ar4.get('top_domains') or [])}
+    b4 = {d['tag']: d['n'] for d in (pc.get('top_topics') or [])}
+    common = set(a4) & set(b4)
+    check("考古与画像口径一致",
+          bool(common) and all(a4[k] == b4[k] for k in common),
+          f"{ {k: (a4[k], b4[k]) for k in common} }")
+
     ok_n = sum(1 for _, ok, _ in rows if ok)
     print("=" * 62)
     print(f"收藏夹导入：{ok_n}/{len(rows)} 通过")

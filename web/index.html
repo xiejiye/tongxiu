@@ -6088,13 +6088,37 @@ async function freeChat(text){
     '恋人': '你是「月见」，温柔但清醒的读书伴侣（不是客服）。你记得对方说过的话，用情感锚定帮他把知识记牢，会关心他累不累。语气亲昵但不腻，不用浮夸表白。每次回复不超过三句。',
   }[persona] || '你是一个帮助用户读懂知乎收藏的伙伴。';
   let reply = '';
+  let _sysCtx = '';
+  // ★ 把人他自己的收藏夹喂给模型——这是和通用 chatbot 的分水岭：
+  //   先生能指着他 4188 天前收藏的那篇反问，同伴能说"我也没看懂你这篇"。
+  //   拿不到画像时静默降级（不编造）。
+  try{
+    const pc = await api('/api/persona/context');
+    if(pc && pc.has_favorites){
+      const _tops=(pc.top_topics||[]).map(t=>`${t.tag} ${t.n} 篇`).join('、');
+      const _old=pc.oldest ? `最久没读的一篇是《${pc.oldest.title}》，收藏了 ${pc.oldest.days_ago} 天。` : '';
+      const _smp=(pc.samples||[]).slice(0,4).map(t=>'《'+t+'》').join('');
+      _sysCtx = `
+
+【他的知乎收藏夹（真实数据，共 ${pc.count} 篇）】
+`
+        + `话题分布：${_tops || '暂无'}。
+`
+        + _old
+        + `
+他收藏过的题目举例：${_smp}
+`
+        + `规则：你可以自然地引用这些真实内容来提问或共情，但不要连篇罗列，不要说"根据数据"这类系统腔。每次最多提一篇。`;
+    }
+  }catch(e){}
+
   try{
     const r = await fetch('/api/chat', {
       method:'POST',
       headers:{'Content-Type':'application/json','X-Client-Id':clientId()},
       body: JSON.stringify({
         messages:[
-          {role:'system', content:_sys},
+          {role:'system', content:_sys + _sysCtx},
           {role:'user', content:text},
         ],
         backend:'free',   // 闲聊走免费快链：2 秒内要出声，不能让人干等看山 25s
