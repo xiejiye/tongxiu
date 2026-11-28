@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""四层验收：一条命令看到全貌。
+"""五层验收：一条命令看到全貌。
 
 不需要记 53 个套件名。按「评委能感知到的层次」跑四层：
 
@@ -31,6 +31,11 @@ LAYERS = [
     ]),
     ("L4 差异层", [
         ("界面差异化", "ui_per_user_test.py", r"(\d+)/(\d+) 通过"),
+        ("并发隔离", "concurrent_isolation_test.py", r"CONCURRENT_RESULT (\d+)/(\d+) leak=0"),
+    ]),
+    ("L5 审美层", [
+        # 数 AI 味的视觉指纹：圆角档数/字号档数/发光阴影/emoji
+        ("AI 味审计", "ai_flavor_audit.py", r"AI_FLAVOR (?:PASS|FAIL)"),
     ]),
 ]
 
@@ -51,6 +56,10 @@ def run_one(script, pat):
         if not m:
             tail = out.strip().split(chr(10))[-1:] or [""]
             return 0, 0, f"无匹配 · {tail[0][:50]}"
+        # 形如 "AI_FLAVOR PASS" 的布尔型套件：没有分数，PASS 记 1/1
+        if m.re.groups == 0:
+            okk = "PASS" in m.group(0)
+            return (1 if okk else 0), 1, f"{time.time()-t0:.0f}s"
         return int(m.group(1)), int(m.group(2)), f"{time.time()-t0:.0f}s"
     except subprocess.TimeoutExpired:
         return 0, 0, "超时"
@@ -60,7 +69,7 @@ def run_one(script, pat):
 
 def main():
     print("=" * 66)
-    print("四层验收（评委可感知的层次）")
+    print("五层验收（评委可感知的层次）")
     print("=" * 66)
     all_ok = True
     total_p = total_a = 0
@@ -79,7 +88,7 @@ def main():
 
     print("\n" + "=" * 66)
     print(f"合计 {total_p}/{total_a}")
-    print(f"结论：{'四层全部通过' if all_ok else '有层未通过（见上）'}")
+    print(f"结论：{'五层全部通过' if all_ok else '有层未通过（见上）'}")
     print(f"LAYERS_RESULT {'PASS' if all_ok else 'FAIL'} {total_p}/{total_a}")
     return 0 if all_ok else 1
 
