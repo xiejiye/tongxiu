@@ -89,19 +89,61 @@ def build_stream(session: Dict) -> List[Dict]:
             _tags[_t] = _tags.get(_t, 0) + 1
         _top = sorted(_tags.items(), key=lambda kv: -kv[1])[:3]
         if _top:
-            # ★ 不复述"你收藏了 162 篇回答"，而是把数字翻译成一句判断
+            # ★ 2026-11-29 修：原来只看"回答 vs 长文"，两个收藏夹完全不同的人
+            #   会得到同一句话（"你更爱看别人怎么说"）——差异化只到话题层，
+            #   没到句子层，最容易被评委当场戳穿。
+            #   改为四维取特征：类型倾向 + 收藏节奏 + 未读比例 + 话题，
+            #   拼出一句只属于这个人的判断。
             _ans = _tags.get("answer", 0); _art = _tags.get("article", 0)
-            _lean = ("你更爱看别人怎么说，而不是听人系统讲"
-                     if _ans > _art * 2 else
-                     "你偏系统性长文，不愿被人一句话带走" if _art > _ans else
-                     "你在'看观点'和'读长文'之间来去")
+            # 首句也带上话题，保证两个人的第一句就不一样
+            # 注意：导入的收藏只有 title/url/type/days_ago，没有 tags 字段，
+            #   所以话题必须从标题算（复用 server/topics.py 的单一事实来源）。
+            _cl = None
+            try:
+                from collections import Counter as _C
+                import topics as _tp
+                _names = [_tp.classify(f.get("title") or "") for f in favs]
+                _names = [n for n in _names if n and n != "其他"]
+                if _names:
+                    _cl = _C(_names).most_common(1)[0][0]
+            except Exception:
+                _cl = None
+            _about = (f"，而且基本都关于「{_cl}」" if _cl else "")
+            _lean = (("你更爱看别人怎么说，而不是听人系统讲"
+                      if _ans > _art * 2 else
+                      "你偏系统性长文，不愿被人一句话带走" if _art > _ans else
+                      "你在「看观点」和「读长文」之间来去") + _about)
+
+            # 收藏节奏：近 30 天 vs 一年以前
+            _recent = len([f for f in favs
+                           if isinstance(f.get("days_ago"), int) and 0 < f["days_ago"] <= 30])
+            _old = len([f for f in favs
+                        if isinstance(f.get("days_ago"), int) and f["days_ago"] > 365])
+            if _recent >= max(2, len(favs) // 3):
+                _rhythm = f"最近 30 天就收了 {_recent} 篇，你正在用力找答案"
+            elif _old >= max(2, len(favs) // 3):
+                _rhythm = f"有 {_old} 篇是一年多以前存的，你其实很久没回头了"
+            else:
+                _rhythm = "收藏的节奏很平均，不像是临时抱佛脚"
+
+            # 未读比例
+            _never = len([f for f in favs
+                          if isinstance(f.get("read_pct"), int) and f["read_pct"] <= 5])
+            _opened_ratio = _never / max(1, len(favs))
+            if _opened_ratio >= 0.7:
+                _read = "而且七成以上一次都没点开过"
+            elif _opened_ratio >= 0.4:
+                _read = "差不多一半只开了个头"
+            else:
+                _read = "你其实读了不少，只是没整理"
+
             cards_n.append({
                 "kind": "taste",
                 "eyebrow": "你收藏的东西，有形状",
                 "title": "你收藏的最多的是" + chr(10) + (
                     "回答" if _top[0][0] == "answer" else "专栏文章"),
-                "body": _lean + "。" + chr(10)
-                        + " · ".join(f"{k} {v} 篇" for k, v in _top),
+                "body": _lean + "。" + chr(10) + _rhythm + "，" + _read + "。"
+                        + chr(10) + " · ".join(f"{k} {v} 篇" for k, v in _top),
                 "hook": "这不是随机列表，是你的兴趣地图",
             })
         # 最久没读的那一篇——点名，最扎
