@@ -54,6 +54,19 @@ def main():
     check("状态切为 real", st.get("mode") == "real" and st.get("count") == len(FAVS),
           f"mode={st.get('mode')} count={st.get('count')}")
 
+    # ②b 两个接口必须说同一件事（favorites-status vs my-favorites）
+    #     曾经 status 报 18 篇、my-favorites 回 5 篇 mock，
+    #     导致顶栏绿色「已授权18篇」而开场白写「5 篇」。
+    mf = httpx.get(f"{BASE}/api/zhihu/my-favorites", headers=H, timeout=30).json()
+    mf_list = mf.get("favorites") or []
+    check("两个接口口径一致",
+          mf.get("mode") == "real" and len(mf_list) == st.get("count"),
+          f"status={st.get('mode')}/{st.get('count')} my-fav={mf.get('mode')}/{len(mf_list)}")
+    titles_in = {f["title"] for f in FAVS}
+    check("my-favorites 是导入的那批",
+          bool(mf_list) and (mf_list[0].get("title") in titles_in),
+          f"首条={(mf_list[0].get('title') if mf_list else '')[:30]}")
+
     # ③ raw_text 解析（用户实际会粘贴的格式）
     CID2 = f"imp-raw-{int(time.time())}"
     H2 = {"X-Client-Id": CID2}
@@ -116,6 +129,32 @@ def main():
                     json={"raw_text": "   "}).json()
     check("空输入不崩", r9.get("ok") is False and "error" in r9,
           r9.get("error", "")[:40])
+
+    # ⑩ 持久化：real_favorites 必须在 store 的立即落盘字段里
+    #    （否则服务一重启，用户导入的真实收藏全没）
+    try:
+        src = open("server/main.py", encoding="utf-8").read()
+        eager_ok = '"real_favorites"' in src and "_EAGER" in src
+        # 粗判：_EAGER 定义块里要能同时看到这两个字段
+        import re as _re
+        m = _re.search(r"_EAGER\s*=\s*\{(.*?)\}", src, _re.S)
+        block = m.group(1) if m else ""
+        check("导入数据立即落盘",
+              "real_favorites" in block and "real_user" in block,
+              f"_EAGER 含 real_favorites={'real_favorites' in block}")
+    except Exception as e:
+        check("导入数据立即落盘", False, str(e)[:50])
+
+    # ⑪ 考古不能编时间戳（没有 days_ago 时必须 time_known=False）
+    CID3 = f"imp-arch-{int(time.time())}"
+    H3 = {"X-Client-Id": CID3}
+    httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H3, timeout=60,
+               json={"favorites": [{"title": f"无时间收藏{i}", "url": f"https://www.zhihu.com/question/{i}"}
+                                    for i in range(4)]})
+    ar3 = httpx.get(f"{BASE}/api/favorites/archaeology", headers=H3, timeout=60).json()
+    check("无时间戳不编漂移", ar3.get("time_known") is False
+          and "不编造" in (ar3.get("story") or ""),
+          f"time_known={ar3.get('time_known')} story={((ar3.get('story') or '')[:34])}")
 
     ok_n = sum(1 for _, ok, _ in rows if ok)
     print("=" * 62)
