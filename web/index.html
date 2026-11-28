@@ -593,6 +593,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 :root[data-skin="纸墨"][data-persona="同伴"]{--p1:#2f7d70;--p2:#4a9d90;--bubble-border:rgba(47,125,112,.2)}
 :root[data-skin="纸墨"][data-persona="恋人"]{--p1:#a65278;--p2:#c47a9c;--bubble-border:rgba(166,82,120,.2)}
 :root[data-skin="纸墨"] .bubble{box-shadow:0 1px 3px rgba(60,50,36,.08)}
+/* ★ 纸墨皮肤下，三个人格的气泡底必须是浅色 ——
+   否则深色气泡(#141828/.94)配墨字 #1c1917 = 黑底黑字，肉眼无法阅读。
+   人格差异改由边框色/圆角/行距承担，底色统一为宣纸浅色。 */
+:root[data-skin="纸墨"][data-persona] .bubble{
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(252,248,240,.88));
+  color:#1c1917;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
 :root[data-skin="熔岩"]{--bg:#170a0a;--bg2:#1f0e0e;--panel:rgba(255,120,60,.06);--panel-strong:rgba(255,110,50,.12);--line:rgba(255,130,70,.2);--glow1:rgba(255,90,30,.2);--glow2:rgba(200,50,20,.14);--p1:#ff6a2b;--p2:#ffb03a;--amber:#ffb03a}
 :root[data-skin="极光"]{--bg:#06120f;--bg2:#0a1c16;--panel:rgba(52,211,153,.06);--panel-strong:rgba(52,211,153,.12);--line:rgba(52,211,153,.2);--glow1:rgba(52,211,153,.22);--glow2:rgba(34,211,238,.16);--p1:#34d399;--p2:#22d3ee;--amber:#6ee7b7}
 :root[data-skin="鎏金"]{--bg:#14100a;--bg2:#1c1610;--panel:rgba(251,191,36,.06);--panel-strong:rgba(251,191,36,.12);--line:rgba(251,191,36,.22);--glow1:rgba(251,191,36,.2);--glow2:rgba(180,120,20,.14);--p1:#fbbf24;--p2:#e0a52c;--amber:#fcd34d}
@@ -5205,9 +5213,10 @@ async function setPersona(p){
       };
     });
     b.appendChild(g);
+    enableInput(true);
     return;
   }
-  if(p==='恋人'){ showLover(loverGender); return; }
+  if(p==='恋人'){ showLover(loverGender); enableInput(true); return; }
   const charInfo = {
     '先生': {img:'/assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
              intro:'我在这儿。<br><span style="font-size:12.5px;color:var(--dim)">「你先说，我听着。说不通的地方，就是我们要一起找的地方。」</span>'},
@@ -5223,6 +5232,9 @@ async function setPersona(p){
   card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}">
     <div class="lover-name" style="background:linear-gradient(90deg,${_pc},color-mix(in srgb,${_pc} 62%,#000))">${charInfo.name} <span>${charInfo.tag}</span></div>`;
   b2.appendChild(card2);
+  // ★ 切换人格也要能直接开口 —— 之前只有「选文章」路径解锁输入框，
+  //   从人格入口进来的人永远面对一个 disabled 的输入框。
+  enableInput(true);
 }
 function renderSkinPop(){
   const pop = document.getElementById('skinPop');
