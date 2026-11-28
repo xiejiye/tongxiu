@@ -24,6 +24,8 @@ SUITES = [
     ("收藏夹导入", "work/import_favorites_test.py", r"(\d+)/(\d+)"),
     # 用户要求「三个人格独立，三个聊天界面」。这套锁住三条对话线不串台。
     ("三线程隔离", "work/three_threads_test.py", r"(\d+)/(\d+)"),
+    # 用户要求「三种人格是三种对待用户的方式，所有功能区别对待」
+    ("人格差异化", "work/persona_diff_test.py", r"(\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
