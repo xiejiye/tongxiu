@@ -48,9 +48,13 @@ def build_stream(session: Dict) -> List[Dict]:
     favs = session.get("real_favorites") or []
     cards: List[Dict] = []
 
-    # ---- 0. 冷启动：还没有学习记录 ----
-    # 评委第一眼点进来不该看到空白。直接给他一个动作。
-    if not learned:
+    # ---- 0. 冷启动 ----
+    # ★ 2026-11-28 修正：原来「没学过」就只给一张冷启动卡，
+    #   哪怕用户已经导入了真实收藏夹。可收藏夹本身就是最好的剖面素材——
+    #   用户还没读，不代表系统看不见他关心什么。
+    #   改为：有真实收藏夹 → 用收藏夹生成剖面（无模型调用，纯统计）；
+    #         连收藏夹都没有 → 才给冷启动引导。
+    if not learned and len(favs) < 2:
         return [{
             "kind": "cold",
             "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
@@ -59,6 +63,60 @@ def build_stream(session: Dict) -> List[Dict]:
                     "你会看到自己的认知是怎么一层层长出来的。",
             "hook": "只需一秒，然后往下刷",
         }]
+
+    if not learned and len(favs) >= 2:
+        # 只用收藏夹能确定的事实，不编造"你读懂了什么"
+        _ds = [int(f.get("days_ago") or 0) for f in favs if f.get("days_ago")]
+        _oldest = max(_ds) if _ds else 0
+        _rp = [f.get("read_pct") for f in favs if isinstance(f.get("read_pct"), int)]
+        _never = len([x for x in _rp if x == 0])
+        _half = len([x for x in _rp if 0 < x < 100])
+        cards_n: List[Dict] = []
+        cards_n.append({
+            "kind": "opening",
+            "eyebrow": "COGNITIVE CULTIVATION · 你的收藏夹",
+            "title": (f"你放了 {_oldest} 天，" + chr(10) + "一直没读完"
+                      if _oldest else "这些你都收着，" + chr(10) + "还没真正打开"),
+            "body": (f"你的知乎收藏夹里躺着 {len(favs)} 篇。"
+                     + (f" 其中 {_never} 篇一次都没打开过。" if _never else "")
+                     + (f" 还有 {_half} 篇读了一半。" if _half else "")),
+            "hook": "往下，看看你到底在收藏什么",
+        })
+        # 收藏夹的"题材指纹"——纯统计，不需要学过
+        _tags: Dict[str, int] = {}
+        for f in favs:
+            _t = (f.get("type") or "article")
+            _tags[_t] = _tags.get(_t, 0) + 1
+        _top = sorted(_tags.items(), key=lambda kv: -kv[1])[:3]
+        if _top:
+            cards_n.append({
+                "kind": "taste",
+                "eyebrow": "你收藏的东西，有形状",
+                "title": "你收藏的最多的是" + chr(10) + (
+                    "回答" if _top[0][0] == "answer" else "专栏文章"),
+                "body": " · ".join(f"{k} {v} 篇" for k, v in _top),
+                "hook": "这不是随机列表，是你的兴趣地图",
+            })
+        # 最久没读的那一篇——点名，最扎
+        if _ds:
+            _worst = max(favs, key=lambda f: int(f.get("days_ago") or 0))
+            cards_n.append({
+                "kind": "mirror",
+                "eyebrow": "最久的一篇",
+                "title": f"《{(_worst.get('title') or '')[:22]}》",
+                "body": (f"你收藏它已经 {int(_worst.get('days_ago') or 0)} 天。"
+                         f" 阅读进度 {_worst.get('read_pct') or 0}%。"),
+                "hook": "要不要现在就把它读完？",
+            })
+        cards_n.append({
+            "kind": "finale",
+            "eyebrow": "从这一步开始",
+            "title": "收藏是起点，" + chr(10) + "读懂才是你的",
+            "body": "挑一篇，我用三分钟讲骨架，然后问你一个问题——"
+                    "你答不上来的地方，就是你的边界。",
+            "hook": "回到上面，挑一篇开始",
+        })
+        return cards_n
 
     # ---- 1. 开场：换切入角度，避免和开场动画第2幕重复 ----
     #   开场动画用「47篇/读懂几层」制造痛点，这里改用「时间」切入：

@@ -2233,6 +2233,88 @@ async def zhihu_my_favorites(sid: str = ""):
 
 
 
+@app.post("/api/zhihu/import-favorites")
+async def zhihu_import_favorites(body: Dict):
+    """★ 真实收藏夹导入（2026-11-28 用户提供知乎号）。
+
+    比 OAuth 更早可用：用户在自己浏览器打开收藏夹，把内容粘过来，
+    或直接跑脚本抓。导入后走和 OAuth 完全相同的下游路径——
+    immersion / insight / source 溯源全部自动用真实数据。
+
+    接受三种格式（都转成统一 favorites 结构）：
+      A) {"favorites":[{title,url,type,excerpt,days_ago,read_pct}, ...]}
+      B) {"raw_text": "多行文本，每行=一个标题或标题	链接"}
+      C) {"items":[...]}  同 A
+    """
+    favs = body.get("favorites") or body.get("items") or []
+    raw = (body.get("raw_text") or "").strip()
+
+    if not favs and raw:
+        # 兜底解析：每行一条。支持「标题 | 链接」「标题	链接」「标题 链接」
+        import re as _re
+        out = []
+        for ln in raw.split(chr(10)):
+            ln = ln.strip()
+            if not ln or len(ln) < 3:
+                continue
+            url = ""
+            m = _re.search(r"https?://\S+", ln)
+            if m:
+                url = m.group(0).rstrip("，,。.)）")
+                title = ln.replace(url, "").strip(" 	|｜-—·")
+            else:
+                title = ln
+            if not title:
+                continue
+            is_q = "/question/" in url
+            out.append({
+                "title": title[:120],
+                "url": url,
+                "type": "answer" if is_q else "article",
+                "excerpt": "",
+                "days_ago": None,
+                "read_pct": None,
+            })
+        favs = out
+
+    # 规范化：补齐字段，过滤空标题
+    clean = []
+    for i, f in enumerate(favs):
+        if not isinstance(f, dict):
+            continue
+        t = (f.get("title") or "").strip()
+        if not t:
+            continue
+        clean.append({
+            "title": t[:120],
+            "url": (f.get("url") or "").strip(),
+            "type": f.get("type") or ("answer" if "/question/" in (f.get("url") or "") else "article"),
+            "excerpt": (f.get("excerpt") or "")[:600],
+            "days_ago": f.get("days_ago"),
+            "read_pct": f.get("read_pct"),
+        })
+
+    if not clean:
+        return {"ok": False, "error": "没有解析出任何有效条目", "count": 0}
+
+    SESSION["real_favorites"] = clean
+    SESSION["real_user"] = body.get("user") or {
+        "name": "知乎用户", "headline": f"导入 {len(clean)} 篇收藏"}
+    # 清掉基于旧数据的缓存，避免拿演示数据的洞察冒充真实
+    SESSION.pop("chain_cache", None)
+    return {"ok": True, "count": len(clean), "mode": "real",
+            "sample": [c["title"] for c in clean[:3]]}
+
+
+@app.post("/api/zhihu/clear-favorites")
+async def zhihu_clear_favorites():
+    """清空已导入的真实收藏夹，回到演示数据"""
+    SESSION.pop("real_favorites", None)
+    SESSION.pop("real_user", None)
+    SESSION.pop("chain_cache", None)
+    return {"ok": True, "mode": "mock"}
+
+
 @app.post("/api/zhihu/pick-article")
 async def zhihu_pick_article(body: Dict):
     """把用户从收藏夹选的文章设为当前学习对象"""

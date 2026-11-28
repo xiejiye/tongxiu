@@ -756,6 +756,32 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 
 /* 系统状态（技术透明度） */
+/* 收藏夹导入面板 */
+.imp-overlay{position:fixed;inset:0;z-index:320;display:none;align-items:center;
+  justify-content:center;background:rgba(20,16,12,.5);backdrop-filter:blur(6px)}
+.imp-overlay.show{display:flex}
+.imp-card{width:min(620px,92vw);max-height:86vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:22px 24px;
+  box-shadow:0 18px 60px rgba(0,0,0,.28)}
+.imp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.imp-head h3{font-size:16px;color:var(--text);margin:0}
+.imp-x{background:none;border:none;font-size:24px;line-height:1;color:var(--faint);
+  cursor:pointer;min-width:36px;min-height:36px}
+.imp-x:hover{color:var(--text)}
+.imp-note{font-size:12.5px;color:var(--dim);line-height:1.7;margin:0 0 14px}
+.imp-ta{width:100%;min-height:190px;padding:12px 14px;font-size:13px;line-height:1.7;
+  border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--panel-strong);
+  color:var(--text);font-family:var(--font-mono);resize:vertical}
+.imp-ta:focus{outline:none;border-color:var(--p1)}
+.imp-row{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.imp-btn{min-height:38px;padding:0 18px;border-radius:999px;border:none;cursor:pointer;
+  background:var(--pgrad);color:#fff;font-size:13px;font-weight:600}
+.imp-btn.ghost{background:none;border:1px solid var(--line-strong);color:var(--dim)}
+.imp-btn.ghost:hover{color:var(--text);border-color:var(--p1)}
+.imp-st{font-size:12.5px;color:var(--dim)}
+.imp-st.ok{color:var(--green)}
+.imp-st.err{color:var(--red)}
+
 /* 数据来源徽章：诚实标注，不假装真实收藏夹。OAuth 接通后自动变绿 */
 .dsrc{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 11px;
   border-radius:999px;border:1px solid var(--line);background:var(--panel-strong);
@@ -1751,6 +1777,24 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 </div>
 
 <!-- 收藏夹考古：每个用户独有的知乎收藏时间轴 -->
+<div class="imp-overlay" id="impOverlay" aria-hidden="true">
+  <div class="imp-card">
+    <div class="imp-head">
+      <h3>导入你的知乎收藏夹</h3>
+      <button class="imp-x" id="impClose" aria-label="关闭">×</button>
+    </div>
+    <p class="imp-note">
+      在浏览器打开 <b>知乎 → 我的 → 收藏</b>，把标题复制过来（每行一条，可带链接）。
+      导入后所有功能立刻改用你的真实收藏夹——不是演示数据。
+    </p>
+    <textarea id="impText" class="imp-ta" placeholder="每行一条，例如：&#10;费曼学习法：为什么教是最好的学 https://zhuanlan.zhihu.com/p/123456&#10;为什么商场一楼永远卖化妆品 https://www.zhihu.com/question/654321"></textarea>
+    <div class="imp-row">
+      <button class="imp-btn" id="impDo">导入</button>
+      <button class="imp-btn ghost" id="impClear">清空，回到演示数据</button>
+      <span class="imp-st" id="impSt"></span>
+    </div>
+  </div>
+</div>
 <div class="arch-overlay" id="archOverlay" aria-hidden="true">
   <div class="arch-panel">
     <div class="arch-head">
@@ -5253,6 +5297,43 @@ async function setPersona(p){
   //   从人格入口进来的人永远面对一个 disabled 的输入框。
   enableInput(true);
 }
+// ── 收藏夹导入 ───────────────────────────────────────────────
+// 用户手动粘贴真实收藏夹 → 全站立刻改用真实数据（不再演示）
+function openImportPanel(){
+  const o=document.getElementById('impOverlay');
+  if(o){ o.classList.add('show'); setTimeout(()=>{ const t=document.getElementById('impText'); if(t) t.focus(); },120); }
+}
+function closeImportPanel(){
+  const o=document.getElementById('impOverlay');
+  if(o) o.classList.remove('show');
+}
+async function doImport(){
+  const ta=document.getElementById('impText');
+  const st=document.getElementById('impSt');
+  if(!ta||!st) return;
+  const raw=(ta.value||'').trim();
+  if(!raw){ st.className='imp-st err'; st.textContent='先粘贴几行收藏标题'; return; }
+  st.className='imp-st'; st.textContent='导入中…';
+  try{
+    const r=await api('/api/zhihu/import-favorites',{method:'POST',body:JSON.stringify({raw_text:raw})});
+    if(!r.ok){ st.className='imp-st err'; st.textContent=r.error||'导入失败'; return; }
+    st.className='imp-st ok';
+    st.textContent=`已导入 ${r.count} 篇 —— 现在全站用的是你的真实收藏夹`;
+    try{ refreshDataSourceBadge(); }catch(e){}
+    setTimeout(()=>{ closeImportPanel(); location.reload(); }, 1400);
+  }catch(e){
+    st.className='imp-st err'; st.textContent='导入失败：'+(e.message||'网络问题');
+  }
+}
+async function clearImport(){
+  const st=document.getElementById('impSt');
+  try{
+    await api('/api/zhihu/clear-favorites',{method:'POST',body:'{}'});
+    st.className='imp-st'; st.textContent='已清空，回到演示数据';
+    setTimeout(()=>{ closeImportPanel(); location.reload(); }, 1200);
+  }catch(e){ st.className='imp-st err'; st.textContent='清空失败'; }
+}
+
 // ── 数据来源徽章 ─────────────────────────────────────────────
 // 诚实原则：接的是演示数据就明说，不假装成"你的真实收藏夹"。
 // OAuth 接通后自动切换成绿色"已授权"。
@@ -5276,15 +5357,20 @@ async function refreshDataSourceBadge(){
              +(oauth?'（凭证已就绪）':'（等赛事发 OAuth 凭证）');
   }
   el_.onclick=async ()=>{
-    const st=await (async()=>{try{return await api('/api/zhihu/favorites-status')}catch(e){return null}})();
+    let st=null;
+    try{ st=await api('/api/zhihu/favorites-status'); }catch(e){}
     const real=st&&st.mode==='real'&&st.count>0;
-    await aiSay(real
-      ? `这是你的<b class="hl-p">真实知乎收藏夹</b>（${st.count} 篇，已授权）。<br>我读的是你真正收藏过、真正没读完的东西。`
-      : `现在用的是<b>演示收藏夹</b>——5 篇按知乎真实话题结构预置的文章（费曼学习法 / 认知偏差 / 知识管理 / 商业结构 / 储蓄配置）。<br><br>`+
-        `<span style="color:var(--dim);font-size:13px">为什么是演示数据：`+
-        `知乎收藏夹需要官方 OAuth 授权，赛事 12.05 才发凭证。<br>`+
-        `接口已经按真实 OAuth 格式写好——凭证一到，设 4 个环境变量就能换成你自己的收藏夹，代码不用改。<br><br>`+
+    if(real){
+      await aiSay(`这是你的<b class="hl-p">真实知乎收藏夹</b>（${st.count} 篇）。<br>我读的是你真正收藏过、真正没读完的东西。<br>`+
+        `<span style="font-size:12.5px;color:var(--dim)">想换一批？点右上角徽章再导入一次。</span>`, 400);
+      openImportPanel();
+    }else{
+      await aiSay(`现在用的是<b>演示收藏夹</b>——按知乎真实话题结构预置的几篇文章。<br><br>`+
+        `<span style="color:var(--dim);font-size:13px">想用你自己的？点下面这个按钮，把收藏标题粘进来就行。<br>`+
+        `导入后沉浸流、洞察链、溯源全部换成你的真实收藏——不再是演示。<br><br>`+
         `我不会假装这些是你收藏的。</span>`, 400);
+      openImportPanel();
+    }
   };
 }
 function renderSkinPop(){
@@ -6129,6 +6215,16 @@ function initMobileDrawer(){
   bg.onclick = closeDrawer;
   close.onclick = closeDrawer;
 }
+
+// 收藏夹导入面板绑定
+try{
+  const _ic=document.getElementById('impClose'); if(_ic) _ic.onclick=closeImportPanel;
+  const _id=document.getElementById('impDo');    if(_id) _id.onclick=doImport;
+  const _icl=document.getElementById('impClear');if(_icl) _icl.onclick=clearImport;
+  const _io=document.getElementById('impOverlay');
+  if(_io) _io.onclick=(e)=>{ if(e.target===_io) closeImportPanel(); };
+  document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
+}catch(e){}
 
 // 启动：刷新数据来源徽章（诚实标注演示数据 / 已授权真实收藏夹）
 try{ refreshDataSourceBadge(); }catch(e){}

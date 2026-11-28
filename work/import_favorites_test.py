@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+"""真实收藏夹导入回归测试
+
+2026-11-28 用户提供知乎号，要求接真实收藏夹。
+OAuth 要等赛事 12.05 发凭证，但收藏夹导入可以立刻可用：
+用户在自己浏览器打开收藏夹 → 粘贴 → 全站换成真实数据。
+
+这套测的是「导入之后，每一个功能真的用了真实数据」，不是只测接口返回 200。
+"""
+import sys, time, json
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+import httpx
+import urllib.parse
+
+BASE = "http://127.0.0.1:8000"
+rows = []
+
+
+def check(name, ok, detail=""):
+    rows.append((name, ok, detail))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name} | {detail}")
+
+
+# 一批"看起来像真人收藏"的数据，带不同天数/进度
+FAVS = [
+    {"title": "费曼学习法：为什么教是最好的学", "url": "https://zhuanlan.zhihu.com/p/111",
+     "type": "article", "excerpt": "讲不清就是没懂", "days_ago": 187, "read_pct": 12},
+    {"title": "为什么商场一楼永远卖化妆品，顶楼才是电影院？", "url": "https://www.zhihu.com/question/222",
+     "type": "answer", "excerpt": "冲动消费买最贵铺位", "days_ago": 62, "read_pct": 0},
+    {"title": "如何系统性地搭建个人知识管理体系？", "url": "https://zhuanlan.zhihu.com/p/333",
+     "type": "article", "excerpt": "收藏不等于学会", "days_ago": 241, "read_pct": 0},
+    {"title": "为什么聪明人也经常做蠢事？——认知偏差入门", "url": "https://www.zhihu.com/question/444",
+     "type": "answer", "excerpt": "确认偏误", "days_ago": 133, "read_pct": 3},
+    {"title": "普通人的第一笔储蓄，应该怎么配置？", "url": "https://www.zhihu.com/question/555",
+     "type": "answer", "excerpt": "先建应急金", "days_ago": 305, "read_pct": 0},
+    {"title": "为什么我们总是高估短期、低估长期？", "url": "https://www.zhihu.com/question/666",
+     "type": "answer", "excerpt": "双曲贴现", "days_ago": 88, "read_pct": 50},
+]
+
+
+def main():
+    CID = f"imp-{int(time.time())}"
+    H = {"X-Client-Id": CID}
+
+    # ① 结构化导入
+    r = httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H, timeout=60,
+                   json={"favorites": FAVS}).json()
+    check("结构化导入", r.get("ok") and r.get("count") == len(FAVS),
+          f"count={r.get('count')}")
+
+    # ② 状态切成 real
+    st = httpx.get(f"{BASE}/api/zhihu/favorites-status", headers=H, timeout=30).json()
+    check("状态切为 real", st.get("mode") == "real" and st.get("count") == len(FAVS),
+          f"mode={st.get('mode')} count={st.get('count')}")
+
+    # ③ raw_text 解析（用户实际会粘贴的格式）
+    CID2 = f"imp-raw-{int(time.time())}"
+    H2 = {"X-Client-Id": CID2}
+    txt = "\n".join(f"{f['title']} {f['url']}" for f in FAVS[:4])
+    r2 = httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H2, timeout=60,
+                    json={"raw_text": txt}).json()
+    check("raw_text 解析", r2.get("ok") and r2.get("count") == 4,
+          f"count={r2.get('count')}")
+    # 纯标题无链接也要能导
+    r2b = httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H2, timeout=60,
+                     json={"raw_text": "纯标题一条\n纯标题第二条"}).json()
+    check("纯标题也能导", r2b.get("ok") and r2b.get("count") == 2,
+          f"count={r2b.get('count')}")
+
+    # ④ 沉浸流用真实收藏夹（还没学过任何文章的情况）
+    im = httpx.get(f"{BASE}/api/immersion", headers=H, timeout=120).json()
+    cards = im.get("cards") or []
+    kinds = [c.get("kind") for c in cards]
+    check("沉浸流非冷启动", kinds and kinds[0] != "cold",
+          f"{len(cards)} 屏 {kinds}")
+    # 必须出现真实数字 305 天（FAVS 里最老的）
+    alltxt = " ".join((c.get("title") or "") + (c.get("body") or "") for c in cards)
+    check("沉浸流用真实天数", "305" in alltxt, "出现 305 天（最老一篇）")
+    check("沉浸流点名最老一篇", "储蓄" in alltxt, "点名《第一笔储蓄…》")
+
+    # ⑤ 洞察链用真实收藏 + 溯源带真实 url
+    ic = httpx.post(f"{BASE}/api/insight/chain", headers=H, timeout=240, json={}).json()
+    check("洞察链 found", ic.get("found") is True, f"a={(ic.get('a') or '')[:24]}")
+    srcs = ic.get("sources") or {}
+    a_url = (srcs.get("a") or {}).get("url") or ""
+    a_demo = (srcs.get("a") or {}).get("demo")
+    check("溯源是真链接", a_url.startswith("https://") and a_demo is False,
+          f"url={a_url[:46]} demo={a_demo}")
+
+    # ⑥ 洞察链的两篇必须来自我导入的那批（不能是演示数据）
+    titles = {f["title"] for f in FAVS}
+    a_t = (ic.get("a") or "").strip("《》")
+    b_t = (ic.get("b") or "").strip("《》")
+    check("洞察链用导入的数据",
+          any(a_t and a_t in t for t in titles) and any(b_t and b_t in t for t in titles),
+          f"a={a_t[:20]} b={b_t[:20]}")
+
+    # ⑦ 考古端点也该用真实收藏
+    try:
+        ar = httpx.get(f"{BASE}/api/favorites/archaeology", headers=H, timeout=60).json()
+        ok_ar = (ar.get("items") or []) and ar.get("span_days")
+        check("收藏夹考古用真实数据", bool(ok_ar),
+              f"items={len(ar.get('items') or [])} span={ar.get('span_days')}")
+    except Exception as e:
+        check("收藏夹考古用真实数据", False, str(e)[:60])
+
+    # ⑧ 清空后回到 mock
+    cl = httpx.post(f"{BASE}/api/zhihu/clear-favorites", headers=H, timeout=30).json()
+    st2 = httpx.get(f"{BASE}/api/zhihu/favorites-status", headers=H, timeout=30).json()
+    check("清空回到 mock", cl.get("ok") and st2.get("mode") == "mock",
+          f"mode={st2.get('mode')}")
+
+    # ⑨ 空输入不崩、给明确错误
+    r9 = httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H, timeout=30,
+                    json={"raw_text": "   "}).json()
+    check("空输入不崩", r9.get("ok") is False and "error" in r9,
+          r9.get("error", "")[:40])
+
+    ok_n = sum(1 for _, ok, _ in rows if ok)
+    print("=" * 62)
+    print(f"收藏夹导入：{ok_n}/{len(rows)} 通过")
+    for n, ok, d in rows:
+        if not ok:
+            print(f"  失败: {n} — {d}")
+    return 0 if ok_n == len(rows) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
