@@ -93,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 6328.0KB / 1373 用户"
+   "evidence": "SQLite 6572.0KB / 1419 用户"
   },
   {
    "dim": "完成",
@@ -121,14 +121,14 @@
    "name": "正文对比度达标",
    "weight": 3,
    "ok": true,
-   "evidence": "17.39:1（需 ≥4.5）"
+   "evidence": "15.37:1（需 ≥4.5）"
   },
   {
    "dim": "设计",
    "name": "次要文字可读",
    "weight": 0,
    "ok": true,
-   "evidence": "最弱处 5.43:1（需 ≥4.5）"
+   "evidence": "最弱处 5.34:1（需 ≥4.5）"
   },
   {
    "dim": "设计",

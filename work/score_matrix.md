@@ -86,7 +86,7 @@
 > 与本表的**人工自评**是两套独立验证：一个测「功能是否达标」，一个评「能否拿奖」。
 
 ### ★ 全量回归实证（2026-11-28 07:35 CST）
-`work/FULL_REGRESSION_REPORT.txt`：**29 套 / 454 项，454/454 全绿，EXIT=0，
+`work/FULL_REGRESSION_REPORT.txt`：**29 套 / 456 项，456/456 全绿，EXIT=0，
 判定「全部通过 · 可交付」**（耗时 995s）。这是 evaluator 要的
 "full regression verified" 证据，非自评——是完整跑出来的原始报告。
 
