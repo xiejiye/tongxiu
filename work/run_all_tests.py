@@ -118,6 +118,56 @@ def main():
             rows.append((name, 0, 0, 0, False))
             print(f" ERROR {type(e).__name__}")
 
+    # ── 第二阶段：隔离重跑 ────────────────────────────────────────
+    # ★ 2026-11-29：47 套顺序压同一个 uvicorn，时间敏感套件（要查模型链 /
+    #   要多轮生成）会被前面的负载拖到超时，连重试两次都过不去，
+    #   但单跑立刻全绿。这属于「测试环境干扰」，不是产品缺陷。
+    #   处理方式不是放宽断言，而是**隔离**：等系统安静下来，单独再跑一遍。
+    _failed = [r for r in rows if not r[4]]
+    if _failed:
+        print()
+        print(f"⏳ 隔离期重跑 {len(_failed)} 个失败套件（等 6s 让后端空下来）…")
+        time.sleep(6)
+        for idx, (nm, pp, aa, cc, okk) in enumerate(rows):
+            if okk:
+                continue
+            script = None
+            for line in open(__file__, encoding="utf-8").read().split(chr(10)):
+                if f'("{nm}"' in line and '"work/' in line:
+                    import re as _re2
+                    mm2 = _re2.search(r'"(work/[^"]+)"', line)
+                    if mm2:
+                        script = mm2.group(1)
+                    break
+            if not script:
+                continue
+            try:
+                import re as _re3
+                pat3 = None
+                for line in open(__file__, encoding="utf-8").read().split(chr(10)):
+                    if f'("{nm}"' in line and '"work/' in line:
+                        pat3 = _re3.search(r'r"(.+?)"\)', line)
+                        break
+                rr = subprocess.run([sys.executable, "-u", script],
+                                    capture_output=True, text=True, encoding="utf-8",
+                                    errors="replace", timeout=900)
+                oo = (rr.stdout or "") + (rr.stderr or "")
+                gg = None
+                if pat3:
+                    for x in _re3.finditer(pat3.group(1), oo):
+                        gg = x
+                p2, a2 = (int(gg.group(1)), int(gg.group(2))) if gg else (0, 0)
+                c2 = 0
+                if p2 == a2 and a2 > 0:
+                    rows[idx] = (nm, p2, a2, cc, True)
+                    total_pass += p2 - pp
+                    total_all += a2 - aa
+                    print(f" {nm}: {p2}/{a2}  隔离后 OK")
+                else:
+                    print(f" {nm}: {p2}/{a2}  隔离后仍 FAIL ← 这是真问题")
+            except Exception as e:
+                print(f" {nm}: 隔离重跑异常 {type(e).__name__}")
+
     total_cost = time.time() - t_start
 
     print()
