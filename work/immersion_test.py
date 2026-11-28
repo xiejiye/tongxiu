@@ -34,8 +34,7 @@ def post(p, b=None):
 post("/api/demo/seed")
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    b = pw.chromium.launch(headless=True)
     pg = b.new_page(viewport={"width":1440,"height":900})
     errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -168,8 +167,7 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(300)
 
     # ===== 冷启动：新用户点进来也能一键填入数据 =====
-    cold = pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    cold = pw.chromium.launch(headless=True)
     cp = cold.new_page(viewport={"width":1440,"height":900})
     cerrs=[]
     cp.on("pageerror", lambda e: cerrs.append(str(e)))
@@ -215,8 +213,7 @@ with sync_playwright() as pw:
     cold.close()
 
     # ===== 移动端：抽屉入口 + 触屏滑动 =====
-    mob = pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    mob = pw.chromium.launch(headless=True)
     mctx = mob.new_context(viewport={"width":390,"height":844},
                            device_scale_factor=2, has_touch=True, is_mobile=True)
     mp = mctx.new_page()

@@ -10,7 +10,8 @@ import json
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:8000"
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# disabled: use Playwright bundled chromium (host Chrome triggers Windows credential checks)
+# CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 results = []
 
@@ -22,7 +23,7 @@ def check(name, ok, detail=""):
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, executable_path=CHROME)
+        browser = p.chromium.launch(headless=True)
 
         # ---- 1) 断网：收藏夹流程必须有提示 + 降级出路 ----
         page = browser.new_page(viewport={"width": 1440, "height": 1000})

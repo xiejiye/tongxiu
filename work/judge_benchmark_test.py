@@ -41,8 +41,7 @@ mm = [v for k,v in bench.items() if "MeetMind" in k][0]
 
 # 差异1：MeetMind 单一老师 vs 我们三种教学机制（行为可验证）
 with sync_playwright() as pw:
-    b = pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    b = pw.chromium.launch(headless=True)
     pg = b.new_page(viewport={"width":1440,"height":900})
     pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}');")
     pg.goto(BASE+"/"); pg.wait_for_timeout(11000)

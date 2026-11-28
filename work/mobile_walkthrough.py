@@ -9,14 +9,15 @@ if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8",er
 from playwright.sync_api import sync_playwright
 
 BASE=os.environ.get("TX_BASE","http://127.0.0.1:8000")
-CHROME=r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# disabled: use Playwright bundled chromium (host Chrome triggers Windows credential checks)
+# CHROME=r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 CID=f"mw-{int(time.time())}"
 res=[]
 def chk(n,ok,d):
     res.append(ok); print(f"{'[PASS]' if ok else '[FAIL]'} {n} | {d}")
 
 with sync_playwright() as pw:
-    b=pw.chromium.launch(headless=True,executable_path=CHROME)
+    b=pw.chromium.launch(headless=True)
     ctx=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,
                       has_touch=True,is_mobile=True)
     pg=ctx.new_page()

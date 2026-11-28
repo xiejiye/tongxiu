@@ -34,7 +34,8 @@ if hasattr(sys.stdout, "reconfigure"):
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:8000"
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# disabled: use Playwright bundled chromium (host Chrome triggers Windows credential checks)
+# CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 rows = []
 
@@ -46,7 +47,7 @@ def check(name, ok, detail):
 
 def main():
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=True, executable_path=CHROME)
+        b = p.chromium.launch(headless=True)
         pg = b.new_page(viewport={"width": 1440, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

@@ -48,8 +48,7 @@ chk("开场用真实收藏数", "5 篇" in op["body"] and "知乎收藏夹" in o
 # 前端一键切换入口：评委现场可演示"两个收藏夹不同"
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
-    br=pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    br=pw.chromium.launch(headless=True)
     pg=br.new_page(viewport={"width":1440,"height":900})
     cid=f"uitest-{int(time.time())}"
     pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid}');")

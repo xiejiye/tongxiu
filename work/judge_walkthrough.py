@@ -19,7 +19,8 @@ if hasattr(sys.stdout, "reconfigure"):
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:8000"
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# disabled: use Playwright bundled chromium (host Chrome triggers Windows credential checks)
+# CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 steps = []
 issues = []
@@ -50,7 +51,7 @@ def issue(text):
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, executable_path=CHROME)
+        browser = p.chromium.launch(headless=True)
         # 真·全新环境：零 cookie、零 localStorage、零缓存
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
         page = ctx.new_page()

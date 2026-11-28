@@ -71,8 +71,7 @@ chk("洞察链两篇可溯源",
 
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
-    br=pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    br=pw.chromium.launch(headless=True)
     pg=br.new_page(viewport={"width":1440,"height":900})
     pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}ui');")
     pg.goto(BASE+"/"); pg.wait_for_timeout(11000)

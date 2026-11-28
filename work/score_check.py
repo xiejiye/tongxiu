@@ -30,7 +30,8 @@ if hasattr(sys.stdout, "reconfigure"):
 import httpx
 
 BASE = "http://127.0.0.1:8000"
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+# disabled: use Playwright bundled chromium (host Chrome triggers Windows credential checks)
+# CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 results = []
 
@@ -195,7 +196,7 @@ def check_design():
     from playwright.sync_api import sync_playwright
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(headless=True, executable_path=CHROME)
+            b = p.chromium.launch(headless=True)
             pg = b.new_page(viewport={"width": 1440, "height": 950})
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))

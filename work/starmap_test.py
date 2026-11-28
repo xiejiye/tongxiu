@@ -22,8 +22,7 @@ def chk(n, ok, d):
     print(f"{P if ok else F} {n} | {d}")
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(headless=True,
-        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    b = pw.chromium.launch(headless=True)
     pg = b.new_page(viewport={"width":1440,"height":900})
     errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)))
