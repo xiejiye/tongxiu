@@ -5603,7 +5603,7 @@ async function main(){
   }catch(e){}
   // 开场数字必须来自真实收藏夹 —— 硬编码「47 篇 / 305 天」会被评委一眼识破：
   // 标题说 47 篇，点进去收藏夹只有 5 篇，自相矛盾。
-  let _favCount = 47, _oldestDays = 305, _real = false;
+  let _favCount = 47, _oldestDays = 305, _real = false, _daysKnown = false;
   try {
     const st = await api('/api/zhihu/favorites-status');
     if (st.count > 0) {
@@ -5612,7 +5612,7 @@ async function main(){
       if (arr.length) {
         _favCount = arr.length;
         const ds = arr.map(f=>Number(f.days_ago)||0).filter(x=>x>0);
-        if (ds.length) _oldestDays = Math.max(...ds);
+        if (ds.length) { _oldestDays = Math.max(...ds); _daysKnown = true; }
         _real = true;
       }
     }
@@ -5625,16 +5625,22 @@ async function main(){
       if (arr.length) {
         _favCount = arr.length;
         const ds = arr.map(f=>Number(f.days_ago)||0).filter(x=>x>0);
-        if (ds.length) _oldestDays = Math.max(...ds);
+        if (ds.length) { _oldestDays = Math.max(...ds); _daysKnown = true; }
       }
     } catch(e) {}
   }
   const _srcTag = _real ? '' : '<span style="font-size:10px;color:var(--faint)">（演示数据）</span>';
-  const body1 = await aiSay(
-    `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
-    `最早的一篇，是 <b style="color:var(--amber)">${_oldestDays} 天前</b>收的。<br><br>` +
-    '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
-    `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700);
+  // ★ 没有真实收藏时间就别编天数（导入的收藏只带标题/链接）
+  const body1 = _daysKnown
+    ? await aiSay(
+        `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
+        `最早的一篇，是 <b style="color:var(--amber)">${_oldestDays} 天前</b>收的。<br><br>` +
+        '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
+        `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700)
+    : await aiSay(
+        `你的收藏夹里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br><br>` +
+        '<span style="color:var(--dim)">每一篇都是你当时觉得「这个有用，等有空再看」。<br>' +
+        '收藏的那一刻你其实想读懂它——后来读了几篇？</span>', 700);
   const body2 = await aiSay(
     '我是你的<b class="hl-p">知乎认知修炼系统</b>。<br>' +
     '你的<b>知乎收藏夹</b>藏着你真正关心的东西——只是大多没读完。<br>' +

@@ -101,8 +101,11 @@ class _SessionProxy:
         return self._d()[k]
 
     # 这些字段一变就立刻落盘（防重启丢数据）
+    # ★ 2026-11-28：补 real_favorites / real_user。
+    #   此前导入真实收藏夹只在内存里，服务一重启就没了 ——
+    #   用户辛苦导入的 18 篇真实收藏被清空回演示数据。这是数据丢失级 bug。
     _EAGER = {"xp", "level", "cards", "memory_cards", "knowledge_map",
-              "long_memory", "tree_lit"}
+              "long_memory", "tree_lit", "real_favorites", "real_user"}
 
     def __setitem__(self, k, v):
         self._d()[k] = v
@@ -1492,15 +1495,45 @@ async def favorites_archaeology():
     if not favs:
         return {"ok": False, "error": "还没有收藏数据"}
 
+    # ★ 话题分类（纯关键词，可解释、不调用模型）
+    #   真实导入的收藏往往没有 tags/days_ago 字段，不能指望它们存在。
+    _TOPIC_RULES = [
+        ("AI 与大模型", ["AI", "ai", "模型", "token", "deepseek", "DeepSeek", "ChatGPT",
+                         "大模型", "智能", "算法", "机器学习"]),
+        ("编程与技术", ["编译器", "操作系统", "代码", "编程", "计算机", "程序", "架构", "前端"]),
+        ("学术与研究", ["证明", "黎曼", "论文", "数学", "研究", "社区联合声明", "学术"]),
+        ("职场与生存", ["工作", "职场", "创业", "裁员", "面试", "加班", "工资", "就业"]),
+        ("财富与投资", ["炒股", "投资", "理财", "储蓄", "通胀", "债", "经济", "基金", "房价"]),
+        ("教育与成长", ["大学", "学生", "考研", "学习", "教育", "年轻人", "20 岁", "成长"]),
+        ("社会与人生", ["人生", "阶层", "破局", "普通人", "社会", "饿死", "监狱", "农村"]),
+    ]
+
+    def _classify(title: str) -> str:
+        t = title or ""
+        best, hits = "其他", 0
+        for name, kws in _TOPIC_RULES:
+            n = sum(1 for k in kws if k in t)
+            if n > hits:
+                best, hits = name, n
+        return best
+
     items = []
     all_tags = []
+    _has_days = 0
     for f in favs:
-        days = int(f.get("days_ago") or 0)
+        _raw_days = f.get("days_ago")
+        if isinstance(_raw_days, int) and _raw_days > 0:
+            _has_days += 1
+        days = int(_raw_days) if isinstance(_raw_days, int) else 0
         tags = f.get("tags") or []
+        if not tags:
+            # 真实导入没有 tags → 用标题话题分类兜底（并标注来源）
+            tags = [_classify(f.get("title") or "")]
         all_tags += tags
         items.append({"title": f.get("title") or "", "days": days,
                       "tags": tags, "url": f.get("url") or "",
-                      "read_pct": f.get("read_pct") or 0})
+                      "read_pct": f.get("read_pct") or 0,
+                      "tag_source": "import" if not (f.get("tags")) else "seed"})
     items.sort(key=lambda x: -x["days"])   # 最久的排前面
 
     oldest = items[0] if items else {}
@@ -1515,17 +1548,31 @@ async def favorites_archaeology():
 
     from collections import Counter
     top = Counter(all_tags).most_common(3)
+    span = (oldest.get("days", 0) - newest.get("days", 0))
+    _time_known = _has_days >= max(2, len(items) // 3)
+
+    # ★ 没有真实时间戳时，绝不编「0 天前漂移」这种假叙事。
+    #   改为基于话题分布的真实描述——数据没有的东西就不说。
+    if _time_known and span > 0:
+        story = (f"你最早收藏的东西埋在 {oldest.get('days',0)} 天前，"
+                 f"最近一次是 {newest.get('days',0)} 天前——"
+                 f"中间隔了 {span} 天，"
+                 f"你的兴趣从「{'、'.join(sorted(early_tags)[:2]) or '未知'}」"
+                 f"漂移到了「{'、'.join(drift[:2]) or '更深处'}」。")
+    else:
+        _tops = "、".join(f"「{t}」{n} 篇" for t, n in top[:3]) or "还没形成明显主题"
+        story = (f"这 {len(items)} 篇收藏还没带时间标记，我不编造漂移轨迹。"
+                 f"但从题面看，你收得最多的是：{_tops}。"
+                 f"这些题目连起来，就是你此刻真正在琢磨的事。")
+
     return {"ok": True, "count": len(items), "items": items,
             "oldest": oldest, "newest": newest,
-            "span_days": (oldest.get("days",0) - newest.get("days",0)),
+            "span_days": span,
+            "time_known": _time_known,
             "drift_new": drift, "interest_kept": kept,
-            "top_domains": [{"tag":t,"n":n} for t,n in top],
+            "top_domains": [{"tag": t, "n": n} for t, n in top],
             "ghost": ghost,
-            "story": (f"你最早收藏的东西埋在 {oldest.get('days',0)} 天前，"
-                      f"最近一次是 {newest.get('days',0)} 天前——"
-                      f"中间隔了 {oldest.get('days',0)-newest.get('days',0)} 天，"
-                      f"你的兴趣从「{'、'.join(sorted(early_tags)[:2]) or '未知'}」"
-                      f"漂移到了「{'、'.join(drift[:2]) or '更深处'}」。")}
+            "story": story}
 
 
 @app.get("/api/immersion")
@@ -2222,12 +2269,24 @@ async def zhihu_favorites_status():
 
 @app.get("/api/zhihu/my-favorites")
 async def zhihu_my_favorites(sid: str = ""):
-    """当前会话的收藏夹列表（mock 或真实）"""
+    """当前会话的收藏夹列表（真实导入 > OAuth 会话 > 演示数据）
+
+    ★ 2026-11-28 修：原来只查 zhihu_auth 的 OAuth 会话，
+      完全没看 SESSION["real_favorites"] —— 于是用户导入了 18 篇真实收藏，
+      顶栏徽章显示 18 篇，开场白却还说「5 篇 / 305 天前」（演示数据）。
+      一个接口说真话、另一个说假话，是比没有数据更糟的体验。
+    """
+    # 1) 手动导入的真实收藏（最高优先级）
+    _real = SESSION.get("real_favorites") or []
+    if _real:
+        return {"mode": "real", "user": SESSION.get("real_user"),
+                "favorites": list(_real)}
+    # 2) OAuth 会话
     s = zhihu_auth.get_session(sid)
     if s:
         return {"mode": "mock" if s.get("mock") else "oauth",
                 "user": s.get("user"), "favorites": s.get("favorites", [])}
-    # 无会话：返回演示数据（只读）
+    # 3) 无会话：返回演示数据（只读）
     return {"mode": "mock", "user": zhihu_auth.MOCK_USER,
             "favorites": zhihu_auth.MOCK_FAVORITES}
 
