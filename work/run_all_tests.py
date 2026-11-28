@@ -36,6 +36,8 @@ SUITES = [
     ("奖励升级曲线", "work/reward_curve_test.py", r"(\d+)/(\d+) 通过"),
     # 用本地模拟授权服务器把 OAuth 全链路跑通（真凭证到位前证明代码路径正确）
     ("OAuth模拟全链路", "work/oauth_stub_test.py", r"OAUTH_STUB_RESULT (\d+)/(\d+)"),
+    # 「看起来有入口、其实点不动」是这个项目反复出现的 bug 类型，单独守一道
+    ("最后一米", "work/last_mile_test.py", r"(\d+)/(\d+) 通过"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
