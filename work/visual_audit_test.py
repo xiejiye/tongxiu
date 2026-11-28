@@ -460,6 +460,12 @@ def main():
             pg2.click("#cardClose")
         except Exception as e:
             check("认知名片可用", False, str(e)[:50])
+        # ★ 用户要求：时刻紧扣知乎平台——开场白必须点明知乎收藏夹
+        _open_txt = pg.evaluate("document.getElementById('msgs').innerText")
+        check("开场紧扣知乎平台",
+              "知乎认知修炼系统" in _open_txt and "知乎收藏夹" in _open_txt,
+              "开场点明知乎收藏夹 + 每用户不同")
+
         # 纸墨主题下三人格专属色必须保留——换肤不能把人格差异覆盖掉
         pcolors=[]
         for who in ("先生","同伴","恋人"):

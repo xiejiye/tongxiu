@@ -5218,13 +5218,14 @@ async function main(){
     '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
     `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700);
   const body2 = await aiSay(
-    '我是你的<b class="hl-p">认知修炼系统</b>。<br>' +
-    '不只会讲给你听——<br>' +
-    '我会告诉你<b>这篇你读到了第几层</b>，<br>' +
-    '会指出<b>你收藏的两篇其实是同一件事</b>，<br>' +
-    '还会在你忘的时候，<b>按遗忘曲线把知识叫回来</b>。<br>' +
-    '<span style="font-size:12px;color:var(--dim)">浅层看故事，深层看结构。我们做后者。</span><br>' +
-    '<span style="font-size:11.5px;color:var(--p1)">→ 想先看全貌？点右边「沉浸式回顾」，9 屏刷完你的认知剖面。</span><br>' +
+    '我是你的<b class="hl-p">知乎认知修炼系统</b>。<br>' +
+    '你的<b>知乎收藏夹</b>藏着你真正关心的东西——只是大多没读完。<br>' +
+    '每个人的收藏夹都不同，所以你的认知剖面也独一无二。<br>' +
+    '我会告诉你<b>这篇收藏读懂了几层</b>，<br>' +
+    '指出<b>你收藏的两篇其实是同一件事</b>，<br>' +
+    '还会按遗忘曲线，把快忘的知识<b>叫回你的知乎</b>。<br>' +
+    '<span style="font-size:12px;color:var(--dim)">收藏是起点，写回知乎回答才是终点。</span><br>' +
+    '<span style="font-size:11.5px;color:var(--p1)">→ 想先看全貌？点这句打开「沉浸式回顾」，刷完你的知乎收藏夹剖面。</span><br>' +
     '<span style="font-size:11.5px;color:var(--p2)">→ 想看结构？点这句打开「认知星图」，你的技能怎么连成网。</span>', 600);
   // 产品定义气泡里的引导可点：直接开沉浸流
   if(body2){
