@@ -38,6 +38,8 @@ SUITES = [
     ("OAuth模拟全链路", "work/oauth_stub_test.py", r"OAUTH_STUB_RESULT (\d+)/(\d+)"),
     # 「看起来有入口、其实点不动」是这个项目反复出现的 bug 类型，单独守一道
     ("最后一米", "work/last_mile_test.py", r"(\d+)/(\d+) 通过"),
+    # 逐个点全站入口，抓「点了没反应」的死按钮
+    ("死按钮扫描", "work/dead_button_scan.py", r"DEAD_BUTTON_RESULT (\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
