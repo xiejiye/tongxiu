@@ -1477,6 +1477,57 @@ async def warmup(body: Dict = None):
     return {"ok": True, "results": results, "topic": topic}
 
 
+@app.get("/api/favorites/archaeology")
+async def favorites_archaeology():
+    """收藏夹考古 —— 把每个用户独有的知乎收藏夹铺成时间长河
+
+    用户强调"每个用户收藏夹不一样"。这里从真实收藏夹的 days_ago + 领域标签，
+    算出：兴趣漂移轨迹、最久没碰的一篇、最早埋下的兴趣种子。
+    零模型调用——纯时间序列分析，刷新即可看。
+    """
+    favs = SESSION.get("real_favorites") or []
+    if not favs:
+        try: favs = zhihu_auth.MOCK_FAVORITES
+        except Exception: favs = []
+    if not favs:
+        return {"ok": False, "error": "还没有收藏数据"}
+
+    items = []
+    all_tags = []
+    for f in favs:
+        days = int(f.get("days_ago") or 0)
+        tags = f.get("tags") or []
+        all_tags += tags
+        items.append({"title": f.get("title") or "", "days": days,
+                      "tags": tags, "url": f.get("url") or "",
+                      "read_pct": f.get("read_pct") or 0})
+    items.sort(key=lambda x: -x["days"])   # 最久的排前面
+
+    oldest = items[0] if items else {}
+    newest = items[-1] if items else {}
+    # 兴趣漂移：最早收藏的领域 vs 最近收藏的领域
+    early_tags = set(t for it in items[:max(1,len(items)//2)] for t in it["tags"])
+    late_tags = set(t for it in items[len(items)//2:] for t in it["tags"])
+    drift = sorted(late_tags - early_tags)
+    kept = sorted(early_tags & late_tags)
+    # 最久没碰还标着"没读完"的——最有召唤力
+    ghost = next((it for it in items if (it.get("read_pct") or 0) < 20), oldest)
+
+    from collections import Counter
+    top = Counter(all_tags).most_common(3)
+    return {"ok": True, "count": len(items), "items": items,
+            "oldest": oldest, "newest": newest,
+            "span_days": (oldest.get("days",0) - newest.get("days",0)),
+            "drift_new": drift, "interest_kept": kept,
+            "top_domains": [{"tag":t,"n":n} for t,n in top],
+            "ghost": ghost,
+            "story": (f"你最早收藏的东西埋在 {oldest.get('days',0)} 天前，"
+                      f"最近一次是 {newest.get('days',0)} 天前——"
+                      f"中间隔了 {oldest.get('days',0)-newest.get('days',0)} 天，"
+                      f"你的兴趣从「{'、'.join(sorted(early_tags)[:2]) or '未知'}」"
+                      f"漂移到了「{'、'.join(drift[:2]) or '更深处'}」。")}
+
+
 @app.get("/api/immersion")
 async def api_immersion():
     """沉浸阅读流 —— 把认知状态变成一部能往下刷的纪录片

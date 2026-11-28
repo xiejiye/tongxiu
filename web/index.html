@@ -375,6 +375,32 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imm-entry .imm-entry-go{font-size:11px;color:var(--p1);font-weight:600;margin-top:4px;position:relative}
 
 
+/* ===== 收藏夹考古：时间长河 ===== */
+.arch-overlay{position:fixed;inset:0;z-index:496;display:none;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.72);padding:20px}
+.arch-overlay.show{display:flex;animation:ifFade .3s ease}
+.arch-panel{background:var(--bg);border:1px solid var(--line);border-radius:14px;
+  padding:22px;width:min(660px,96vw);max-height:94vh;overflow:auto}
+.arch-head{display:flex;justify-content:space-between;align-items:flex-start}
+.arch-eyebrow{font-size:10px;letter-spacing:3px;color:var(--p1);font-weight:700}
+.arch-h{font-size:20px;font-weight:700;margin-top:4px}
+.arch-story{padding:14px 16px;margin:16px 0;border-left:3px solid var(--p1);
+  background:var(--panel);font-size:13px;line-height:1.9;color:var(--text)}
+.arch-timeline{position:relative;padding-left:26px;margin:18px 0}
+.arch-timeline::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;
+  width:1px;background:var(--line-strong)}
+.arch-item{position:relative;margin-bottom:18px;padding:10px 14px;
+  border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.arch-item::before{content:"";position:absolute;left:-23px;top:16px;width:9px;height:9px;
+  border-radius:50%;background:var(--p1);border:2px solid var(--bg)}
+.arch-day{font-size:10px;color:var(--p1);font-weight:700}
+.arch-title{font-size:13px;font-weight:600;margin:4px 0;line-height:1.5}
+.arch-tags{font-size:10.5px;color:var(--dim)}
+.arch-item a{color:var(--p1);font-size:10.5px;text-decoration:none;margin-left:8px}
+.arch-ghost{padding:14px 16px;border-radius:10px;background:var(--amber);
+  background:color-mix(in srgb,var(--amber) 10%,var(--panel));
+  border:1px solid var(--amber);font-size:12px;line-height:1.8;color:var(--text)}
+@media(max-width:820px){.arch-panel{padding:16px}}
 /* ===== 认知名片：可分享的认知状态卡片 ===== */
 .card-overlay{position:fixed;inset:0;z-index:495;display:none;align-items:center;
   justify-content:center;background:rgba(0,0,0,.72);padding:20px}
@@ -1667,6 +1693,20 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   </div>
 </div>
 
+<!-- 收藏夹考古：每个用户独有的知乎收藏时间轴 -->
+<div class="arch-overlay" id="archOverlay" aria-hidden="true">
+  <div class="arch-panel">
+    <div class="arch-head">
+      <div><div class="arch-eyebrow">FAVORITES ARCHAEOLOGY · 知乎收藏夹</div>
+        <div class="arch-h">你的收藏，是一条时间长河</div></div>
+      <button id="archClose" class="sm-close" title="关闭">×</button>
+    </div>
+    <div id="archStory" class="arch-story"></div>
+    <div id="archTimeline" class="arch-timeline"></div>
+    <div id="archGhost" class="arch-ghost"></div>
+  </div>
+</div>
+
 <!-- 认知名片：把认知状态浓缩成一张可下载分享的 SVG 卡片 -->
 <div class="card-overlay" id="cardOverlay" aria-hidden="true">
   <div class="card-panel">
@@ -1854,6 +1894,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         title="打开全屏可交互认知星图">✧ 打开认知星图（可交互）</button>
       <button class="km-exp-btn" id="btnCard" style="width:100%;margin-bottom:8px"
         title="把你的认知状态生成一张可分享的名片">◈ 生成我的认知名片</button>
+      <button class="km-exp-btn" id="btnArch" style="width:100%;margin-bottom:8px"
+        title="把你的知乎收藏夹铺成时间长河，看兴趣怎么漂移">⌛ 收藏夹考古</button>
       <div class="mm-entry" id="mmEntry">
         <button class="mm-btn" id="mmBtnArticle">
           <span class="mm-ico">🧠</span>
@@ -2811,6 +2853,39 @@ function startTour(){
 function closeTour(){
   const l=document.getElementById('tourLayer');
   if(l){ l.classList.remove('show'); l.setAttribute('aria-hidden','true'); }
+}
+
+// ===== 收藏夹考古：每个用户的知乎收藏时间长河 =====
+async function openFavoritesArchaeology(){
+  const ov=document.getElementById('archOverlay');
+  if(!ov) return;
+  ov.classList.add('show'); ov.setAttribute('aria-hidden','false');
+  try{
+    const d=await api('/api/favorites/archaeology');
+    if(!d.ok) throw new Error(d.error||'暂无收藏');
+    document.getElementById('archStory').textContent=d.story||'';
+    // 时间轴：最久→最近
+    const tl=document.getElementById('archTimeline');
+    tl.innerHTML=(d.items||[]).map(it=>`
+      <div class="arch-item">
+        <div class="arch-day">${it.days} 天前 · 读过 ${it.read_pct||0}%</div>
+        <div class="arch-title">${esc(it.title)}</div>
+        <div class="arch-tags">${esc((it.tags||[]).join(' · ')||'未标注领域')}</div>
+        ${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">知乎原文 ↗</a>`:''}
+      </div>`).join('');
+    // 幽灵卡：最久没碰又没读完的
+    const g=d.ghost||{};
+    document.getElementById('archGhost').innerHTML=
+      `<b>⌛ 还有一件没做完的事</b><br>《${esc(g.title||'')}》你 ${g.days||0} 天前收藏，`
+      +`只读了 ${g.read_pct||0}%。<br>`
+      +`<span style="color:var(--dim);font-size:11px">它没消失——只是被新收藏盖住了。蔡格尼克效应说：没完成的事，比完成的更占脑子。</span>`;
+  }catch(e){
+    document.getElementById('archStory').textContent='收藏夹考古暂时读不到：'+String(e.message||e);
+  }
+}
+function closeFavoritesArchaeology(){
+  const o=document.getElementById('archOverlay');
+  if(o){ o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
 }
 
 // ===== 开场认知生长动画 =====
@@ -4703,6 +4778,10 @@ function bindMindmapEntry(){
   };
   const tb = document.getElementById('btnTour');
   if(tb) tb.onclick = startTour;
+  const ab = document.getElementById('btnArch');
+  if(ab) ab.onclick = openFavoritesArchaeology;
+  const ac = document.getElementById('archClose');
+  if(ac) ac.onclick = closeFavoritesArchaeology;
   // ★ 冷启动时新手引导 overlay 盖住顶栏，按钮点不到（实测 30s 超时）。
   //   capture 阶段监听：即使 overlay 挡住，点到按钮矩形区域也能启动导览，
   //   并自动关掉旧引导。两套引导不能同时存在。

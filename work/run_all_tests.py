@@ -49,6 +49,7 @@ SUITES = [
     ("洞察质量证明", "work/insight_quality_test.py", r"(\d+)/(\d+)"),
     ("证据可辩护性", "work/audit_claims.py", r"(\d+)/(\d+)"),
     ("权威答主溯源", "work/source_trace_test.py", r"(\d+)/(\d+)"),
+    ("收藏夹考古", "work/archaeology_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
     ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
