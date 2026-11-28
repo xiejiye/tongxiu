@@ -5759,7 +5759,7 @@ async function submitLight(answer){
     }else{
       await aiSay('不太对。看原文——',550);
       const b = await aiSay(d.feedback,650);
-      quoteInto(b, d.quote_para, d.quote);
+      quoteInto(b, d.quote_para, d.quote, d.source);
       await showRescue(b, d.blind_spot || d.feedback || '', answer);
       await aiSay('补完再看一眼原文，然后<b>再试一次</b>：',500);
       stage='light'; enableInput(true);
@@ -5799,7 +5799,7 @@ async function submitMid(choice, opt, wrong){
     }else{
       await aiSay('再看仔细——',550);
       const b = await aiSay(d.feedback,650);
-      quoteInto(b, d.quote_para, d.quote);
+      quoteInto(b, d.quote_para, d.quote, d.source);
       await aiSay('再选一次：',500);
       const b2 = await aiSay('',50);
       optsInto(b2, ['费曼技巧就是给别人讲课','简化术语是费曼技巧的核心动作','卡壳就回头重学，再讲一遍'], (i2,o2)=>submitMid(i2,o2,wrong));

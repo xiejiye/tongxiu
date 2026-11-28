@@ -104,6 +104,18 @@ with sync_playwright() as pw:
     pg.locator(".sd-copy").last.click(); pg.wait_for_timeout(400)
     chk("复制引用有降级路径", "已复制" in pg.locator(".sd-copy").last.inner_text(),
         "clipboard 不可用时 execCommand 兜底")
+    # ★ 真实用户路径：提交答案 → 轻档判卷失败 → 溯源条必须出现
+    pg2=br.new_page(viewport={"width":1440,"height":900})
+    cid2=f"{cid}-real"
+    pg2.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid2}');")
+    pg2.goto(BASE+"/"); pg2.wait_for_timeout(11000)
+    pg2.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
+      headers:{{'Content-Type':'application/json','X-Client-Id':'{cid2}'}},body:'{{}}'}})""")
+    pg2.wait_for_timeout(1500); pg2.evaluate("restoreFromServer()"); pg2.wait_for_timeout(1500)
+    pg2.evaluate("submitLight('随便说点什么')")
+    pg2.wait_for_timeout(3500)
+    chk("真实判卷路径带溯源", pg2.locator(".source-bar").count()>=1,
+        f"提交答案后 {pg2.locator('.source-bar').count()} 条溯源")
     br.close()
 print("="*62); ok=sum(res)
 print(f"权威答主溯源：{ok}/{len(res)} 通过")
