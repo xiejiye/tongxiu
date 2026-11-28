@@ -2227,9 +2227,23 @@ function quoteInto(body, para, text, source){
         const u=btn.getAttribute('data-u'); if(u) window.open(u,'_blank','noopener'); };
     });
     const cp=drawer.querySelector('.sd-copy');
-    if(cp) cp.onclick=(e)=>{ e.stopPropagation();
-      try{ navigator.clipboard.writeText(`「${text}」—— ${src.author}《${src.title}》${src.url||''}`);
-           cp.textContent='已复制 ✓'; }catch(err){ cp.textContent='复制失败'; }
+    if(cp) cp.onclick=async (e)=>{ e.stopPropagation();
+      const payload=`「${text}」—— ${src.author}《${src.title}》${src.url||''}`;
+      // ★ 双通道复制：HTTP 公网（非 localhost）下 navigator.clipboard 会被禁用，
+      //   评委用手机打开隧道链接时静默失败——加 execCommand 降级保证能复制。
+      let done=false;
+      try{ if(navigator.clipboard && window.isSecureContext){
+             await navigator.clipboard.writeText(payload); done=true; } }catch(err){}
+      if(!done){
+        try{
+          const ta=document.createElement('textarea');
+          ta.value=payload; ta.style.position='fixed'; ta.style.opacity='0';
+          document.body.appendChild(ta); ta.select();
+          done=document.execCommand('copy'); document.body.removeChild(ta);
+        }catch(err){}
+      }
+      cp.textContent=done?'已复制 ✓':'复制失败，请长按选择';
+      setTimeout(()=>{ if(cp.textContent.includes('已复制')) cp.textContent='复制引用'; },1800);
     };
     body.appendChild(bar); body.appendChild(drawer);
   }

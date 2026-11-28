@@ -99,6 +99,11 @@ with sync_playwright() as pw:
     opened=pg.locator(".source-drawer").last.evaluate("e=>e.classList.contains('show')")
     author=pg.locator(".sd-author").last.inner_text()
     chk("答主证据抽屉可展开", opened and "知乎答主" in author, f"展开={opened} {author[:20]}")
+    # 复制引用在 clipboard API 不可用时仍要成功（HTTP 公网/手机场景）
+    pg.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true})")
+    pg.locator(".sd-copy").last.click(); pg.wait_for_timeout(400)
+    chk("复制引用有降级路径", "已复制" in pg.locator(".sd-copy").last.inner_text(),
+        "clipboard 不可用时 execCommand 兜底")
     br.close()
 print("="*62); ok=sum(res)
 print(f"权威答主溯源：{ok}/{len(res)} 通过")
