@@ -43,6 +43,7 @@ SUITES = [
     ("假数据扫描", "work/fake_data_test.py", r"(\d+)/(\d+)"),
     ("移动端走查", "work/mobile_walkthrough.py", r"(\d+)/(\d+)"),
     ("收藏夹个性化", "work/favorites_personalization_test.py", r"(\d+)/(\d+)"),
+    ("真实知乎数据链路", "work/zhihu_data_loop_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
     ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
