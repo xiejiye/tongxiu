@@ -92,7 +92,10 @@ def main():
                         break
                 except Exception:
                     break
-            record("4.引导可走完", n >= 5, f"{n} 步")
+            # ★ 2026-11-28：引导从 6 步翻页改为单屏三段式（评委视角：不要点 6 次）。
+            #   判据改为「能关掉 + 步数精简」，而不是「必须点满 5 次」。
+            _closed = page.locator("#guideOverlay.show").count() == 0
+            record("4.引导可走完", _closed and 1 <= n <= 3, f"{n} 步 · 已关闭={_closed}")
 
         page.wait_for_selector("text=从我的收藏夹学", timeout=20000)
         record("5.可交互(来源选择出现)", True, "两个入口都在")
@@ -229,8 +232,13 @@ def main():
                 !!document.getElementById('spAct'+(i+1))).filter(Boolean).length""")
             record("22.开场四幕动画元素", acts == 4, f"{acts}/4 幕")
             # 23. 首屏引导直达沉浸流（冷启动路径已修，这里验证 seed 后路径）
-            page.evaluate("""(()=>{const s=[...document.querySelectorAll('#msgs span')]
-                .find(x=>x.textContent.includes('沉浸式回顾')); if(s)s.click();})()""")
+            # ★ 三面板改造后 #msgs 已不存在；「沉浸式回顾」入口在侧栏 .side。
+            page.evaluate("""(()=>{
+              const s = document.querySelector('#btnImmersion')
+                || document.querySelector('.imm-entry')
+                || [...document.querySelectorAll('*')].find(x=>x.children.length===0
+                     && x.textContent.trim()==='沉浸式回顾');
+              if(s) s.click();})()""")
             page.wait_for_timeout(2500)
             imm_open = page.evaluate("document.getElementById('immersion').classList.contains('show')")
             imm_n = page.evaluate("document.querySelectorAll('#immStage .imm-card').length")

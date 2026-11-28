@@ -158,9 +158,19 @@ async def test_product_chain():
     rec("token 账对得上", (_mm_tok == 0) or (_tot >= _mm_tok * 0.9),
         f"总账 {_tot} vs MiniMax {_mm_tok}（总账不该小于主要后端）")
 
-    # 用户明确指示：省着用看山/MiniMax，主要用免费混元
-    rec("默认走免费混元", st.get("free_model", "").startswith("hy"),
-        f"free_model={st.get('free_model')} free_chain 前 2={(st.get('free_chain') or [])[:2]}")
+    # 用户明确指示：省着用看山/MiniMax，主链路走免费链。
+    # ★ 2026-11-28 修正判据：原来写死"必须 hy（混元）开头"。
+    #   但实测混元 4 全系（hy4flash/hy4std/hy4-preview-*）在对话场景
+    #   content 恒为空（思考链吃光 token 预算，finish_reason=length），
+    #   已把 FREE_MODEL 切到 deepseek-v4-flash（首字 1.4s、有内容），
+    #   混元仍留在链尾兜底。
+    #   真实意图是「默认不烧付费/看山，且主模型在免费链里」，按此判定。
+    _fm = st.get("free_model", "") or ""
+    _chain = [c for c in (st.get("free_chain") or []) if c]
+    _cheap_ok = (not _fm.startswith("zh-")) and ("paid" not in _fm)
+    rec("默认走免费链（不烧付费/看山）",
+        bool(_fm) and _fm in _chain and _cheap_ok,
+        f"free_model={_fm} free_chain 前 2={_chain[:2]}")
 
 
 async def main():

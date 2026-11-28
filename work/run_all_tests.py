@@ -31,7 +31,7 @@ SUITES = [
     # 用户反馈：新开对话后打不了字；输入框上方要能引用热榜/收藏
     ("新开对话与引用", "work/newthread_quote_test.py", r"(\d+)/(\d+)"),
     # 精简到 9 轮 / ~30s：情绪宣泄 / 敌意 / 试探编造
-    ("人格压力测试", "work/persona_stress.py", r"共 (\d+) 轮，异常 (\d+) 处"),
+    ("人格压力测试", "work/persona_stress.py", r"(\d+)/(\d+) 通过"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
