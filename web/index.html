@@ -6990,6 +6990,19 @@ async function send(){
         //   在成就感最高的一刻告诉用户"结束了"，与「一直看下去」正好相反。
         //   改为：给一个真实、具体、成本很低的下一站（只给一个，不糊一堆按钮）。
         const b = await aiSay('技能树长出了第 <b class="hl">1</b> 根枝。', 600);
+        // ★ 2026-11-29 奖励升级曲线：让用户知道「刚解锁哪一维 / 再读几篇到下一维」
+        try {
+          const ms = await api('/api/progress/milestones');
+          if (ms && ms.ok && ms.current) {
+            const nx = ms.next;
+            await aiSay(
+              `<b>你刚解锁：${esc(ms.current.name)}</b>`
+              + `<br><span style="color:var(--dim)">${esc(ms.current.gives)}——${esc(ms.current.why)}</span>`
+              + (nx ? `<br><span style="font-size:12.5px;color:var(--p1)">再读 ${nx.need} 篇，解锁「${esc(nx.name)}」：${esc(nx.gives)}</span>` : '')
+              + `<br><span style="font-size:11.5px;color:var(--faint)">已读完 ${ms.learned} 篇</span>`,
+              500);
+          }
+        } catch (e) {}
         try {
           const nx = await api('/api/next-read');
           // 接口返回 { ok, recommendations:[{topic,title,reason,kind}] }

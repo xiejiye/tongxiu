@@ -32,6 +32,8 @@ SUITES = [
     ("新开对话与引用", "work/newthread_quote_test.py", r"(\d+)/(\d+)"),
     # 精简到 9 轮 / ~30s：情绪宣泄 / 敌意 / 试探编造
     ("人格压力测试", "work/persona_stress.py", r"(\d+)/(\d+) 通过"),
+    # 读得越多解锁的认知维度越高（不是同维度加量）
+    ("奖励升级曲线", "work/reward_curve_test.py", r"(\d+)/(\d+) 通过"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),

@@ -1122,6 +1122,48 @@ async def knowledge_map():
     }
 
 
+# ★ 2026-11-29 奖励升级曲线：读得越多，解锁的维度越高（不是给更多皮肤）
+#   抖音/红果的钩子本质是「下一次比这次多一点」，但那是同一维度的爽。
+#   这里刻意做成「认知维度递进」：结论 → 跨篇 → 缺口 → 迁移 → 枢纽。
+REWARD_CURVE = [
+    {"at": 1, "name": "看得懂", "gives": "一篇的骨架和结论",
+     "why": "先确认你能把一篇讲清楚"},
+    {"at": 2, "name": "连得上", "gives": "两篇其实是同一件事",
+     "why": "单篇会读，不代表能看见结构"},
+    {"at": 3, "name": "看得见缺口", "gives": "你一直跳过去的那一块",
+     "why": "知道哪里没懂，比多读十篇有用"},
+    {"at": 4, "name": "搬得动", "gives": "把结构搬到陌生领域",
+     "why": "迁移才是真懂，死记不是"},
+    {"at": 5, "name": "认得枢纽", "gives": "连接最多领域的那个技能",
+     "why": "看见自己认知的骨架"},
+]
+
+
+@app.get("/api/progress/milestones")
+async def progress_milestones():
+    """当前解锁到哪一维、下一维是什么、还差几篇。
+
+    刻意做成显式阈值，而不是黑箱：用户知道「再读 1 篇就解锁跨篇」，
+    这比"随机掉皮肤"更能驱动人继续——因为目标是认知的，不是装饰的。
+    """
+    learned = SESSION.get("learned") or []
+    n = len(learned)
+    unlocked, nxt = [], None
+    for m in REWARD_CURVE:
+        if n >= m["at"]:
+            unlocked.append(m)
+        elif nxt is None:
+            nxt = m
+    return {
+        "ok": True,
+        "learned": n,
+        "unlocked": unlocked,
+        "current": unlocked[-1] if unlocked else None,
+        "next": (dict(nxt, need=max(0, nxt["at"] - n)) if nxt else None),
+        "curve": REWARD_CURVE,
+    }
+
+
 @app.get("/api/ladder/state")
 async def ladder_state_ep():
     """认知阶梯：我现在爬到第几层了"""
