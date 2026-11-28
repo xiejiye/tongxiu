@@ -78,6 +78,28 @@ MECH = {
 }
 
 
+# 闲聊轮看「人格味道」，学习轮看「教学机制」—— 两套指标分开
+# 原因：闲聊时正确做法是不摆提问架势（用户说"我去睡了"，先生回"那如果Y呢"不像人），
+# 所以拿机制词去量闲聊轮，会惩罚正确的行为。
+FLAVOR = {
+    "先生": ["？", "吗", "我倒", "其实", "不一定", "你说", "站不住", "前提"],
+    "同伴": ["我刚", "我这", "我这儿", "我昨天", "我上次", "我也", "咱"],
+    "恋人": ["你", "我在", "我们在", "咱们", "记得", "等你"],
+}
+_CHIT = ("睡了", "晚安", "再见", "拜拜", "先这样", "改天", "回头聊", "累", "困",
+         "歇", "明天再说", "记住", "记得我", "你还记得", "我是谁", "我叫什么",
+         "谢谢", "好的", "行吧", "嗯嗯")
+
+
+def mode_of(t):
+    t = (t or "").strip()
+    if len(t) <= 6:
+        return "chitchat"
+    if any(k in t for k in _CHIT):
+        return "chitchat"
+    return "study"
+
+
 def ask(persona, hist):
     r = httpx.post(f"{BASE}/api/chat", headers={"X-Client-Id": CID},
                    json={"messages": [{"role": "system", "content": SYS[persona] + IRON}] + hist,
@@ -106,14 +128,25 @@ def main():
         def avg_len(xs):
             return sum(len(x) for x in xs) / max(1, len(xs))
         tics = [t for x in outs for t in AI_TICS if t in x]
-        mech_hits = sum(1 for x in late if any(k in x for k in MECH[persona]))
+        late_q = TURNS[-6:]
+        mech_hits = sum(1 for x, q in zip(late, late_q)
+                        if mode_of(q) == "study" and any(k in x for k in MECH[persona]))
+        study_n = sum(1 for q in late_q if mode_of(q) == "study")
+        flav_hits = sum(1 for x, q in zip(late, late_q)
+                        if mode_of(q) == "chitchat" and any(k in x for k in FLAVOR[persona]))
+        chit_n = sum(1 for q in late_q if mode_of(q) == "chitchat")
         dup = sum(1 for i in range(1, len(outs)) if outs[i].strip() == outs[i-1].strip())
         print("=" * 74)
         print(f"【{persona}】{len(TURNS)} 轮 {time.time()-t0:.0f}s")
         print(f"  句数 前4轮 {avg_sent(early):.1f} → 末6轮 {avg_sent(late):.1f}（要求 ≤3.5）")
         print(f"  字数 前4轮 {avg_len(early):.0f} → 末6轮 {avg_len(late):.0f}")
         print(f"  AI 腔命中: {len(tics)} {tics[:3]}")
-        print(f"  末6轮机制特征: {mech_hits}/6")
+        print(f"  末6轮·学习轮机制: {mech_hits}/{study_n}"
+              + ("（达标 ≥2/3）" if study_n else "（本轮无学习轮）")
+              + f" {'✓' if (study_n == 0 or mech_hits >= max(1, study_n*2//3)) else '✗'}")
+        print(f"  末6轮·闲聊轮味道: {flav_hits}/{chit_n}"
+              + ("（达标 ≥2/3）" if chit_n else "（本轮无闲聊轮）")
+              + f" {'✓' if (chit_n == 0 or flav_hits >= max(1, chit_n*2//3)) else '✗'}")
         print(f"  连续自我重复: {dup}")
         print("  后 3 轮实际回复:")
         for x in outs[-3:]:
