@@ -878,6 +878,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ct-item i{display:block;font-style:normal;font-size:11px;color:var(--faint);margin-top:2px}
 .ct-empty{text-align:center;color:var(--faint);font-size:12px;padding:18px 0}
 
+/* 首层次入口 chips：星图 / 挑收藏 */
+.first-cta-sub{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
+.fs-chip{min-height:32px;padding:0 12px;border-radius:999px;cursor:pointer;font-size:12px;
+  border:1px solid var(--line-strong);background:transparent;color:var(--dim);transition:.18s}
+.fs-chip:hover{border-color:var(--p1);color:var(--p1)}
+
 /* 首屏主入口：一眼看到「最值得点的那一个」 */
 .first-cta{margin:14px 0 6px}
 .fc-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -6338,6 +6344,16 @@ async function main(){
       <span class="fc-go">→</span>
     </button>`;
   body1.appendChild(cta);
+  // ★ 2026-11-28：压缩开场时把「认知星图」入口删掉了，但它是核心 wow 功能。
+  //   这里补一个次入口 chip：不抢主入口的位置，但一键可达。
+  const cta2 = el('div', 'first-cta-sub');
+  cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
+    + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>';
+  body1.appendChild(cta2);
+  const _fs = document.getElementById('fsStar');
+  if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
+  const _ff = document.getElementById('fsFav');
+  if(_ff) _ff.onclick = ()=>{ try{ startFavFlow(meta); }catch(e){} };
   const _fc = document.getElementById('fcImm');
   if(_fc) _fc.onclick = ()=>{ try{ openImmersion(true); }catch(e){} };
 

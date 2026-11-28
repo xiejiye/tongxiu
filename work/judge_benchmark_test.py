@@ -78,7 +78,8 @@ with sync_playwright() as pw:
 
     # 差异3：三套完整体验（MeetMind 只有一对一老师一种）
     exp = pg.evaluate("""(()=>({
-      chat:document.querySelectorAll('#msgs .bubble').length>0,
+      // ★ 三面板改造：#msgs 已拆为 msgs-先生/同伴/恋人，聊天气泡取三者之和
+      chat:(document.querySelectorAll('#msgs-先生 .bubble, #msgs-同伴 .bubble, #msgs-恋人 .bubble').length>0),
       immersion:!!document.getElementById('immersion'),
       starmap:!!document.getElementById('starMap')
     }))()""")

@@ -35,9 +35,11 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(2000)
 
     # 首屏必须同时引导三套体验，不能把星图埋在侧栏（评委会错过）
+    # ★ 开场压缩为 2 行后，「认知星图」是首屏的次入口 chip #fsStar（不是 span）
     pg.evaluate("""(()=>{
-      const sp=[...document.querySelectorAll('#msgs span')]
-        .find(x=>x.textContent.includes('认知星图')); if(sp) sp.click();
+      const sp = document.getElementById('fsStar')
+        || [...document.querySelectorAll('button')].find(x=>x.textContent.includes('认知星图'));
+      if(sp) sp.click();
     })()""")
     pg.wait_for_timeout(1800)
     chk("首屏可直达星图",
@@ -109,8 +111,10 @@ with sync_playwright() as pw:
     mp.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}m'}},body:'{{}}'}})")
     mp.wait_for_timeout(1500)
     mp.evaluate("restoreFromServer()"); mp.wait_for_timeout(1500)
-    mp.evaluate("""(()=>{const s=[...document.querySelectorAll('#msgs span')]
-      .find(x=>x.textContent.includes('认知星图')); if(s)s.click();})()""")
+    # ★ 三面板改造后 #msgs 不存在；开场压缩后「认知星图」改成了 #fsStar chip
+    mp.evaluate("""(()=>{const s=document.getElementById('fsStar')
+      || [...document.querySelectorAll('button')].find(x=>x.textContent.includes('认知星图'));
+      if(s) s.click();})()""")
     mp.wait_for_timeout(1800)
     mr = mp.evaluate("""(()=>{const c=document.getElementById('smClose').getBoundingClientRect();
       return {shown:document.getElementById('starMap').classList.contains('show'),
