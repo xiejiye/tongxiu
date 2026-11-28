@@ -89,12 +89,19 @@ def build_stream(session: Dict) -> List[Dict]:
             _tags[_t] = _tags.get(_t, 0) + 1
         _top = sorted(_tags.items(), key=lambda kv: -kv[1])[:3]
         if _top:
+            # ★ 不复述"你收藏了 162 篇回答"，而是把数字翻译成一句判断
+            _ans = _tags.get("answer", 0); _art = _tags.get("article", 0)
+            _lean = ("你更爱看别人怎么说，而不是听人系统讲"
+                     if _ans > _art * 2 else
+                     "你偏系统性长文，不愿被人一句话带走" if _art > _ans else
+                     "你在'看观点'和'读长文'之间来去")
             cards_n.append({
                 "kind": "taste",
                 "eyebrow": "你收藏的东西，有形状",
                 "title": "你收藏的最多的是" + chr(10) + (
                     "回答" if _top[0][0] == "answer" else "专栏文章"),
-                "body": " · ".join(f"{k} {v} 篇" for k, v in _top),
+                "body": _lean + "。" + chr(10)
+                        + " · ".join(f"{k} {v} 篇" for k, v in _top),
                 "hook": "这不是随机列表，是你的兴趣地图",
             })
         # 最久没读的那一篇——点名，最扎
@@ -112,9 +119,10 @@ def build_stream(session: Dict) -> List[Dict]:
             "kind": "finale",
             "eyebrow": "从这一步开始",
             "title": "收藏是起点，" + chr(10) + "读懂才是你的",
-            "body": "挑一篇，我用三分钟讲骨架，然后问你一个问题——"
-                    "你答不上来的地方，就是你的边界。",
-            "hook": "回到上面，挑一篇开始",
+            "body": ("你已经知道自己最爱收藏什么、最不敢碰什么了。"
+                     + chr(10) + "下一步不是再收藏——是挑那篇你最不敢碰的，"
+                     + "让我陪你把它讲一遍。讲不清的地方，就是你的边界。"),
+            "hook": "回到上面，挑那篇你最不敢碰的",
         })
         return cards_n
 
@@ -166,12 +174,30 @@ def build_stream(session: Dict) -> List[Dict]:
         if tag_count:
             top = sorted(tag_count.items(), key=lambda x: -x[1])[:3]
             top_s = " · ".join(f"{k}({v})" for k, v in top)
+            # ★ 从"复述你收藏了什么"升级为"戳破一个你没意识到的落差"：
+            #   光列 top 标签是复述；指出「收得最多 ≠ 读得最多」才是认知升级。
+            _unread_by_tag = {}
+            for f in favs:
+                tg = (f.get("tags") or [None])[0]
+                if not tg:
+                    continue
+                rp = f.get("read_pct")
+                if isinstance(rp, int) and rp <= 5:
+                    _unread_by_tag[tg] = _unread_by_tag.get(tg, 0) + 1
+            _top_tag = top[0][0] if top else ""
+            _gap_tag = max(_unread_by_tag.items(), key=lambda kv: kv[1])[0] if _unread_by_tag else ""
+            if _gap_tag and _gap_tag != _top_tag:
+                _body = (f"你收得最多的是「{_top_tag}」（{top[0][1]} 篇），"
+                         + chr(10) + f"但一次没打开的最多的，是「{_gap_tag}」。"
+                         + chr(10) + "也就是说：你最想懂的，恰恰是你最不敢碰的那类。")
+            else:
+                _body = (f"收藏夹里最常出现：{top_s}。" + chr(10)
+                         + "收藏是「我以为我想成为的人」；没读完的，才是真相。")
             cards.append({
                 "kind": "taste",
                 "eyebrow": "你的知乎收藏夹 · 偏好指纹",
                 "title": "你以为你什么都收藏，" + chr(10) + "其实有偏好",
-                "body": f"收藏夹里最常出现：{top_s}。" + chr(10)
-                        + "这不是随机——它暴露了你真正关心的东西。",
+                "body": _body,
                 "hook": "往下，看你把这副偏好读成了什么",
             })
 
