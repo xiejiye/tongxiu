@@ -290,6 +290,52 @@ _MODE_SUFFIX = {
 }
 
 
+_RITUAL_MARKS = ("说好", "记得", "下次", "明早", "今晚", "那通", "咱们", "我们说",
+                "别又", "老规矩", "还是老", "回头", "等你", "一起")
+
+
+def _rituals_of_msgs(msgs):
+    """给恋人注入「你们之间已经说好的事」。"""
+    rs = SESSION.get("rituals") or []
+    if not msgs:
+        return msgs
+    for m in msgs:
+        if m.get("role") != "system":
+            continue
+        c = m.get("content") or ""
+        if "你们之间已经说好的事" in c:
+            return msgs
+        if "恋人" in c or "月见" in c:
+            body = "；".join(f"{i+1}) {x}" for i, x in enumerate(rs)) if rs else "（还没有）"
+            m["content"] = c + (
+                f"{chr(10)}【你们之间已经说好的事】{body}"
+                f"{chr(10)}规则：你只能提上面列出来的共同细节。上面没有的，"
+                f"你可以当场定下**一个**（一句很短的话，比如某个约定），以后只能提它。"
+                f"不许每次换一个新的共同经历 —— 那叫编造。")
+        return msgs
+    return msgs
+
+
+def _save_ritual(text: str):
+    """从恋人回复里抽出「共同细节」并持久化（最多 5 条）。"""
+    t = (text or "").strip()
+    if not t:
+        return
+    rs = SESSION.setdefault("rituals", [])
+    for seg in t.replace("！", "。").replace("？", "。").split("。"):
+        seg = seg.strip()
+        if not (8 <= len(seg) <= 60):
+            continue
+        if not any(k in seg for k in _RITUAL_MARKS):
+            continue
+        if any(seg[:12] in x for x in rs):
+            continue
+        rs.append(seg)
+        if len(rs) >= 5:
+            SESSION["rituals"] = rs[-5:]
+        return
+
+
 def _apply_mode(msgs):
     """给 system 消息追加场景后缀（幂等）。"""
     if not msgs:
@@ -320,12 +366,23 @@ def _apply_mode(msgs):
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
     msgs = [m.model_dump() for m in req.messages]
+    msgs = _rituals_of_msgs(msgs)
     msgs = _apply_mode(msgs)
+    _is_lover = any(("恋人" in (m.get("content") or "") or "月见" in (m.get("content") or ""))
+                    for m in msgs if m.get("role") == "system")
 
     async def gen():
+        _buf = []
         async for piece in chat_stream(msgs, req.model or "zhida-thinking-1p5",
                                        req.backend or "auto"):
+            _buf.append(piece)
             yield piece
+        if _is_lover:
+            try:
+                raw = "".join(_buf).replace("data: ", "").replace(chr(10), " ")
+                _save_ritual(raw)
+            except Exception:
+                pass
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 
