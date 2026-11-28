@@ -825,6 +825,32 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   font-size:12.5px;transition:.18s}
 .fav-more-btn:hover{border-color:var(--p1);color:var(--p1)}
 
+/* 输入框上方的快捷引用条 */
+.composer-tools{display:flex;align-items:center;gap:8px;padding:8px 26px 0;flex-shrink:0}
+.ct-chip{min-height:30px;padding:0 12px;border-radius:999px;cursor:pointer;font-size:12px;
+  border:1px solid var(--line-strong);background:var(--panel-strong);color:var(--dim);
+  transition:.18s;white-space:nowrap}
+.ct-chip:hover{border-color:var(--p1);color:var(--p1)}
+.ct-chip.on{border-color:var(--p1);color:var(--p1);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
+.ct-hint{font-size:11.5px;color:var(--faint)}
+@media(max-width:720px){.composer-tools{padding:6px 14px 0;overflow-x:auto}}
+
+/* 引用选择面板 */
+.ct-pop{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:360;
+  width:min(560px,92vw);max-height:52vh;overflow:auto;display:none;
+  background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--r-lg);
+  box-shadow:0 16px 50px rgba(0,0,0,.26);padding:12px}
+.ct-pop.show{display:block}
+.ct-pop-h{display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;color:var(--dim);padding:0 4px 8px}
+.ct-item{display:block;width:100%;text-align:left;padding:9px 10px;border-radius:10px;
+  border:none;background:transparent;color:var(--text);font-size:12.5px;
+  cursor:pointer;line-height:1.5}
+.ct-item:hover{background:var(--panel-strong)}
+.ct-item i{display:block;font-style:normal;font-size:11px;color:var(--faint);margin-top:2px}
+.ct-empty{text-align:center;color:var(--faint);font-size:12px;padding:18px 0}
+
 /* 首屏主入口：一眼看到「最值得点的那一个」 */
 .first-cta{margin:14px 0 6px}
 .fc-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -2018,6 +2044,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     <div class="interrupt" id="interrupt" onclick="doInterrupt()">
       <span>✋ 打断一下 · 这里没懂</span>
     </div>
+    <!-- ★ 输入框上方的快捷引用：把热榜 / 自己的收藏直接引用进对话 -->
+    <div class="composer-tools" id="composerTools">
+      <button class="ct-chip" id="ctHot">🔥 知乎热榜</button>
+      <button class="ct-chip" id="ctFav">📚 我的收藏</button>
+      <span class="ct-hint" id="ctHint"></span>
+    </div>
     <div class="input-bar">
       <div class="input-box">
         <input id="inp" placeholder="写下你的理解…" disabled>
@@ -2635,10 +2667,29 @@ async function newThread(p){
   const pane = document.getElementById(MS_IDS[p]);
   if(pane) pane.innerHTML = '';
   saveThreads();
+
+  // ★ 2026-11-28 修：原来只调 switchPane(p)，没把 persona 改过来。
+  //   于是 MS() 仍返回「旧人格」的面板 → aiSay 把开场写进一个隐藏面板，
+  //   用户看到的是一片空白，输入后也进了错的面板 —— 表现就是「打不了字」。
+  persona = p;
+  document.documentElement.dataset.persona = p;
+  document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
   switchPane(p);
   try{ paintThreadLabel(p); }catch(e){}
   enableInput(true);
-  await aiSay(`<b>新对话</b>，还是我。<br><span style="font-size:12.5px;color:var(--dim)">上一段我们聊的我还记在「对话记录」里，随时能翻回去。</span>`, 400);
+  // 引导语按人格重写：告诉他现在能做什么，而不是一句空话
+  const _intro = {
+    '先生': '<b>新的一段。</b><br>你可以直接把今天卡的哪件事丢给我——'
+          + '我不会先给你答案，会先问你一句：<b>你说的"卡住"，卡在哪一步？</b>'
+          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
+    '同伴': '<b>好，重开一段。</b><br>我这儿还有一堆没读懂的——'
+          + '要不你挑一篇收藏，咱俩一起啃？卡住的地方我先自曝，别怕丢人。'
+          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
+    '恋人': '<b>那我们重新开始。</b><br>不用急着说什么有用的话——'
+          + '你今天想读点什么，或者只是想说说话，都可以。'
+          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
+  }[p] || '<b>新对话</b>，想聊什么都可以。';
+  await aiSay(_intro, 400);
   saveThreads();
 }
 function addMsg(who, inner, metaText){
@@ -5724,6 +5775,96 @@ async function setPersona(p){
   //   从人格入口进来的人永远面对一个 disabled 的输入框。
   enableInput(true);
 }
+// ── 输入框上方的快捷引用（热榜 / 我的收藏按时间排序）────────────
+// 用户要求：「输入框上方需要多做些功能，比如热榜和收藏的文章（按时间排序）等，
+//            方便用户去引用到对话中」
+function _ctPop(){
+  let pop = document.getElementById('ctPop');
+  if(!pop){
+    pop = el('div','ct-pop'); pop.id='ctPop';
+    document.body.appendChild(pop);
+  }
+  return pop;
+}
+function _ctClose(){
+  const pop = document.getElementById('ctPop');
+  if(pop) pop.classList.remove('show');
+  document.querySelectorAll('.ct-chip').forEach(b=>b.classList.remove('on'));
+}
+function _ctQuote(title, kind){
+  const inp = document.getElementById('inp');
+  if(!inp) return;
+  const prefix = kind === 'hot' ? '我想聊聊这条知乎热榜：' : '我想聊聊我收藏的这篇：';
+  inp.value = prefix + '《' + title + '》';
+  enableInput(true);
+  try{ inp.focus(); }catch(e){}
+  _ctClose();
+  try{ send(); }catch(e){}    // 直接发出去，用户不用再点一次
+}
+async function ctOpenHot(){
+  const pop = _ctPop();
+  const btn = document.getElementById('ctHot');
+  if(pop.classList.contains('show')){
+    _ctClose(); return;
+  }
+  _ctClose();
+  if(btn) btn.classList.add('on');
+  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条引用进对话</span></div>'
+    + '<div class="ct-empty">读取中…</div>';
+  pop.classList.add('show');
+  try{
+    const d = await api('/api/zhihu/hot');
+    const items = (d.items||[]).slice(0, 8);
+    pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条引用进对话</span></div>'
+      + items.map((it,i)=>`<button class="ct-item" data-i="${i}">${i+1}. ${esc(it.title)}`
+          + `<i>🔥 ${esc(it.hot||'')}</i></button>`).join('');
+    pop.querySelectorAll('.ct-item').forEach(b2=>{
+      b2.onclick = ()=> _ctQuote(items[+b2.dataset.i].title, 'hot');
+    });
+  }catch(e){
+    pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b></div>'
+      + '<div class="ct-empty">热榜暂时取不到，稍后再试</div>';
+  }
+}
+async function ctOpenFav(){
+  const pop = _ctPop();
+  const btn = document.getElementById('ctFav');
+  if(pop.classList.contains('show')){
+    _ctClose(); return;
+  }
+  _ctClose();
+  if(btn) btn.classList.add('on');
+  pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>按收藏时间从近到远</span></div>'
+    + '<div class="ct-empty">读取中…</div>';
+  pop.classList.add('show');
+  try{
+    const d = await api('/api/zhihu/my-favorites');
+    const arr = (d.favorites || []).slice();
+    // 按时间排序：最近收藏的在前（没有天数的排后面）
+    arr.sort((a,b)=>{
+      const da = (typeof a.days_ago==='number') ? a.days_ago : 99999;
+      const db = (typeof b.days_ago==='number') ? b.days_ago : 99999;
+      return da - db;
+    });
+    const items = arr.slice(0, 14);
+    if(!items.length){
+      pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b></div>'
+        + '<div class="ct-empty">还没有收藏——点顶栏「演示数据」可以导入</div>';
+      return;
+    }
+    pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b>'
+      + `<span>按收藏时间排序 · 共 ${arr.length} 篇</span></div>`
+      + items.map((it,i)=>`<button class="ct-item" data-i="${i}">${esc(it.title||'')}`
+          + `<i>${it.days_ago!=null ? it.days_ago+' 天前收藏' : '收藏时间未知'}`
+          + `${it.read_pct!=null ? ' · 已读 '+it.read_pct+'%' : ''}</i></button>`).join('');
+    pop.querySelectorAll('.ct-item').forEach(b2=>{
+      b2.onclick = ()=> _ctQuote(items[+b2.dataset.i].title, 'fav');
+    });
+  }catch(e){
+    pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b></div>'
+      + '<div class="ct-empty">收藏夹暂时取不到，稍后再试</div>';
+  }
+}
 // ── 收藏夹导入 ───────────────────────────────────────────────
 // 用户手动粘贴真实收藏夹 → 全站立刻改用真实数据（不再演示）
 function openImportPanel(){
@@ -6910,6 +7051,19 @@ try{
   const _io=document.getElementById('impOverlay');
   if(_io) _io.onclick=(e)=>{ if(e.target===_io) closeImportPanel(); };
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
+}catch(e){}
+
+// 快捷引用按钮绑定（热榜 / 我的收藏）
+try{
+  const _ch=document.getElementById('ctHot'); if(_ch) _ch.onclick=ctOpenHot;
+  const _cf=document.getElementById('ctFav'); if(_cf) _cf.onclick=ctOpenFav;
+  document.addEventListener('click',(e)=>{
+    const pop=document.getElementById('ctPop');
+    if(!pop || !pop.classList.contains('show')) return;
+    if(pop.contains(e.target)) return;
+    if(e.target.closest('.composer-tools')) return;
+    _ctClose();
+  });
 }catch(e){}
 
 // 启动：先把「当前人格」的面板切正确，再画标签。
