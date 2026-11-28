@@ -26,6 +26,8 @@ SUITES = [
     ("三线程隔离", "work/three_threads_test.py", r"(\d+)/(\d+)"),
     # 用户要求「三种人格是三种对待用户的方式，所有功能区别对待」
     ("人格差异化", "work/persona_diff_test.py", r"(\d+)/(\d+)"),
+    # 用户要求：对话记录横排人格 + 竖排历史；上下文压缩；历史按人格保存
+    ("对话记录与压缩", "work/thread_history_test.py", r"(\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
