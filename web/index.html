@@ -6984,9 +6984,45 @@ async function send(){
           loading.querySelector('.bubble').innerHTML = '导图这次没画出来——再点一次试试，你的技能树和知识图谱不受影响。';
         }
       };
-      aiSay('',50).then(lastB=>{
+      aiSay('',50).then(async lastB => {
         lastB.appendChild(mmBtn);
-        aiSay('技能树已点亮 <b class="hl">1</b> 个节点。<br><br>—— 开场三十秒 + 核心闭环演示结束。<br><span style="font-size:12.5px;color:var(--dim)">可以切换「先生 / 同伴 / 恋人」试试，同一篇文，三种讲法；右上角圆点可切换皮肤。</span>',900);
+        // ★ 2026-11-29 修沉迷回路：原来这里写「核心闭环演示结束」——
+        //   在成就感最高的一刻告诉用户"结束了"，与「一直看下去」正好相反。
+        //   改为：给一个真实、具体、成本很低的下一站（只给一个，不糊一堆按钮）。
+        const b = await aiSay('技能树长出了第 <b class="hl">1</b> 根枝。', 600);
+        try {
+          const nx = await api('/api/next-read');
+          // 接口返回 { ok, recommendations:[{topic,title,reason,kind}] }
+          const first = (nx && (nx.recommendations || [])[0]) || null;
+          const t = (first && (first.title || first.topic)) || '';
+          const why = (first && first.reason) || '';
+          if (t) {
+            await aiSay(`<b>而且你收藏里还有一篇，跟刚这篇是同一件事。</b><br>`
+              + `<span style="color:var(--dim)">《${esc(String(t).slice(0, 34))}》`
+              + `${why ? ' — ' + esc(String(why).slice(0, 40)) : ''}</span><br>`
+              + `<span style="font-size:12.5px;color:var(--p1)">三分钟，我接着讲。</span>`, 500);
+            const go = el('button', 'chip', '接着读这篇（3 分钟）→');
+            go.onclick = async () => {
+              go.remove();
+              try {
+                await api('/api/zhihu/pick-article', {
+                  method: 'POST', body: JSON.stringify({ title: t })
+                });
+                await pickFavorite({ title: t, excerpt: '', days_ago: null, read_pct: 0 });
+              } catch (e) {
+                aiSay('这篇没接上，你可以在「我的收藏」里点它。', 400);
+              }
+            };
+            const rest = el('button', 'chip chip-ghost', '先歇会儿');
+            rest.onclick = () => { rest.remove(); go.remove(); aiSay('行，进度都存着，随时回来。', 400); };
+            const bb = await aiSay('', 50);
+            bb.appendChild(go); bb.appendChild(rest);
+          } else {
+            await aiSay('想继续的话，点上面的「我的收藏」挑一篇——你的进度都存着。', 500);
+          }
+        } catch (e) {
+          await aiSay('想继续的话，点上面的「我的收藏」挑一篇——你的进度都存着。', 500);
+        }
       });
     });
     return;
