@@ -382,8 +382,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   transition:background .2s,border-left-color .2s}
 .side > button.imm-entry:hover{transform:translateY(-2px);
   box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 16%,transparent)}
-.imm-entry .imm-entry-glow{position:absolute;right:-20px;top:-20px;width:80px;height:80px;
-  border-radius:50%;background:var(--p1);opacity:.16;filter:blur(18px)}
+/* ★ 2026-11-29 去掉：这个模糊光斑在米色底上渲染成一块白色污渍（截图实测），
+   而且它正是「AI 味」的典型指征 —— 发光装饰不承载任何信息。
+   编辑式设计不需要光晕，信息层级靠字重和留白。 */
+.imm-entry .imm-entry-glow{display:none}
 .imm-entry .imm-entry-t{font-size:14px;font-weight:700;color:var(--text);position:relative}
 .imm-entry .imm-entry-d{font-size:10px;color:var(--dim);position:relative}
 .imm-entry .imm-entry-go{font-size:11px;color:var(--p1);font-weight:600;margin-top:4px;position:relative}
@@ -6099,10 +6101,18 @@ async function refreshDataSourceBadge(){
     mode=st.mode||'mock'; cnt=st.count||0; oauth=!!st.oauth_ready;
   }catch(e){}
   const t=el_.querySelector('.dsrc-t');
-  if(mode==='real' && cnt>0){
+  // ★ 2026-11-29 修「UI 撒谎」：mode==='real' 同时涵盖了「OAuth 授权」和「手动导入」，
+  //   之前一律显示「知乎已授权」。评委点进去发现并没有授权 —— 信任当场崩。
+  //   三态分开：真授权 / 已导入 / 演示数据。
+  if(mode==='real' && cnt>0 && oauth){
     el_.classList.add('real');
     if(t) t.textContent='知乎已授权 · '+cnt+' 篇';
-    el_.title='已接入你的真实知乎收藏夹（'+cnt+' 篇）';
+    el_.title='已通过知乎 OAuth 接入你的真实收藏夹（'+cnt+' 篇）';
+  }else if(mode==='real' && cnt>0){
+    el_.classList.add('real');
+    if(t) t.textContent='已导入 · '+cnt+' 篇';
+    el_.title='这 '+cnt+' 篇是你手动导入的收藏（尚未走知乎 OAuth 授权）。'
+             +'授权后可直接读取你的知乎收藏夹。';
   }else{
     el_.classList.remove('real');
     if(t) t.textContent='演示数据';
