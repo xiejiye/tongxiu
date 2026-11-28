@@ -44,6 +44,8 @@ SUITES = [
     ("入口结果正确性", "work/entry_result_test.py", r"(\d+)/(\d+) 通过"),
     # 同一套 UI，两个收藏夹不同的用户，看到的内容必须不同（验 DOM，不是 JSON）
     ("界面差异化", "work/ui_per_user_test.py", r"(\d+)/(\d+) 通过"),
+    # 12 个用户同时导入不同收藏夹，各自画像不能串
+    ("并发隔离", "work/concurrent_isolation_test.py", r"CONCURRENT_RESULT (\d+)/(\d+) leak=0"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
