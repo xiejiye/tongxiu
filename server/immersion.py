@@ -42,6 +42,10 @@ def build_stream(session: Dict) -> List[Dict]:
       hook: 底部拉动下一屏的钩子（关键 —— 这是"往下刷"的理由）
     """
     learned = session.get("learned") or []
+    # ★ 用户强调"每个用户收藏夹不一样"——沉浸流必须读真实收藏夹，
+    #   不能只靠 learned（读过的内容）：两个用户读同一篇文章，
+    #   看到的认知剖面也该不同，因为他们收藏夹里"还没读的"完全不同。
+    favs = session.get("real_favorites") or []
     cards: List[Dict] = []
 
     # ---- 0. 冷启动：还没有学习记录 ----
@@ -60,19 +64,24 @@ def build_stream(session: Dict) -> List[Dict]:
     #   开场动画用「47篇/读懂几层」制造痛点，这里改用「时间」切入：
     #   最早一篇距今多久——比重复一遍数字更扎，也用真实数据。
     #   ★ 原来这里还写死 47 篇（假数据），total 算了却没用。
-    total = len(learned)
+    total = len(favs) or len(learned)   # 真实知乎收藏夹篇数，不是读过几篇
+    read_topics = {(it.get("topic") or "") for it in learned}
+    unread = [f for f in favs if (f.get("title") or "") not in read_topics]
     days = 0
-    if learned:
-        _oldest = min(learned, key=lambda x: (x.get("at") or 0))
-        _at = _oldest.get("at") or 0
-        if _at:
-            days = max(0, int((time.time() - _at) / 86400))
+    if favs:
+        _ds = [int(f.get("days_ago") or 0) for f in favs if f.get("days_ago")]
+        if _ds: days = max(_ds)
+    elif learned:
+        _at = min((it.get("at") or 0) for it in learned)
+        if _at: days = max(0, int((time.time() - _at) / 86400))
     _title = f"有些东西，\n你放了 {days} 天" if days else "有些东西，\n你一直说以后再看"
+    _body = (f"你的知乎收藏夹里有 {total} 篇，其中 {len(unread)} 篇还没真正读懂。"
+             if favs else f"收藏夹里有 {total} 篇在等你。不是列表，是你自己的认知剖面。")
     cards.append({
         "kind": "opening",
         "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
         "title": _title,
-        "body": f"收藏夹里有 {total} 篇在等你。不是列表，是你自己的认知剖面。",
+        "body": _body,
         "hook": "往下，看它怎么变成了你",
     })
 
@@ -87,6 +96,26 @@ def build_stream(session: Dict) -> List[Dict]:
                     "当时的想法大概是：这个有用，等有空再看。",
             "hook": "有空是哪天？往下看",
         })
+
+    # ---- 2.5 收藏夹偏好：每个用户的知乎收藏夹都不同 ----
+    #   这是"个性化"最直接的证据——两个用户就算读同一篇文章，
+    #   这一屏也会完全不同，因为它来自各自的收藏夹领域分布。
+    if favs:
+        tag_count: Dict[str, int] = {}
+        for f in favs:
+            for tg in (f.get("tags") or []):
+                tag_count[tg] = tag_count.get(tg, 0) + 1
+        if tag_count:
+            top = sorted(tag_count.items(), key=lambda x: -x[1])[:3]
+            top_s = " · ".join(f"{k}({v})" for k, v in top)
+            cards.append({
+                "kind": "taste",
+                "eyebrow": "你的知乎收藏夹 · 偏好指纹",
+                "title": "你以为你什么都收藏，" + chr(10) + "其实有偏好",
+                "body": f"收藏夹里最常出现：{top_s}。" + chr(10)
+                        + "这不是随机——它暴露了你真正关心的东西。",
+                "hook": "往下，看你把这副偏好读成了什么",
+            })
 
     # ---- 3. 深度：按话题给出 L1 和 L4 的对照（最有冲击力的跃迁证据）----
     by_topic: Dict[str, Dict] = {}

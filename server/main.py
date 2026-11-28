@@ -751,6 +751,27 @@ async def demo_seed(body: Dict = None):
     SESSION["long_memory"] = lm
     SESSION["xp"] = 480
     SESSION["level"] = 6
+    # ★ 用户强调"每个用户收藏夹不一样"——演示数据也要把知乎收藏夹
+    #   分子会话写入，沉浸流才能按当前用户收藏夹生成偏好指纹屏。
+    #   profile 决定收藏夹"口味"：默认学习向，market 商业向——
+    #   评委可用两种 profile 一键演示"同一个产品，不同收藏夹，不同剖面"。
+    #   每条带 tags + days_ago，和真实 OAuth 收藏夹字段一致，凭证到位即替换。
+    if profile == "market":
+        _tags_override = [
+            ["商业运营", "零售管理"], ["业态规划", "空间设计"],
+            ["消费心理", "市场营销"], ["商业运营", "定价策略"],
+            ["投资理财", "风险管理"],
+        ]
+    else:
+        _tags_override = [sd["tags"] for sd in SEED]
+    SESSION["real_favorites"] = [
+        {"title": sd["article"],
+         "url": f"https://zhuanlan.zhihu.com/p/demo-{i}",
+         "type": "article", "excerpt": "",
+         "tags": _tags_override[i], "days_ago": sd["days_ago"],
+         "read_pct": 12 if sd["days_ago"] > 10 else 8}
+        for i, sd in enumerate(SEED)
+    ]
 
     # ★ 认知阶梯：演示数据也要有「爬过的痕迹」
     # 真实用户是读一篇记一层；这里按「两周的真实节奏」铺阶梯：
@@ -1438,6 +1459,9 @@ async def api_immersion():
         "level": SESSION.get("level", 3),
         # ★ 长期记忆：存了但没传给 builder，"AI 记得你"就永远看不见
         "long_memory": SESSION.get("long_memory") or {},
+        # ★ 用户强调"每个用户收藏夹不一样"——real_favorites 存了但没传给
+        #   builder，偏好指纹屏就永远不出现（和 long_memory 同类断点）。
+        "real_favorites": SESSION.get("real_favorites") or [],
     }
     return _im.summary(_im.build_stream(_s))
 
