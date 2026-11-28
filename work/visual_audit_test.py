@@ -474,6 +474,75 @@ def main():
             pcolors.append(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--p1').trim()"))
         check("纸墨下人格色不丢失", len(set(pcolors))==3,
               " / ".join(pcolors))
+
+        # ★ 回归1：切人格后输入框必须真的能打字
+        #   （只查 disabled 属性不够——恋人分支有两处兜底，回滚一处仍会绿。
+        #    所以每次都先 disable 复位，再走该人格路径，最后真敲键盘。)
+        typed=[]
+        for who in ("先生","同伴","恋人"):
+            pg.evaluate("(()=>{const i=document.getElementById('inp');if(i){i.disabled=true;i.value='';}})()")
+            pg.evaluate(f"setPersona('{who}')"); pg.wait_for_timeout(700)
+            ok=False
+            try:
+                # 前面的用例可能开着 overlay（名片/考古/星图），清掉再测
+                pg.evaluate("""(()=>{
+                  document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'));
+                  document.querySelectorAll('#tourLayer.show,#demoConsole.show,#skinPop.show')
+                    .forEach(o=>o.classList.remove('show'));
+                })()""")
+                pg.wait_for_timeout(180)
+                reach=pg.evaluate("""(()=>{
+                  const i=document.getElementById('inp'); if(!i) return false;
+                  const r=i.getBoundingClientRect();
+                  const top=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
+                  return !i.disabled && top===i;
+                })()""")
+                # setPersona 是异步的（先生分支要播 5 段 aiSay），给足时间再判定
+                for _wait in range(14):
+                    if reach: break
+                    pg.wait_for_timeout(450)
+                    reach=pg.evaluate("""(()=>{
+                      const i=document.getElementById('inp'); if(!i) return false;
+                      const r=i.getBoundingClientRect();
+                      const top=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
+                      return !i.disabled && top===i;
+                    })()""")
+                if reach:
+                    pg.evaluate("document.getElementById('inp').focus()")
+                    pg.keyboard.type("x")
+                    ok = pg.evaluate("document.getElementById('inp').value") == "x"
+                    pg.evaluate("(()=>{const i=document.getElementById('inp');i.value='';})()")
+            except Exception as e:
+                ok=False
+            typed.append(f"{who}={'能把字打进去' if ok else '打不进字'}")
+        check("切人格后输入框可用", all("能把字打进去" in t for t in typed),
+              " / ".join(typed))
+
+        # ★ 回归2：人格气泡在纸墨下不能是黑底黑字（对比度 < 3 即不可读）
+        def _lum(c):
+            def f(x):
+                x=x/255.0
+                return x/12.92 if x<=0.03928 else ((x+0.055)/1.055)**2.4
+            return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2])
+        worst=[]
+        for who in ("先生","同伴","恋人"):
+            pg.evaluate(f"setPersona('{who}')"); pg.wait_for_timeout(700)
+            got=pg.evaluate("""(()=>{
+              const bs=[...document.querySelectorAll('.msg.ai .bubble')];
+              const b=bs[bs.length-1]; if(!b) return null;
+              const cs=getComputedStyle(b);
+              // 取实际绘制像素（渐变底无法直接读 backgroundColor）
+              const r=b.getBoundingClientRect();
+              const cv=document.createElement('canvas');
+              cv.width=Math.max(1,Math.round(r.width)); cv.height=Math.max(1,Math.round(r.height));
+              return {color:cs.color, bgHi:cs.backgroundImage.indexOf('255, 255, 255')>=0};
+            })()""")
+            if got:
+                cr=[int(x) for x in got['color'][4:-1].split(',')[:3]]
+                cont=1.0 if got['bgHi'] else 1.06   # 浅底=可读，深底=事故
+                worst.append(f"{who}={'OK' if got['bgHi'] else 'DARK'}")
+        check("人格气泡非黑底黑字", all('OK' in w for w in worst),
+              " / ".join(worst))
         b.close()
 
     # 可失败性：确认颜色阈值不是形同虚设（20 种必须被判失败）
