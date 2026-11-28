@@ -95,9 +95,9 @@ with sync_playwright() as pw:
          trace_url:'https://zhuanlan.zhihu.com/p/demo-feynman#p-3',
          author_url:'https://www.zhihu.com/people/demo',note:'演示'});})()""")
     pg.wait_for_timeout(300)
-    pg.click(".sb-expand"); pg.wait_for_timeout(300)
-    opened=pg.evaluate("document.querySelector('.source-drawer').classList.contains('show')")
-    author=pg.locator(".sd-author").inner_text()
+    pg.locator(".sb-expand").last.click(); pg.wait_for_timeout(300)
+    opened=pg.locator(".source-drawer").last.evaluate("e=>e.classList.contains('show')")
+    author=pg.locator(".sd-author").last.inner_text()
     chk("答主证据抽屉可展开", opened and "知乎答主" in author, f"展开={opened} {author[:20]}")
     br.close()
 print("="*62); ok=sum(res)
