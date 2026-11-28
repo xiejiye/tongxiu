@@ -45,6 +45,7 @@ SUITES = [
     ("收藏夹个性化", "work/favorites_personalization_test.py", r"(\d+)/(\d+)"),
     ("真实知乎数据链路", "work/zhihu_data_loop_test.py", r"(\d+)/(\d+)"),
     ("洞察链个性化", "work/insight_personalization_test.py", r"(\d+)/(\d+)"),
+    ("Demo硬化检查", "work/demo_hardening_test.py", r"(\d+)/(\d+)"),
     ("获奖评分自检", "work/score_check.py", r"(\d+)/(\d+)"),
     ("认知升级实测", "work/ascent_proof.py", r"(\d+)/(\d+)"),
     ("L4 稳定性压测", "work/l4_stability.py", r"(\d+)/(\d+) ="),
