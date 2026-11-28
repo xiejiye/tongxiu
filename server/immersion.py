@@ -182,6 +182,8 @@ def build_stream(session: Dict) -> List[Dict]:
             "title": "收藏是起点，" + chr(10) + "读懂才是你的",
             "body": _body,
             "hook": _hook,
+            # ★ 让末屏的「就点这一篇」真的可点：把目标文章带下去
+            "start_title": (str(_start.get("title")) if _start and _start.get("title") else ""),
         })
         return cards_n
 

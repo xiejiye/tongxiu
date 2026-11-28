@@ -506,6 +506,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imm-card[data-kind="insight"] .ie{color:var(--amber)}
 .imm-card[data-kind="gap"] .ie{color:var(--red)}
 .imm-card[data-kind="finale"] .ie{color:var(--p1)}
+.imm-start{margin-top:22px;min-height:44px;padding:0 22px;border-radius:999px;cursor:pointer;border:none;background:var(--pgrad);color:#fff;font-size:14px;font-weight:600;font-family:inherit}
 .imm-card[data-kind="depth"] .ie{color:var(--p2)}
 .imm-nav{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:20px;z-index:3}
@@ -4908,7 +4909,23 @@ function renderImmersion() {
       <div class="it">${esc(c.title||'')}</div>
       <div class="ib">${esc(c.body||'')}</div>
       <div class="ih">${esc(c.hook||'')}</div>
+      ${c.kind === 'finale' && c.start_title
+        ? `<button class="imm-start" data-t="${esc(c.start_title)}">就读这一篇 →</button>` : ''}
     </div>`).join('');
+  // ★ 末屏的「就点这一篇」原来只是文字，点不了 —— 现在是真的按钮
+  stage.querySelectorAll('.imm-start').forEach(btn => {
+    btn.onclick = async () => {
+      const t = btn.getAttribute('data-t') || '';
+      if (!t) return;
+      try { closeImmersion(); } catch(e) {}
+      try {
+        await api('/api/zhihu/pick-article', { method: 'POST', body: JSON.stringify({ title: t }) });
+        await pickFavorite({ title: t, excerpt: '', days_ago: null, read_pct: 0 });
+      } catch (e) {
+        try { await aiSay('这篇没接上，你可以在「我的收藏」里点它。', 400); } catch(e2) {}
+      }
+    };
+  });
   // 只渲染当前卡片可见，其它卡片 display:none（避免叠字）
   stage.querySelectorAll('.imm-card').forEach(el => {
     el.style.display = (Number(el.getAttribute('data-i')) === immIdx) ? 'block' : 'none';
