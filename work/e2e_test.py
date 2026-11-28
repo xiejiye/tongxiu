@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# E2E 走免费链（backend="free"）：
+#   ① 这是压力/兜底测试，考的是"会不会崩"，不是"看山答得多好"
+#   ② 看山实测 9~88s/次，30 项串跑会烧掉几十分钟和大量积分
+#   ③ 用户默认路径本来就是免费优先，测真实路径更有意义
 """修炼系统 · 评委视角端到端测试（真实模型全链路）"""
 import httpx
 import time
@@ -78,7 +82,7 @@ def test_pick():
 
 @t("轻档动态出题（真模型）")
 def test_light():
-    d = httpx.get(f"{BASE}/api/ask/light?backend=kanshan", timeout=120).json()
+    d = httpx.get(f"{BASE}/api/ask/light?backend=free", timeout=120).json()
     assert d.get("question")
     return d["question"][:60]
 
@@ -88,7 +92,7 @@ def test_judge_light():
     d = httpx.post(f"{BASE}/api/judge/light",
                    json={"persona": "先生",
                          "answer": "因为讲的时候要组织语言，组织不出来就是没懂",
-                         "hit_keywords": ["组织", "讲", "卡壳"], "backend": "kanshan"},
+                         "hit_keywords": ["组织", "讲", "卡壳"], "backend": "free"},
                    timeout=120).json()
     assert "pass" in d
     return f"pass={d.get('pass')} xp={d.get('xp')}"
@@ -97,7 +101,7 @@ def test_judge_light():
 @t("热榜拆解（真搜索+真模型）")
 def test_breakdown():
     d = httpx.post(f"{BASE}/api/zhihu/breakdown",
-                   json={"title": "如何看待国产可口可乐不再标生产日期", "backend": "kanshan"},
+                   json={"title": "如何看待国产可口可乐不再标生产日期", "backend": "free"},
                    timeout=180).json()
     assert d.get("search_count", 0) >= 5
     assert len(d.get("stances", [])) >= 2
@@ -109,14 +113,14 @@ def test_stance():
     d = httpx.post(f"{BASE}/api/zhihu/stance-judge",
                    json={"stance": "知情权受损派", "reason": "看不到生产日期不放心",
                          "sources": [{"site": "x", "title": "y", "snippet": "z"}],
-                         "backend": "kanshan"}, timeout=180).json()
+                         "backend": "free"}, timeout=180).json()
     assert d.get("reply")
     return d["reply"][:60]
 
 
 @t("思维导图生成（真模型）")
 def test_mindmap():
-    d = httpx.post(f"{BASE}/api/mindmap", json={"backend": "kanshan"}, timeout=180).json()
+    d = httpx.post(f"{BASE}/api/mindmap", json={"backend": "free"}, timeout=180).json()
     mm = d.get("mindmap", {})
     assert mm.get("root")
     assert len(mm.get("children", [])) >= 2
@@ -138,7 +142,7 @@ def test_concurrent_write():
         try:
             d = httpx.post(f"{BASE}/api/judge/heavy",
                            json={"persona": "先生", "answer": f"并发{i}：费曼就是讲给别人听",
-                                 "backend": "kanshan"}, headers=H, timeout=240).json()
+                                 "backend": "free"}, headers=H, timeout=240).json()
             return d.get("xp_gain", 0)
         except Exception:
             return 0
@@ -170,7 +174,7 @@ def test_stress_30():
         d = httpx.post(f"{BASE}/api/judge/heavy",
                        json={"persona": ["先生", "同伴", "恋人"][i % 3],
                              "answer": f"第{i+1}轮：费曼就是讲给别人听",
-                             "backend": "kanshan"}, headers=H, timeout=200).json()
+                             "backend": "free"}, headers=H, timeout=200).json()
         rp = d.get("reply") or ""
         if any(m in rp for m in ("连不上模型", "模型暂不可用")):
             fb += 1
@@ -195,7 +199,7 @@ def test_localstorage_tamper():
     H = {"X-Client-Id": f"e2e-tamper-{int(_t.time())}"}
     # 服务端造真实数据
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼", "backend": "free"},
                headers=H, timeout=200)
     truth = httpx.get(f"{BASE}/api/cards", headers=H, timeout=30).json()
     # 服务端返回的 level 必须是可信来源（前端靠它覆盖本地）
@@ -214,7 +218,7 @@ def test_level_up():
     for i in range(5):
         d = httpx.post(f"{BASE}/api/judge/heavy",
                        json={"persona": "先生", "answer": f"第{i+1}次：费曼就是讲给别人听，卡壳了回去重读",
-                             "backend": "kanshan"}, headers=H, timeout=200).json()
+                             "backend": "free"}, headers=H, timeout=200).json()
         levels.append(d.get("level"))
         assert "xp_to_next" in d, "缺 xp_to_next 字段"
     lv_final = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()["level"]
@@ -230,7 +234,7 @@ def test_repeat_dedup():
     import time as _t
     H = {"X-Client-Id": f"e2e-dedup-{int(_t.time())}"}
     for i in range(3):
-        # ★ 去掉硬编码 backend="kanshan"：用户已要求看山省着用，
+        # ★ 去掉硬编码 backend="free"：用户已要求看山省着用，
         #   这里强制走看山会让 3 次调用各等 200s（实测 E2E 卡在 1064s）。
         #   去重逻辑与后端无关，走默认免费混元链即可。
         httpx.post(f"{BASE}/api/judge/heavy",
@@ -290,7 +294,7 @@ def test_export():
     import time as _t
     H = {"X-Client-Id": f"e2e-export-{int(_t.time())}"}
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "free"},
                headers=H, timeout=200)
 
     md = httpx.get(f"{BASE}/api/export/knowledge?fmt=md", headers=H, timeout=60)
@@ -346,7 +350,7 @@ def test_persistence():
     H = {"X-Client-Id": "e2e-persist"}
     # 造数据
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "free"},
                headers=H, timeout=200)
     before = httpx.get(f"{BASE}/api/health", headers=H, timeout=30).json()
     assert before["cards"] >= 1, "未产生技能卡"
@@ -377,7 +381,7 @@ def test_spaced_repetition():
     H = {"X-Client-Id": f"e2e-spaced-{int(_t.time())}"}
     # 学一篇，产生记忆卡
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "free"},
                headers=H, timeout=200)
     st0 = httpx.get(f"{BASE}/api/review/stats", headers=H, timeout=30).json()
     assert st0["total"] >= 1, "没产生记忆卡"
@@ -405,11 +409,11 @@ def test_knowledge_map():
     """学两篇不同文章 → 知识地图按领域聚类 + 识别枢纽技能"""
     H = {"X-Client-Id": "e2e-km"}
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "free"},
                headers=H, timeout=200)
     httpx.post(f"{BASE}/api/next-article", headers=H, timeout=60)
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "租金承受力高", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "租金承受力高", "backend": "free"},
                headers=H, timeout=200)
     d = httpx.get(f"{BASE}/api/knowledge-map", headers=H, timeout=30).json()
     assert d["total_skills"] >= 1, "没聚合出技能"
@@ -436,7 +440,7 @@ def test_persona_memory():
     """切换人格后仍记得刚才聊过什么"""
     H = {"X-Client-Id": "e2e-mem"}
     httpx.post(f"{BASE}/api/judge/heavy",
-               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "kanshan"},
+               json={"persona": "先生", "answer": "费曼就是讲给别人听", "backend": "free"},
                headers=H, timeout=200)
     sw = httpx.post(f"{BASE}/api/persona", json={"persona": "恋人"}, headers=H, timeout=20).json()
     assert sw.get("history_len", 0) >= 2, f"历史未保留: {sw}"
@@ -448,7 +452,7 @@ def test_dynamic_skill():
     """技能节点由 AI 从文章提炼，不是硬编码"""
     H = {"X-Client-Id": "e2e-skill"}
     d = httpx.post(f"{BASE}/api/judge/heavy",
-                   json={"persona": "先生", "answer": "费曼就是讲给别人听，卡壳了回去重读", "backend": "kanshan"},
+                   json={"persona": "先生", "answer": "费曼就是讲给别人听，卡壳了回去重读", "backend": "free"},
                    headers=H, timeout=200).json()
     name = d.get("tree_name", "")
     assert name, "没返回技能名"
@@ -511,7 +515,7 @@ def test_personas():
     replies = []
     for p in ["先生", "同伴", "恋人"]:
         d = httpx.post(f"{BASE}/api/judge/heavy",
-                       json={"persona": p, "answer": "费曼就是讲给别人听，卡壳重读", "backend": "kanshan"},
+                       json={"persona": p, "answer": "费曼就是讲给别人听，卡壳重读", "backend": "free"},
                        timeout=180).json()
         replies.append(d.get("blind_spot") or d.get("reply") or "")
     # 三人格回复应不同（至少有一对不同）
