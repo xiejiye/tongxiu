@@ -106,7 +106,7 @@ with sync_playwright() as pw:
         "clipboard 不可用时 execCommand 兜底")
     # ★ 真实用户路径：提交答案 → 轻档判卷失败 → 溯源条必须出现
     pg2=br.new_page(viewport={"width":1440,"height":900})
-    cid2=f"{cid}-real"
+    cid2=f"{CID}-real"
     pg2.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid2}');")
     pg2.goto(BASE+"/"); pg2.wait_for_timeout(11000)
     pg2.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
