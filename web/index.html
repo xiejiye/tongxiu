@@ -599,6 +599,32 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 皮肤选择器：点击弹出网格 */
 /* 吉祥物 · 小狐狸向导 */
+/* ===== 演示控制台：8 张体验卡 ===== */
+.console-btn{padding:7px 14px;border-radius:999px;border:1px solid var(--p2);
+  background:color-mix(in srgb,var(--p2) 10%,var(--panel));color:var(--p2);
+  font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.console-btn:hover{background:color-mix(in srgb,var(--p2) 20%,var(--panel))}
+.console-layer{position:fixed;inset:0;z-index:497;display:none;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.74);padding:20px}
+.console-layer.show{display:flex;animation:ifFade .3s ease}
+.console-panel{background:var(--bg);border:1px solid var(--line);border-radius:14px;
+  padding:24px;width:min(880px,96vw);max-height:94vh;overflow:auto}
+.console-head{display:flex;justify-content:space-between;align-items:flex-start}
+.console-eyebrow{font-size:10px;letter-spacing:3px;color:var(--p2);font-weight:700}
+.console-h{font-size:22px;font-weight:800;margin-top:4px}
+.console-sub{font-size:12px;color:var(--dim);margin-top:6px}
+.console-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:12px;margin-top:20px}
+.console-card{position:relative;padding:16px;border-radius:12px;background:var(--panel);
+  border:1px solid var(--line);cursor:pointer;text-align:left;font-family:inherit;
+  color:var(--text);transition:border-color .2s,transform .2s}
+.console-card:hover{border-color:var(--p2);transform:translateY(-2px)}
+.cc-num{font-size:10px;color:var(--p2);font-weight:700;letter-spacing:2px}
+.cc-title{font-size:15px;font-weight:700;margin:8px 0 6px}
+.cc-desc{font-size:11.5px;color:var(--dim);line-height:1.7}
+.cc-meta{font-size:10px;color:var(--faint);margin-top:12px}
+.console-foot{font-size:10.5px;color:var(--faint);margin-top:18px;text-align:center}
+@media(max-width:820px){.console-panel{padding:16px}.console-btn{font-size:10px;padding:6px 9px}}
 /* ===== 演示导览：Frigade 式分步高亮 ===== */
 .tour-btn{position:relative;z-index:201;padding:7px 12px;border-radius:999px;border:1px solid var(--p1);
   background:color-mix(in srgb,var(--p1) 10%,var(--panel));color:var(--p1);
@@ -1644,6 +1670,20 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 </div>
 
 <!-- 系统状态（技术透明度）overlay -->
+<!-- 演示控制台：Frigade checklist 的完整形态 —— 8 个体验一张地图 -->
+<div class="console-layer" id="demoConsole" aria-hidden="true">
+  <div class="console-panel">
+    <div class="console-head">
+      <div><div class="console-eyebrow">DEMO CONSOLE · 4 分钟走完全部</div>
+        <div class="console-h">你想先看哪一段？</div>
+        <div class="console-sub">每一段都可独立进入、随时退出。全部基于真实知乎数据。</div></div>
+      <button id="consoleClose" class="sm-close" title="关闭">×</button>
+    </div>
+    <div id="consoleGrid" class="console-grid"></div>
+    <div class="console-foot">数据：真实知乎热榜 · 收藏夹（演示 profile）· 零模型调用的快速体验标有 ⚡</div>
+  </div>
+</div>
+
 <!-- 演示导览：Frigade 式分步引导，高亮 + 讲解，评委不用猜哪里能点 -->
 <div class="tour-layer" id="tourLayer" aria-hidden="true">
   <div class="tour-hole" id="tourHole"></div>
@@ -1793,7 +1833,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         <button class="persona" data-p="同伴" title="搭子共读——一起吐槽一起拆，像朋友陪你读完">同伴</button>
         <button class="persona" data-p="恋人" title="乙游式陪伴——温柔语音，把学习变成想见面">恋人</button>
       </div>
-      <button class="tour-btn" id="btnTour" title="演示导览：6 步带你走完全部体验">◎ 演示导览</button>
+      <button class="console-btn" id="btnConsole" title="演示控制台：8 个体验一张地图">▦ 演示控制台</button>
+      <button class="tour-btn" id="btnTour" title="分步导览：高亮讲解每个入口">◎ 演示导览</button>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
       <button class="sys-dot" id="sysDot" title="系统状态 · 技术透明度">
         <span class="sys-dot-in"></span>
@@ -2778,6 +2819,45 @@ async function showRescue(bubble, gap, answer){
   }catch(e){
     box.querySelector('.rescue-list').innerHTML = '<div style="font-size:11.5px;color:var(--faint)">补充材料没加载出来。</div>';
   }
+}
+
+// ===== 演示控制台：8 个体验一张地图（Frigade checklist 完整形态）=====
+const DEMO_CARDS = [
+  {n:'01',title:'开场四幕',desc:'47 篇收藏落下 → 塌缩成一个问题 → 三条路径裂变。4.5 秒讲清产品是什么。',meta:'⚡ 零等待',act:()=>{ closeDemoConsole(); showSplashAgain(); }},
+  {n:'02',title:'三个人格',desc:'先生拆前提 / 同伴共读找茬 / 恋人记得你卡在哪——三种教学机制，不是语气。',meta:'需一次判卷',act:()=>{ closeDemoConsole(); setPersona('先生'); }},
+  {n:'03',title:'沉浸流 9 屏',desc:'把你的知乎收藏夹变成一部认知纪录片：镜子→跃迁→洞察→它记得你→回知乎。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); openImmersion(); }},
+  {n:'04',title:'认知星图',desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在多个领域出现，说明你会迁移。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); openStarMap(); }},
+  {n:'05',title:'顿悟碰撞',desc:'两篇看似无关的收藏飞入相撞，爆出「其实是同一件事」——高维阅读的高潮点。',meta:'需一次生成',act:()=>{ closeDemoConsole(); showInsightChain(); }},
+  {n:'06',title:'第五层迁移',desc:'四层读完不是终点：系统会出题，验证你能不能把结构搬到陌生领域。',meta:'⚡ 程序判卷',act:()=>{ closeDemoConsole(); startTransferChallenge(); }},
+  {n:'07',title:'收藏夹考古',desc:'把每个用户独有的知乎收藏铺成时间长河，看兴趣怎么漂移、哪篇还挂着。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); openFavoritesArchaeology(); }},
+  {n:'08',title:'权威答主溯源',desc:'任何 AI 答案都能点回知乎原文和答主主页——产品里每一句话都有出处。',meta:'⚡ 零模型调用',act:()=>{ closeDemoConsole(); aiSay('在任意回答下点「答主凭什么这么说」，就能展开知乎答主的原文证据。',600); }},
+];
+function renderDemoConsole(){
+  const g=document.getElementById('consoleGrid');
+  if(!g) return;
+  g.innerHTML=DEMO_CARDS.map((c,i)=>
+    `<button class="console-card" data-i="${i}">
+      <div class="cc-num">${c.n}</div><div class="cc-title">${esc(c.title)}</div>
+      <div class="cc-desc">${esc(c.desc)}</div><div class="cc-meta">${esc(c.meta)}</div>
+     </button>`).join('');
+  g.querySelectorAll('.console-card').forEach(btn=>{
+    btn.onclick=()=>{ const c=DEMO_CARDS[Number(btn.dataset.i)]; if(c) c.act(); };
+  });
+}
+function openDemoConsole(){
+  renderDemoConsole();
+  const o=document.getElementById('demoConsole');
+  if(o){ o.classList.add('show'); o.setAttribute('aria-hidden','false'); }
+}
+function closeDemoConsole(){
+  const o=document.getElementById('demoConsole');
+  if(o){ o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
+}
+function showSplashAgain(){
+  const s=document.getElementById('splash');
+  if(!s) return;
+  s.classList.remove('gone'); s.setAttribute('aria-hidden','false');
+  playSplash();
 }
 
 // ===== 演示导览：Frigade 式分步引导 =====
@@ -4776,6 +4856,10 @@ function bindMindmapEntry(){
       if(taste!==undefined && taste>=0){ immIdx=taste; renderImmersion(); }
     }catch(e){}
   };
+  const _btnConsole = document.getElementById('btnConsole');
+  if(_btnConsole) _btnConsole.onclick = openDemoConsole;
+  const _consoleClose = document.getElementById('consoleClose');
+  if(_consoleClose) _consoleClose.onclick = closeDemoConsole;
   const tb = document.getElementById('btnTour');
   if(tb) tb.onclick = startTour;
   const ab = document.getElementById('btnArch');
