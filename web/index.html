@@ -763,6 +763,48 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 
 /* 系统状态（技术透明度） */
+/* 线程条上的操作 */
+.thread-bar .tb-title{color:var(--text);font-size:12px;
+  max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread-bar .tb-acts{margin-left:auto;display:flex;gap:6px;flex-shrink:0}
+.tb-btn{min-height:28px;padding:0 11px;border-radius:999px;cursor:pointer;font-size:11.5px;
+  border:1px solid color-mix(in srgb,var(--p1) 34%,transparent);
+  background:color-mix(in srgb,var(--p1) 10%,transparent);color:var(--p1);transition:.18s}
+.tb-btn:hover{background:color-mix(in srgb,var(--p1) 18%,transparent)}
+.tb-btn.ghost{border-color:var(--line-strong);background:transparent;color:var(--dim)}
+.tb-btn.ghost:hover{color:var(--text);border-color:var(--p1)}
+
+/* 对话记录面板 */
+.tl-overlay{position:fixed;inset:0;z-index:340;display:none;align-items:center;
+  justify-content:center;background:rgba(20,16,12,.5);backdrop-filter:blur(6px)}
+.tl-overlay.show{display:flex}
+.tl-card{width:min(520px,92vw);max-height:80vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:18px 20px;
+  box-shadow:0 18px 60px rgba(0,0,0,.28)}
+.tl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.tl-head b{font-size:15px;color:var(--text)}
+.tl-x{background:none;border:none;font-size:22px;color:var(--faint);cursor:pointer;
+  min-width:36px;min-height:36px}
+.tl-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:12px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel-strong);margin-bottom:8px;cursor:pointer;transition:.18s}
+.tl-row:hover{border-color:var(--p1)}
+.tl-av{width:30px;height:30px;border-radius:50%;flex-shrink:0;background:var(--pgrad)}
+.tl-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.tl-tx b{font-size:13px;color:var(--text)}
+.tl-tx i{font-size:11.5px;color:var(--p1);font-style:normal}
+.tl-tx em{font-size:11.5px;color:var(--dim);font-style:normal;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-go{font-size:11.5px;color:var(--dim);flex-shrink:0}
+.tl-foot{font-size:11.5px;color:var(--faint);text-align:center;padding-top:6px}
+
+/* 收藏夹：默认只给 6 条，展开再加 */
+.fav-more{padding:2px 0 4px}
+.fav-more-btn{width:100%;min-height:40px;border-radius:12px;cursor:pointer;
+  border:1px dashed var(--line-strong);background:transparent;color:var(--dim);
+  font-size:12.5px;transition:.18s}
+.fav-more-btn:hover{border-color:var(--p1);color:var(--p1)}
+
 /* 首屏主入口：一眼看到「最值得点的那一个」 */
 .first-cta{margin:14px 0 6px}
 .fc-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -2338,8 +2380,19 @@ function paintThreadLabel(p){
     else if(main) main.insertBefore(box, main.firstChild);
   }
   const L = THREAD_LABEL[p] || {t:p, d:''};
-  box.innerHTML = `<span class="tb-dot"></span><b>${L.t}</b><span class="tb-d">${L.d}</span>`
-    + `<span class="tb-sep">·</span><span class="tb-hint">这条对话独立保存</span>`;
+  const _title = threadTitle(p);
+  box.innerHTML = `<span class="tb-dot"></span><b>${L.t}</b>`
+    + `<span class="tb-d">${L.d}</span>`
+    + `<span class="tb-sep">·</span>`
+    + `<span class="tb-title" id="tbTitle">${esc(_title)}</span>`
+    + `<span class="tb-acts">`
+    + `  <button class="tb-btn" id="tbNew" title="在这个人格下开一段新对话">＋ 新对话</button>`
+    + `  <button class="tb-btn ghost" id="tbHist" title="查看三个人的对话记录">对话记录</button>`
+    + `</span>`;
+  const _n = document.getElementById('tbNew');
+  if(_n) _n.onclick = ()=> newThread(p);
+  const _h = document.getElementById('tbHist');
+  if(_h) _h.onclick = ()=> openThreadList(p);
 }
 function switchPane(p){
   Object.keys(MS_IDS).forEach(k=>{
@@ -2353,6 +2406,106 @@ const PH = {'先生':[], '同伴':[], '恋人':[]};
 // "Cannot access 'PH' before initialization" —— 整个脚本会崩，
 // 表现为开场不播、输入框永远 disabled）
 window.PH = PH;
+
+// ── 三条对话的持久化 ─────────────────────────────────────────
+// 用户要求：下次回来能接着上次的话题聊，并且能新建对话。
+const THREAD_KEY = 'tx_threads_v1';
+function saveThreads(){
+  try{
+    const meta = {};
+    Object.keys(PH).forEach(k=>{
+      const arr = PH[k] || [];
+      const last = arr.length ? arr[arr.length-1].content : '';
+      meta[k] = {n: arr.length, last: String(last).slice(0,60), at: Date.now()};
+    });
+    localStorage.setItem(THREAD_KEY, JSON.stringify({ph: PH, meta: meta}));
+  }catch(e){}
+}
+function loadThreads(){
+  try{
+    const raw = localStorage.getItem(THREAD_KEY);
+    if(!raw) return false;
+    const d = JSON.parse(raw);
+    let any = false;
+    Object.keys(PH).forEach(k=>{
+      const arr = (d.ph && d.ph[k]) || [];
+      if(arr.length){ PH[k] = arr; any = true; }
+    });
+    return any;
+  }catch(e){ return false; }
+}
+// 把已保存的纯文本历史重放成气泡（不带按钮，只读）
+function replayThread(p){
+  const arr = PH[p] || [];
+  if(!arr.length) return;
+  const pane = document.getElementById(MS_IDS[p]);
+  if(!pane) return;
+  arr.forEach(m=>{
+    const who = m.role === 'user' ? 'user' : 'ai';
+    addMsg(who, el('div','bubble', esc(String(m.content||''))));
+  });
+}
+// 对话记录：三个人格各自的最近话题，点一条就接着聊
+function openThreadList(cur){
+  let ov = document.getElementById('threadListOv');
+  if(!ov){
+    ov = el('div','tl-overlay'); ov.id='threadListOv';
+    ov.innerHTML = '<div class="tl-card"><div class="tl-head">'
+      + '<b>对话记录</b><button class="tl-x" id="tlClose" aria-label="关闭">×</button></div>'
+      + '<div class="tl-body" id="tlBody"></div>'
+      + '<div class="tl-foot">选一个人格继续，或开一段新对话</div></div>';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  const body = document.getElementById('tlBody');
+  body.innerHTML = ['先生','同伴','恋人'].map(k=>{
+    const L = THREAD_LABEL[k] || {t:k, d:''};
+    const arr = PH[k] || [];
+    const title = threadTitle(k);
+    const n = arr.length;
+    const lastUser = [...arr].reverse().find(m=>m.role==='user');
+    const preview = lastUser ? String(lastUser.content).slice(0,34) : '还没聊过';
+    return `<button class="tl-row" data-p="${k}">
+        <span class="tl-av" data-p="${k}"></span>
+        <span class="tl-tx"><b>${L.t}</b><i>${esc(title)}</i>
+          <em>${n ? esc(preview) : '还没聊过'}${n ? ' · ' + n + ' 条' : ''}</em></span>
+        <span class="tl-go">${k === cur ? '当前' : '继续 →'}</span>
+      </button>`;
+  }).join('');
+  body.querySelectorAll('.tl-row').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const p2 = btn.dataset.p;
+      ov.classList.remove('show');
+      await setPersona(p2);
+    };
+  });
+  const c = document.getElementById('tlClose');
+  if(c) c.onclick = ()=> ov.classList.remove('show');
+  ov.classList.add('show');
+}
+function threadTitle(p){
+  const arr = PH[p] || [];
+  for(let i=0;i<arr.length;i++){
+    if(arr[i].role === 'user' && arr[i].content){
+      return String(arr[i].content).slice(0,18);
+    }
+  }
+  return '新对话';
+}
+
+// 新建对话：只清空当前这个人格（另两条保留）
+async function newThread(p){
+  p = p || persona;
+  PH[p] = [];
+  const pane = document.getElementById(MS_IDS[p]);
+  if(pane) pane.innerHTML = '';
+  saveThreads();
+  switchPane(p);
+  try{ paintThreadLabel(p); }catch(e){}
+  enableInput(true);
+  await aiSay(`<b>新对话</b>，还是我。<br><span style="font-size:12.5px;color:var(--dim)">上一段我们聊的我还记在「对话记录」里，随时能翻回去。</span>`, 400);
+  saveThreads();
+}
 function addMsg(who, inner, metaText){
   const m = el('div','msg '+who);
   if(who==='ai'){
@@ -2376,7 +2529,8 @@ function addMsg(who, inner, metaText){
 function userSay(t){
   addMsg('user', el('div','bubble',esc(t)));
   // 记进「这个人格」的上下文（三条线程互不可见）
-  try{ (PH[persona] = PH[persona] || []).push({role:'user', content:String(t)}); }catch(e){}
+  try{ (PH[persona] = PH[persona] || []).push({role:'user', content:String(t)});
+       saveThreads(); }catch(e){}
 }
 // 气泡形态在「发送那一刻」就锁定，之后切人格不回溯改变（否则历史消息会集体变形）
 const PERSONA_SHAPE = {
@@ -2408,10 +2562,9 @@ async function aiSay(html, typingMs=850){
       await sleep(14);
     }
   }
-  const vb = el('button','voice-btn','🔊');
-  vb.title='朗读这条';
-  vb.onclick = ()=>speak(html);
-  body.appendChild(vb);
+  // ★ 2026-11-28 用户反馈「语音太丑陋」：原来每条气泡下面挂一个 🔊 按钮，
+  //   一屏十几个，视觉噪音极大。删掉逐条按钮——改为顶栏一个总开关，
+  //   开了就自动读，不开就不读，界面干净。
   scrollMsgs();
   if(persona==='恋人' && ttsEnabled){
     speak(html);
@@ -2423,6 +2576,7 @@ async function aiSay(html, typingMs=850){
     const _plain = (_tmp.textContent || '').trim();
     if(_plain) (PH[persona] = PH[persona] || []).push({role:'assistant', content:_plain});
     if(PH[persona] && PH[persona].length > 40) PH[persona] = PH[persona].slice(-40);
+    saveThreads();
   }catch(e){}
   return body;
 }
@@ -5572,10 +5726,13 @@ function speak(text){
   parts.forEach(function(seg,i){
     var u = new SpeechSynthesisUtterance(seg);
     u.lang='zh-CN';
-    // 恋人=乙游男主：低沉、慢、有气场（不是尖细的少女音）
-    if(persona==='恋人'){ u.pitch=0.85; u.rate=0.88; }
-    else if(persona==='同伴'){ u.pitch=1.08; u.rate=0.98; }
-    else { u.pitch=0.95; u.rate=0.95; }
+    // ★ 三个人格 = 三种说话方式（不只是换个音高）
+    //   先生：低、慢、留白多 —— 像在等你自己想出来
+    //   同伴：中、略快、起伏大 —— 像同桌在旁边说话
+    //   恋人：偏低、最慢、更轻 —— 像在耳边而不是在播报
+    if(persona==='恋人'){ u.pitch=0.82; u.rate=0.82; u.volume=0.95; }
+    else if(persona==='同伴'){ u.pitch=1.06; u.rate=1.04; u.volume=1.0; }
+    else { u.pitch=0.90; u.rate=0.88; u.volume=1.0; }
     speechSynthesis.speak(u);
   });
 }
@@ -5585,7 +5742,7 @@ function toggleVoice(){
   const b = document.getElementById('voiceToggle');
   const label = (typeof persona !== 'undefined' && persona === '恋人')
     ? '他的声音' : '自动语音';
-  b.textContent = ttsEnabled ? ('🔊 ' + label) : ('🔇 ' + label);
+  b.textContent = ttsEnabled ? ('🔊 ' + label + '（开）') : ('��� ' + label);
   b.classList.toggle('active', ttsEnabled);
   aiSay(ttsEnabled ? '自动语音已开启——我讲的话会自动读出来。' : '自动语音已关闭。',400);
 }
@@ -5731,6 +5888,18 @@ async function main(){
   //   用户一进来打「你好」，界面毫无反应，看着像"根本没接大模型"。
   //   现在开场即解锁：任何状态都能自由对话（send() 有 freeChat 兜底）。
   enableInput(true);
+
+  // ★ 2026-11-28：如果这个人格已经有恢复的对话，就不要再播一遍开场。
+  //   否则每次刷新都会往历史后面追加一段"你的知乎收藏夹里躺着…"，
+  //   对话越刷越长，而且用户以为系统在重复说话。
+  try{
+    if((PH[persona] || []).length > 0){
+      enableInput(true);
+      try{ refreshDataSourceBadge(); }catch(e){}
+      try{ loadLadder(); }catch(e){}
+      return;
+    }
+  }catch(e){}
 
   // 开场
   let meta={};
@@ -5892,17 +6061,59 @@ async function startFavFlow(meta){
 }
 
 // 渲染收藏夹列表（独立成函数，失败重试时可复用）
+// ★ 2026-11-28 用户反馈：收藏夹一展开就是 197 条，要翻 33 屏。
+//   改成：先给 6 条（最近收藏的 + 和最近读过相关的排前面），
+//   需要更多再点「展开」——把选择权还给用户。
+const FAV_PAGE = 6;
+
+function _favScore(f, lastTopic){
+  // 排序权重：越小越靠前
+  const days = (typeof f.days_ago === 'number' && f.days_ago > 0) ? f.days_ago : 9999;
+  let sc = days;                                  // 最近收藏的优先
+  if (lastTopic && (f.title || '').indexOf(lastTopic) >= 0) sc -= 500;  // 与最近在读相关
+  if (typeof f.read_pct === 'number' && f.read_pct > 0 && f.read_pct < 100) sc -= 60; // 读了一半的更值得续
+  return sc;
+}
+
 function renderFavList(favs, mode, targetBubble){
   const b = targetBubble || null;
   const list = el('div','opts');
-  (favs||[]).forEach((f,i)=>{
-    const o = el('button','opt');
-    o.innerHTML = `<span class="num">${i+1}</span><span><b>《${esc(f.title||'')}》</b><br><span style="font-size:11px;color:var(--dim)">${esc(f.type||'文章')}${f.days_ago!=null?' · '+f.days_ago+' 天前收藏':''}${f.read_pct!=null?' · 已读 '+f.read_pct+'%':''}</span></span>`;
-    o.onclick = ()=>pickFavorite(f);
-    list.appendChild(o);
-  });
-  if(b) b.appendChild(list);
-  else aiSay('这是你的收藏夹——挑一篇开始：',400).then(x=>x.appendChild(list));
+  const all = (favs || []).slice();
+  const lastTopic = (window.FAV_META && window.FAV_META.title) || '';
+  all.sort((x, y) => _favScore(x, lastTopic) - _favScore(y, lastTopic));
+
+  let shown = 0;
+  const moreWrap = el('div', 'fav-more');
+  const moreBtn = el('button', 'fav-more-btn');
+
+  function paintMore(){
+    const rest = all.length - shown;
+    if (rest <= 0) { moreWrap.style.display = 'none'; return; }
+    moreWrap.style.display = '';
+    moreBtn.textContent = `展开另外 ${rest} 篇 ↓`;
+  }
+  function addRange(n){
+    const end = Math.min(all.length, shown + n);
+    for (let i = shown; i < end; i++) {
+      const f = all[i];
+      const o = el('button', 'opt');
+      o.innerHTML = `<span class="num">${i + 1}</span><span><b>《${esc(f.title || '')}》</b><br>`
+        + `<span style="font-size:11px;color:var(--dim)">${esc(f.type || '文章')}`
+        + `${f.days_ago != null ? ' · ' + f.days_ago + ' 天前收藏' : ''}`
+        + `${f.read_pct != null ? ' · 已读 ' + f.read_pct + '%' : ''}</span></span>`;
+      o.onclick = () => pickFavorite(f);
+      list.insertBefore(o, moreWrap);
+    }
+    shown = end;
+    paintMore();
+  }
+  moreBtn.onclick = () => addRange(20);
+  moreWrap.appendChild(moreBtn);
+  list.appendChild(moreWrap);
+  addRange(FAV_PAGE);
+
+  if (b) b.appendChild(list);
+  else aiSay('这是你的知乎收藏夹——挑一篇开始：', 400).then(x => x.appendChild(list));
 }
 async function pickFavorite(f){
   // 记住当前文章的真实 meta —— 后面"你读完了一篇收藏 N 天的文章"要用
@@ -6423,6 +6634,12 @@ try{
 // ★ 必须切：persona 可能从 localStorage 恢复成同伴/恋人，
 //   而 HTML 默认显示的是先生面板 —— 不切的话消息会写进看不见的面板。
 try{ switchPane(persona); }catch(e){}
+// ★ 恢复上次的三条对话（用户要求：下次能接着话题聊）
+try{
+  if(loadThreads()){
+    ['先生','同伴','恋人'].forEach(k=>{ try{ replayThread(k); }catch(e){} });
+  }
+}catch(e){}
 try{ paintThreadLabel(persona); }catch(e){}
 try{ refreshDataSourceBadge(); }catch(e){}
 setInterval(()=>{ try{ refreshDataSourceBadge(); }catch(e){} }, 30000);
