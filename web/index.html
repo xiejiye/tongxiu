@@ -5212,16 +5212,21 @@ async function setPersona(p){
   if(p==='恋人' && !loverGender){
     // 恋人开场：不说「恋人模式」这种系统术语——乙游男主不会自称模式。
     // 他像真的在等你，说一句只对「你」的话。
-    const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？',500);
+    const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？<br><span style="font-size:12px;color:var(--dim)">（选一个，之后随时能切回先生或同伴）</span>',500);
     const g = el('div','gender-pick');
     g.innerHTML = `
       <button class="gp" data-g="boy"><img src="/assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
       <button class="gp" data-g="girl"><img src="/assets/lover_girl.png"><div>晴天 <span>· 女主 · 奶油暖光系</span></div></button>`;
     g.querySelectorAll('.gp').forEach(btn=>{
-      btn.onclick=()=>{
+      btn.onclick=async ()=>{
         loverGender=btn.dataset.g;
         g.querySelectorAll('.gp').forEach(x=>x.classList.add('picked'));
-        showLover(loverGender);
+        try{ saveState(); }catch(e){}
+        await showLover(loverGender);
+        // 选完就能直接开口（否则用户以为还要点什么）
+        try{
+          const hint = await aiSay('<span style="font-size:12.5px;color:var(--dim)">选中了。现在直接跟我说话就行——随便聊，或者把你在读的那篇丢给我。</span>',350);
+        }catch(e){}
       };
     });
     b.appendChild(g);
