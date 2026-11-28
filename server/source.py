@@ -67,8 +67,15 @@ def from_favorites(learned_or_favs) -> Dict[str, Dict]:
     mapping: Dict[str, Dict] = {}
     for it in (learned_or_favs or []):
         title = it.get("topic") or it.get("article") or it.get("title") or ""
-        if not title or title in mapping:
+        if not title:
             continue
+        # ★ 溯源链接优先级：真实收藏夹的 zhuanlan.zhihu.com/p/<真id>
+        #   高于 learned 的占位 demo-N。用 url 形态判断，不依赖传入顺序。
+        _u = it.get("url") or ""
+        if title in mapping:
+            _prev = mapping[title].get("url") or ""
+            if "/p/demo-" in _u and "/p/demo-" not in _prev and _prev:
+                continue   # 新的是占位、老的是真链接 → 保留老的
         mapping[title] = {
             "title": title,
             "url": it.get("url") or "",
@@ -80,11 +87,28 @@ def from_favorites(learned_or_favs) -> Dict[str, Dict]:
 
 
 def pair_sources(mapping: Dict[str, Dict], a: str, b: str) -> Dict:
-    """洞察链两篇的溯源对——让"其实是同一件事"能点回两篇知乎原文"""
+    """洞察链两篇的溯源对——让"其实是同一件事"能点回两篇知乎原文
+
+    ★ 模型常在标题后加注解（「（第2条）」「——从X角度看」），
+      精确匹配会失败导致 url 空、溯源按钮不出现。
+      这里做去后缀 + 包含匹配，确保真实收藏夹能追到。
+    """
+    import re as _re
+    def _clean(t):
+        t = (t or "").strip()
+        t = _re.sub(r'[（(].{0,20}[）)]\s*$', '', t)   # 去尾部括号注解
+        t = _re.sub(r'\s*[—-]{1,2}\s*.*$', '', t)     # 去破折号后缀
+        return t.strip()
     def one(t):
-        v = mapping.get(t) or {}
+        key = _clean(t)
+        v = mapping.get(t) or mapping.get(key) or {}
+        if not v:
+            for k, val in mapping.items():
+                if key and (key in k or k in key):
+                    v = val; break
         return {"title": t, "url": v.get("url") or "",
                 "author": v.get("author") or "知乎答主",
+                "author_url": v.get("author_url") or "",
                 "trace_url": (v.get("url") + "#all") if v.get("url") else "",
                 "demo": v.get("demo", True)}
     return {"a": one(a), "b": one(b),

@@ -694,15 +694,15 @@ async def demo_seed(body: Dict = None):
     # 5 篇预设文章 → AI 已知会提炼出的技能（实测过的结果）
     SEED = [
         {"article": "费曼学习法：为什么教是最好的学", "skill": "以教促学",
-         "tags": ["学习策略", "知识管理", "沟通表达"], "days_ago": 14, "rating": 4},
+         "tags": ["学习策略", "知识管理", "沟通表达"], "days_ago": 14, "url": "https://zhuanlan.zhihu.com/p/demo-feynman", "rating": 4},
         {"article": "为什么商场一楼永远卖化妆品，顶楼才是电影院？", "skill": "业态规划能力",
-         "tags": ["零售管理", "商业运营", "空间规划"], "days_ago": 10, "rating": 3},
+         "tags": ["零售管理", "商业运营", "空间规划"], "days_ago": 10, "url": "https://www.zhihu.com/question/demo-retail", "rating": 3},
         {"article": "如何系统性地搭建个人知识管理体系？", "skill": "知识网络构建",
-         "tags": ["知识管理", "学习方法"], "days_ago": 7, "rating": 3},
+         "tags": ["知识管理", "学习方法"], "days_ago": 7, "url": "https://zhuanlan.zhihu.com/p/demo-pkm", "rating": 3},
         {"article": "为什么聪明人也经常做蠢事？——认知偏差入门", "skill": "偏差识别",
-         "tags": ["认知科学", "决策"], "days_ago": 4, "rating": 2},
+         "tags": ["认知科学", "决策"], "days_ago": 4, "url": "https://www.zhihu.com/question/demo-bias", "rating": 2},
         {"article": "普通人的第一笔储蓄，应该怎么配置？", "skill": "风险分层",
-         "tags": ["财务规划", "风险管理"], "days_ago": 1, "rating": 3},
+         "tags": ["财务规划", "风险管理"], "days_ago": 1, "url": "https://zhuanlan.zhihu.com/p/demo-saving", "rating": 3},
     ]
 
     now = _time_mod.time()
@@ -766,7 +766,7 @@ async def demo_seed(body: Dict = None):
         _tags_override = [sd["tags"] for sd in SEED]
     SESSION["real_favorites"] = [
         {"title": sd["article"],
-         "url": f"https://zhuanlan.zhihu.com/p/demo-{i}",
+         "url": (sd.get("url") or f"https://zhuanlan.zhihu.com/p/demo-{i}"),
          "type": "article", "excerpt": "",
          "tags": _tags_override[i], "days_ago": sd["days_ago"],
          "read_pct": 12 if sd["days_ago"] > 10 else 8}
@@ -1289,7 +1289,9 @@ async def insight_chain_ep(body: Dict = None):
         try:
             import source as _src
             _favs = (SESSION.get("real_favorites") or [])
-            _map = _src.from_favorites(list(learned) + list(_favs))
+            # ★ 只用真实收藏夹建映射：learned 的 url 是 demo-N 占位，
+            #   会污染溯源。没有收藏夹时才降级用 learned（至少有个标题）。
+            _map = _src.from_favorites(list(_favs) if _favs else list(learned))
             a = _r.get("a") or ""
             b = _r.get("b") or ""
             if a or b:

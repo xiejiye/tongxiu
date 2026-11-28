@@ -876,6 +876,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   padding:11px 13px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
 .chain-t{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.4}
 .chain-x{color:var(--p1);font-weight:800;font-size:15px}
+.chain-trace{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:2px 0 12px}
+.ct-btn{padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--p1);font-size:10.5px;cursor:pointer;font-family:inherit}
+.ct-btn:hover{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 10%,var(--panel))}
 .chain-structure{font-size:16px;font-weight:650;line-height:1.65;color:var(--text);
   padding:14px 16px;border-radius:12px;margin-bottom:13px;
   background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 16%,transparent),color-mix(in srgb,var(--p2) 9%,transparent));
@@ -3550,12 +3554,21 @@ async function showInsightChain(refresh) {
         <span class="chain-x">×</span>
         <span class="chain-t">${esc(d.b)}</span>
       </div>
+      ${(d.sources && (d.sources.a||d.sources.b)) ? `<div class="chain-trace">
+        ${d.sources.a && d.sources.a.trace_url ? `<button class="ct-btn" data-u="${esc(d.sources.a.trace_url)}" title="${esc(d.sources.a.author||'')}">↗ 溯源 A · ${esc((d.sources.a.author||'知乎答主').slice(0,10))}</button>` : ''}
+        ${d.sources.b && d.sources.b.trace_url ? `<button class="ct-btn" data-u="${esc(d.sources.b.trace_url)}" title="${esc(d.sources.b.author||'')}">↗ 溯源 B · ${esc((d.sources.b.author||'知乎答主').slice(0,10))}</button>` : ''}
+      </div>` : ''}
       <div class="chain-structure">${esc(d.shared_structure)}</div>
       <div class="depth-insight" style="font-size:13px;color:var(--dim)">${esc(d.why_it_holds)}</div>
       <div class="depth-oneline">${esc(d.upgrade)}</div>
       ${d.next_question ? `<div class="depth-hook">${esc(d.next_question)}</div>` : ''}
     </div>`;
 
+    // 溯源按钮：点开对应的两篇知乎原文（A/B 各自独立）
+    body.querySelectorAll('.ct-btn').forEach(btn=>{
+      btn.onclick=(e)=>{ e.stopPropagation();
+        const u=btn.getAttribute('data-u'); if(u) window.open(u,'_blank','noopener'); };
+    });
     // 「换一组」：缓存本来会让同一批 learned 永远返回同一条，
     // 但用户连点两次会以为功能坏了 —— 给他主动换的权力。
     const _actBox2 = document.getElementById('depthActions');

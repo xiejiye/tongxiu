@@ -63,6 +63,11 @@ chk("真实答主自动替换", "李永乐" in _pair["a"]["author"] and "王的�
     f"A:{_pair['a']['author'][:12]} / B:{_pair['b']['author'][:12]}")
 chk("真实来源无演示标注", _pair["a"].get("demo") is False,
     "demo=False · 凭证到位即无缝切换")
+# 洞察链两篇都要有可点的知乎 URL（标题带注解时模糊匹配也不能丢）
+_chain_s = (post("/api/insight/chain", {}).get("sources") or {})
+chk("洞察链两篇可溯源",
+    bool((_chain_s.get("a") or {}).get("url")) and bool((_chain_s.get("b") or {}).get("url")),
+    f"A:{(_chain_s.get('a') or {}).get('url','')[:34]} B:{(_chain_s.get('b') or {}).get('url','')[:34]}")
 
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
