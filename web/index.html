@@ -6261,16 +6261,45 @@ async function hotPicked(item){
       + `<span style="font-size:11.5px;color:var(--dim)">${sub}</span></span>`;
     o.onclick = fn; box.appendChild(o);
   };
-  mk('1','带我读懂这件事', ASK.sub[0], ()=> hotDeepDive(item, 'learn'));
-  mk('2','简单说说就行', ASK.sub[1], ()=> hotDeepDive(item, 'quick'));
-  mk('3','来辩一场', ASK.sub[2], ()=> hotDeepDive(item, 'debate'));
+  mk('1','带我读懂这件事', ASK.sub[0], ()=> hotDeepDive(item, 'learn', brief));
+  mk('2','简单说说就行', ASK.sub[1], ()=> hotDeepDive(item, 'quick', brief));
+  mk('3','来辩一场', ASK.sub[2], ()=> hotDeepDive(item, 'debate', brief));
   askB.appendChild(box);
 }
 
-async function hotDeepDive(item, mode){
+async function hotDeepDive(item, mode, brief){
   CUR_TOPIC = {title:item.title, content:(item.detail||item.excerpt||item.title)};
   const mmName2 = document.getElementById('mmArtName');
   if(mmName2) mmName2.textContent = item.title;
+
+  // ★ 2026-11-28：「简单说说就行」不该再等 15 秒全网拆解。
+  //   他要的就是一句话结论——用刚才 5 秒拿到的 brief 直接收尾，
+  //   完全不调 /api/zhihu/breakdown。想深入再点另外两个。
+  if(mode === 'quick'){
+    // ★ 不管 brief 有没有取到，quick 都绝不去跑 15 秒的全网拆解
+    if(!brief || !brief.what){
+      await aiSay(
+        '这条一句话就是：<b>' + esc(item.title) + '</b><br>'
+        + '<span style="color:var(--dim)">详细的角度我这次没取到（不影响你看这条本身）。'
+        + '想看各方怎么吵，点「来辩一场」。</span>', 300);
+      stage = 'idle'; enableInput(true);
+      return;
+    }
+    const _angs = (brief.angles||[]);
+    await aiSay(
+      '<b>一句话说完：</b>' + esc(brief.what||'')
+      + (brief.why ? '<br><span style="color:var(--dim)">' + esc(brief.why) + '</span>' : '')
+      + (_angs.length
+          ? '<br><br><span style="font-size:12.5px;color:var(--p1)">如果你想往深里看，这三个角度最有料：</span><br>'
+            + _angs.map((a,i)=>`<span style="font-size:12.5px">${i+1}. ${esc(a)}</span>`).join('<br>')
+          : '')
+      + '<br><br><span style="color:var(--dim);font-size:12.5px">'
+      + '到这儿就够了。真想知道各方怎么吵的，再点「来辩一场」——我不会主动考你。</span>',
+      400);
+    stage = 'idle';
+    enableInput(true);
+    return;
+  }
   const loading = await aiSay('<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在搜索全网观点并拆解立场（约 30 秒）…</span>',500);
   try{
     const d = await api('/api/zhihu/breakdown',{method:'POST',body:JSON.stringify({title:item.title,backend})});
