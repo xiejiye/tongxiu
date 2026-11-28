@@ -756,6 +756,15 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 
 /* 系统状态（技术透明度） */
+/* 数据来源徽章：诚实标注，不假装真实收藏夹。OAuth 接通后自动变绿 */
+.dsrc{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 11px;
+  border-radius:999px;border:1px solid var(--line);background:var(--panel-strong);
+  cursor:pointer;font-size:11.5px;color:var(--dim);transition:.2s;flex-shrink:0}
+.dsrc:hover{border-color:var(--p1);color:var(--text)}
+.dsrc-dot{width:6px;height:6px;border-radius:50%;background:var(--amber,#a8721c);flex-shrink:0}
+.dsrc.real .dsrc-dot{background:var(--green)}
+.dsrc.real{color:var(--green)}
+@media(max-width:720px){.dsrc .dsrc-t{display:none}.dsrc{padding:0 10px;min-width:36px;justify-content:center}}
 .sys-dot{min-height:36px;min-width:36px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
   background:var(--panel-strong);cursor:pointer;display:flex;align-items:center;
   justify-content:center;padding:0;margin-right:8px;transition:.2s}
@@ -1841,6 +1850,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         <button class="persona" data-p="同伴" title="搭子共读——一起吐槽一起拆，像朋友陪你读完">同伴</button>
         <button class="persona" data-p="恋人" title="乙游式陪伴——温柔语音，把学习变成想见面">恋人</button>
       </div>
+      <button class="dsrc" id="dataSrc" title="数据来源 · 点击查看详情">
+        <span class="dsrc-dot"></span><span class="dsrc-t">演示数据</span>
+      </button>
       <button class="console-btn" id="btnConsole" title="演示控制台：8 个体验一张地图">▦ 演示控制台</button>
       <button class="tour-btn" id="btnTour" title="分步导览：高亮讲解每个入口">◎ 演示导览</button>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
@@ -5236,6 +5248,40 @@ async function setPersona(p){
   //   从人格入口进来的人永远面对一个 disabled 的输入框。
   enableInput(true);
 }
+// ── 数据来源徽章 ─────────────────────────────────────────────
+// 诚实原则：接的是演示数据就明说，不假装成"你的真实收藏夹"。
+// OAuth 接通后自动切换成绿色"已授权"。
+async function refreshDataSourceBadge(){
+  const el_=document.getElementById('dataSrc');
+  if(!el_) return;
+  let mode='mock', cnt=0, oauth=false;
+  try{
+    const st=await api('/api/zhihu/favorites-status');
+    mode=st.mode||'mock'; cnt=st.count||0; oauth=!!st.oauth_ready;
+  }catch(e){}
+  const t=el_.querySelector('.dsrc-t');
+  if(mode==='real' && cnt>0){
+    el_.classList.add('real');
+    if(t) t.textContent='知乎已授权 · '+cnt+' 篇';
+    el_.title='已接入你的真实知乎收藏夹（'+cnt+' 篇）';
+  }else{
+    el_.classList.remove('real');
+    if(t) t.textContent='演示数据';
+    el_.title='当前用演示收藏夹体验。接入知乎 OAuth 后自动换成你的真实收藏夹。'
+             +(oauth?'（凭证已就绪）':'（等赛事发 OAuth 凭证）');
+  }
+  el_.onclick=async ()=>{
+    const st=await (async()=>{try{return await api('/api/zhihu/favorites-status')}catch(e){return null}})();
+    const real=st&&st.mode==='real'&&st.count>0;
+    await aiSay(real
+      ? `这是你的<b class="hl-p">真实知乎收藏夹</b>（${st.count} 篇，已授权）。<br>我读的是你真正收藏过、真正没读完的东西。`
+      : `现在用的是<b>演示收藏夹</b>——5 篇按知乎真实话题结构预置的文章（费曼学习法 / 认知偏差 / 知识管理 / 商业结构 / 储蓄配置）。<br><br>`+
+        `<span style="color:var(--dim);font-size:13px">为什么是演示数据：`+
+        `知乎收藏夹需要官方 OAuth 授权，赛事 12.05 才发凭证。<br>`+
+        `接口已经按真实 OAuth 格式写好——凭证一到，设 4 个环境变量就能换成你自己的收藏夹，代码不用改。<br><br>`+
+        `我不会假装这些是你收藏的。</span>`, 400);
+  };
+}
 function renderSkinPop(){
   const pop = document.getElementById('skinPop');
   pop.innerHTML = '';
@@ -6009,6 +6055,10 @@ function initMobileDrawer(){
   bg.onclick = closeDrawer;
   close.onclick = closeDrawer;
 }
+
+// 启动：刷新数据来源徽章（诚实标注演示数据 / 已授权真实收藏夹）
+try{ refreshDataSourceBadge(); }catch(e){}
+setInterval(()=>{ try{ refreshDataSourceBadge(); }catch(e){} }, 30000);
 </script>
 </body>
 </html>
