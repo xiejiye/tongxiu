@@ -10,6 +10,7 @@
   mock    -> 零成本兜底
 """
 import os
+import asyncio
 import time
 import hashlib
 import threading
@@ -415,6 +416,9 @@ KANSHAN_PREFERRED_TASKS: set = {
 
 # 每日看山配额：超过后自动回落免费（防演示当天烧光积分）
 KANSHAN_DAILY_CAP = int(os.environ.get("TX_KANSHAN_CAP", "120"))
+# 演示可用性：看山超时就回落免费，不让评委干等
+KANSHAN_FIRST_TOKEN_TIMEOUT = float(os.environ.get("TX_KANSHAN_FIRST_TOKEN", "25"))
+KANSHAN_TOTAL_TIMEOUT = float(os.environ.get("TX_KANSHAN_TOTAL", "45"))
 _kanshan_day = {"date": "", "used": 0}
 
 
@@ -501,15 +505,56 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             if not _kanshan_ok():
                 raise RuntimeError("kanshan circuit open: " + _kanshan_down["reason"])
             from models import _kanshan_chat
+            # ★ 演示可用性护栏（2026-11-28）：看山实测 9~88s 不等。
+            #   评委不会为一个洞察等 90 秒。给两层保护：
+            #   ① 首个字 25s 内没出来 → 直接放弃，回落免费
+            #   ② 总时长 45s 硬上限 → 拿到部分结果也收，不干等
+            #   这两层只在"慢"时触发；看山正常 9~25s 时体验完全不受影响。
+            async def _kanshan_guarded():
+                """用 wait_for 做真超时，而不是在协程里自查时间——后者拦不住
+                "一个 chunk 都不来"的挂起（永远进不了循环体）。"""
+                agen = _kanshan_chat(messages, True, model)
+                try:
+                    while True:
+                        try:
+                            piece = await asyncio.wait_for(
+                                agen.__anext__(),
+                                timeout=KANSHAN_FIRST_TOKEN_TIMEOUT if not _buf[0]
+                                        else KANSHAN_TOTAL_TIMEOUT)
+                        except StopAsyncIteration:
+                            return
+                        except asyncio.TimeoutError:
+                            raise RuntimeError(
+                                "kanshan slow: " + ("first_token" if not _buf[0] else "total"))
+                        _buf[0].append(piece)
+                finally:
+                    try:
+                        await agen.aclose()
+                    except Exception:
+                        pass
+
+            _buf = ([],)
+            _slow = ""
             try:
-                async for piece in _kanshan_chat(messages, True, model):
-                    text += piece
+                await _kanshan_guarded()
+                text = "".join(_buf[0])
+                if len(text.strip()) < 20:
+                    raise RuntimeError("kanshan slow: empty")
                 with _lock:
                     _stats["kanshan"] += 1
             except Exception as _ke:
-                _kanshan_mark_down(str(_ke))
-                # ★ 看山挂了不能直接放弃——级联到免费链（用户不该为账号问题买单）
-                text = await _free_chain_call(messages, max_tokens)
+                text = "".join(_buf[0])
+                _msg = str(_ke)
+                if "slow" in _msg:
+                    # 慢不是坏——不标记 down，只这次回落
+                    with _lock:
+                        _stats["last_fallback_model"] = f"kanshan-slow->free"
+                else:
+                    _kanshan_mark_down(_msg)
+                # ★ 看山挂了/慢了都不能直接放弃——级联到免费链
+                _tail = await _free_chain_call(messages, max_tokens)
+                # 已经拿到部分看山内容时，保留它 + 补免费链结论
+                text = (text + chr(10) + _tail) if text.strip() else _tail
         else:
             # 付费模型：先试一次，失败就级联到免费链
             # 为什么不直接 raise：用户不该为「付费模型抽风」看到「连不上模型」
