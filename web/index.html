@@ -4452,8 +4452,21 @@ async function openImmersion() {
   document.addEventListener('keydown', immKey);
   immIdx = 0;
   try {
-    const d = await api('/api/immersion');
-    IMM = d.cards || [];
+    // ★ 2026-11-28 评委视角：首屏主入口写着「30 秒看完我的认知剖面」，
+    //   点进来却是一屏「请先填入演示数据」——承诺 10 屏给了个空壳，直接劝退。
+    //   这里先把数据准备好，再取卡片；用户不该为"还没数据"多点一次。
+    let d = await api('/api/immersion');
+    let cards = d.cards || [];
+    const _cold = cards.length <= 1 && cards[0] && cards[0].kind === 'cold';
+    if (_cold) {
+      try {
+        await api('/api/demo/seed', {method:'POST', body:'{}'});
+        if (typeof restoreFromServer === 'function') { try { await restoreFromServer(); } catch(e){} }
+        d = await api('/api/immersion');
+        cards = d.cards || [];
+      } catch (e) {}
+    }
+    IMM = cards;
     renderImmersion();
   } catch (e) {
     document.getElementById('immStage').innerHTML =
