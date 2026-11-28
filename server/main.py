@@ -1500,7 +1500,33 @@ async def ladder_extensions(body: Dict):
         raise HTTPException(400, "缺少文章标题")
     layer = int(body.get("layer") or 2)
     skills = [it.get("skill") for it in (SESSION.get("learned") or []) if it.get("skill")][:6]
-    r = await engine_extensions(title, skills, layer, backend=(body.get("backend") or "auto"))
+    # ★ 2026-11-29 修「延伸方向原地打转」：6 轮极限跑实测第 5、6 轮又推回第 1 轮的角度。
+    #   沉迷最怕的就是用户发现「你在原地转」。把已推过的角度传回去明确禁止重复。
+    _seen = SESSION.setdefault("ext_seen", [])
+    _skills = list(skills)
+    if _seen:
+        _skills.append("（这些角度已经推过了，这次必须换："
+                       + "、".join(_seen[-10:]) + "）")
+    r = await engine_extensions(title, _skills, layer, backend=(body.get("backend") or "auto"))
+    try:
+        _items = r.get("items") or r.get("dirs") or []
+        _kept, _new = [], []
+        for it in _items:
+            _t = (it.get("title") or "").strip()
+            if _t and (_t in _seen or _t in _new):
+                continue
+            _kept.append(it)
+            if _t:
+                _new.append(_t)
+        if _kept:
+            if "items" in r:
+                r["items"] = _kept
+            elif "dirs" in r:
+                r["dirs"] = _kept
+        _seen.extend(_new)
+        SESSION["ext_seen"] = _seen[-40:]
+    except Exception:
+        pass
     _out = {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
     try:
         import source as _src

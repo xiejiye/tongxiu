@@ -4129,7 +4129,8 @@ async function openDepth(layer) {
         <span style="color:var(--faint);font-size:12px">这一层要能读，先得能读懂前面几层——这是能力，不是权限。</span></div>
       <button class="ladder-go" id="dAlt" style="margin-top:14px">换个方向接着看</button>`
         : `<div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(msg)}</span><br><br>免费模型有时会抽风，再点一次通常就好了。</div>
-      <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>`}
+      <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>
+      <button class="ladder-go" id="dAlt" style="margin-top:8px">换个方向接着看</button>`}
     </div>`;
     const r = document.getElementById('dRetry');
     if (r) r.onclick = () => openDepth(layer);
