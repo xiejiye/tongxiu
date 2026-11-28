@@ -67,6 +67,8 @@ SUITES = [
     ("沉浸阅读流", "work/immersion_test.py", r"(\d+)/(\d+)"),
     ("认知星图", "work/starmap_test.py", r"(\d+)/(\d+)"),
     ("高维沉迷回路", "work/highdim_loop_test.py", r"(\d+)/(\d+)"),
+    # 连续 6 轮极限跑：不允许在任何一轮断掉或重复角度
+    ("沉迷极限6轮", "work/loop_stress_test.py", r"(\d+)/(\d+)"),
     ("评委对标实证", "work/judge_benchmark_test.py", r"(\d+)/(\d+)"),
     ("范式迁移挑战", "work/transfer_test.py", r"(\d+)/(\d+)"),
     ("假数据扫描", "work/fake_data_test.py", r"(\d+)/(\d+)"),
