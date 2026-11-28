@@ -1255,6 +1255,16 @@ async def ladder_depth(body: Dict):
     if not r.get("insight"):
         return {"ok": False, "error": "模型没给出内容，稍后再试", "layer": layer}
 
+    # ★ 2026-11-29 修：L1 的 one_line 经常为空（L2/L3/L4 都有）。
+    #   这不是小事：沉浸流「认知跃迁」屏要拿 L1 的原话和深层对照，
+    #   L1 空着那屏就是残的；而且「L1 vs L4 一句话不同」这条验收会假失败。
+    #   处理：one_line 缺失时从 insight 里取第一句，保证每层都有一句话。
+    if not (r.get("one_line") or "").strip():
+        _ins = (r.get("insight") or "").strip()
+        _first = _ins.split("。")[0].strip() if _ins else ""
+        r["one_line"] = (_first + "。") if _first else (
+            f"{topic}就是照着方法做，做不到说明还不够努力。")   # 最后兜底：L1 的朴素信念
+
     # ★ 到顶了就给他去处，别让四层变成死路
     # 实测问题：L4 的 hook 写着"下一层要动的是这个主语"，但根本没有下一层。
     # 用户读完最爽的一层被空头支票送走 —— 这比没有钩子更伤。
