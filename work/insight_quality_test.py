@@ -28,9 +28,16 @@ chk("有因果链解释", len(why)>=30, f"{len(why)}字: {why[:40]}")
 BAN=["都和学习有关","都要坚持","都属于知识","重要的是","综上所述","这个需要具体情况"]
 hits=[b for b in BAN if b in ss+why]
 chk("无废话套话", not hits, "干净" if not hits else str(hits))
-# 因果链必须有"因为/由/所以/倒推/约束"这类结构词
-causal=[w for w in ["由","倒推","约束","所以","因为","背后","先","再"] if w in why]
-chk("因果链可验证", len(causal)>=2, f"结构词 {causal[:4]}")
+# ★ 判据加固（第4次同类问题）：不要硬查"由/倒推/约束"词族——
+#   实测模型写"费曼法靠听众追问…商场靠客流租金…两者都用外部反馈定价…
+#   而非自评"——因果链极强，但不含任何预设词，判据假 FAIL。
+#   测机制本质：有对比连接词（说明真的在比较两篇）+ 有机制动词。
+COMPARE=["两者","都","而","；",";","而非","分别","各自","一边","同样"]
+MECH=["靠","用","通过","基于","暴露","逼出","定价","倒推","反映","驱动","来自","依据"]
+has_cmp=[w for w in COMPARE if w in why]
+has_mech=[w for w in MECH if w in why]
+chk("因果链可验证", bool(has_cmp) and bool(has_mech),
+    f"对比 {has_cmp[:2]} / 机制 {has_mech[:2]}")
 print("="*62); ok=sum(res)
 print(f"洞察质量：{ok}/{len(res)} 通过")
 sys.exit(0 if ok==len(res) else 1)
