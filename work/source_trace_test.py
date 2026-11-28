@@ -48,6 +48,22 @@ for name, body, key in [
         f"{key}={str(d.get(key))[:44]}")
 
 # 前端按钮
+# ★ 真实 OAuth 答主替换链路（stub，不依赖凭证）
+sys.path.insert(0, os.path.join(os.path.dirname(__file__),"..","server"))
+import source as _src
+_real = [
+  {"title":"费曼学习法","url":"https://zhuanlan.zhihu.com/p/12345",
+   "author":"李永乐 · 科普话题优秀答主","author_url":"https://www.zhihu.com/people/liyongle"},
+  {"title":"商场一楼为什么卖化妆品","url":"https://www.zhihu.com/question/67890",
+   "author":"王的经济学笔记 · 商业话题答主","author_url":"https://www.zhihu.com/people/wang"},
+]
+_m = _src.from_favorites(_real)
+_pair = _src.pair_sources(_m, "费曼学习法", "商场一楼为什么卖化妆品")
+chk("真实答主自动替换", "李永乐" in _pair["a"]["author"] and "王的经济学" in _pair["b"]["author"],
+    f"A:{_pair['a']['author'][:12]} / B:{_pair['b']['author'][:12]}")
+chk("真实来源无演示标注", _pair["a"].get("demo") is False,
+    "demo=False · 凭证到位即无缝切换")
+
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     br=pw.chromium.launch(headless=True,
