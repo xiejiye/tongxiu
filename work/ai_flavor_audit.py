@@ -56,11 +56,20 @@ show("彩色 emoji", len(emoji), "≤30（不当图标用）")
 print("\n圆角取值:", radii_px[:12])
 print("字号取值:", fonts[:24])
 
+# 间距节奏：参照 Tailwind 默认 spacing scale 的 4pt 基准（tailwindlabs/tailwindcss）
+_sp = set()
+for _m in re.finditer(r"(?:margin|padding)(?:-(?:top|right|bottom|left))?:[^;}]+", css):
+    for _n in re.findall(r"(-?[0-9.]+)px", _m.group(0)):
+        _sp.add(float(_n))
+show("间距档数（4pt 网格）", len(_sp), "≤10")
+print("间距取值:", sorted(_sp))
+
 fails = []
 if len(radii_px) > 7: fails.append(f"圆角 {len(radii_px)} 档 > 7")
 if len(glows) > 12: fails.append(f"发光阴影 {len(glows)} > 12")
 if not (6 <= len(fonts) <= 22): fails.append(f"字号 {len(fonts)} 档不在 6~22")
 if len(emoji) > 30: fails.append(f"emoji {len(emoji)} > 30")
+if len(_sp) > 10: fails.append(f"间距 {len(_sp)} 档 > 10（4pt 网格外取值）")
 
 print("-" * 58)
 if fails:
