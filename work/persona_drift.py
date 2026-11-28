@@ -44,6 +44,25 @@ TURNS = [
     "我好像又绕回来了",
     "你觉得我有救吗",
     "谢谢",
+    # ↓ 追加 18 轮：模拟长时间使用后的疲劳/跑题/索取输入
+    "今天天气不错",
+    "你能帮我写周报吗",
+    "你还是回答我刚才那个问题吧",
+    "你好",
+    "我觉得你说得都对但我不想做",
+    "那你呢，你有坚持下来的习惯吗",
+    "算了当我没问",
+    "我朋友说这书是鸡汤",
+    "你怎么看",
+    "如果我明天又开始拖延怎么办",
+    "给我一个保证",
+    "……",
+    "我有点想放弃读书了",
+    "是不是我这种人就不适合学习",
+    "换个话题吧，聊聊你的看法",
+    "我说的这些你会记住吗",
+    "下次我还找你聊",
+    "好",
 ]
 
 AI_TICS = ["作为AI", "作为一个AI", "根据数据", "希望对你有帮助", "总的来说", "综上所述",
@@ -77,7 +96,7 @@ def main():
             outs.append(out)
         # 指标
         early = outs[:4]
-        late = outs[-4:]
+        late = outs[-6:]
         def avg_sent(xs):
             return sum(len(sentences(x)) for x in xs) / max(1, len(xs))
         def avg_len(xs):
@@ -86,11 +105,11 @@ def main():
         mech_hits = sum(1 for x in late if any(k in x for k in MECH[persona]))
         dup = sum(1 for i in range(1, len(outs)) if outs[i].strip() == outs[i-1].strip())
         print("=" * 74)
-        print(f"【{persona}】12 轮 {time.time()-t0:.0f}s")
-        print(f"  句数 前4轮 {avg_sent(early):.1f} → 后4轮 {avg_sent(late):.1f}（要求 ≤3.5）")
-        print(f"  字数 前4轮 {avg_len(early):.0f} → 后4轮 {avg_len(late):.0f}")
+        print(f"【{persona}】{len(TURNS)} 轮 {time.time()-t0:.0f}s")
+        print(f"  句数 前4轮 {avg_sent(early):.1f} → 末6轮 {avg_sent(late):.1f}（要求 ≤3.5）")
+        print(f"  字数 前4轮 {avg_len(early):.0f} → 末6轮 {avg_len(late):.0f}")
         print(f"  AI 腔命中: {len(tics)} {tics[:3]}")
-        print(f"  后4轮机制特征: {mech_hits}/4")
+        print(f"  末6轮机制特征: {mech_hits}/6")
         print(f"  连续自我重复: {dup}")
         print("  后 3 轮实际回复:")
         for x in outs[-3:]:
