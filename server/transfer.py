@@ -208,6 +208,17 @@ def detect_type(learned: List[Dict]) -> str:
     return "default"
 
 
+# ★ 用户要求：所有问答紧扣知乎平台。
+#   每道迁移挑战都要能回答"这条结构搬回知乎怎么用"——
+#   不是泛泛的思维训练，是知乎收藏夹/回答/热榜场景里的真实用法。
+ZHIHU_HOOKS = {
+    "feedback": "回到知乎：你收藏的回答里，哪些是「讲得漂亮但没给你校验点」的？用这条结构筛掉它们。",
+    "power": "回到知乎：一条高赞回答的「标准由谁定」——是问题本身，还是答主的话术带节奏？",
+    "premise": "回到知乎：你收藏夹里那些「最高赞就说得对」的默认前提，哪一条该被推翻？",
+    "default": "回到知乎：把你刚认出的这条结构写成回答——别人收藏你的那天，就是它迁移成功的那天。",
+}
+
+
 def build_challenge(learned: List[Dict], idx: int = 0, level: int = 0) -> Dict:
     """给一道迁移挑战。level=1 为进阶题（需先答对基础题解锁）"""
     kind = detect_type(learned)
@@ -217,7 +228,8 @@ def build_challenge(learned: List[Dict], idx: int = 0, level: int = 0) -> Dict:
     c = pool[idx % len(pool)]
     return {"ok": True, "kind": kind, "domain": c["domain"], "scene": c["scene"],
             "question": c["question"], "options": c["options"], "idx": idx,
-            "total": len(pool), "level": level}
+            "total": len(pool), "level": level,
+            "zhihu_hook": ZHIHU_HOOKS.get(kind, ZHIHU_HOOKS["default"])}
 
 
 def check_answer(learned: List[Dict], idx: int, choice: int, level: int = 0) -> Dict:

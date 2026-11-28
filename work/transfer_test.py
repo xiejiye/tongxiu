@@ -37,6 +37,10 @@ with sync_playwright() as pw:
 
     opts=pg.locator(".tc-opt").count()
     chk("三个选项", opts==3, f"{opts} 个选项")
+    # ★ 用户要求：所有问答紧扣知乎平台——挑战题必须有"回到知乎"的落点
+    hook=pg.evaluate("(document.querySelector('.tc-zhihu')||{}).textContent||''")
+    chk("挑战紧扣知乎平台", "知乎" in hook and "收藏" in hook,
+        hook[:48])
 
     # 答一题，验证判卷 + 正确答案高亮 + 解释
     pg.locator(".tc-opt").first.click(); pg.wait_for_timeout(800)
