@@ -676,7 +676,15 @@ async def insight_chain(learned: List[Dict], backend: str = "auto",
     import insight as _ins
     if len(learned or []) < 2:
         return {}
-    prompt = _ins.build_chain_prompt(learned)
+    # ★ 用户强调收藏夹个性化：把知乎收藏夹里未读的文章也纳入洞察链，
+    #   让"你收藏的这篇和你学过的那篇其实是同一回事"成为可能。
+    _favs = None
+    try:
+        import main as _main
+        _favs = _main.SESSION.get("real_favorites") or []
+    except Exception:
+        pass
+    prompt = _ins.build_chain_prompt(learned, _favs)
     if avoid:
         _av = "、".join(str(x) for x in avoid if x)
         if _av:

@@ -36,10 +36,12 @@ from typing import Dict, List
 
 # ============ 洞察链 ============
 
-def build_chain_prompt(learned: List[Dict]) -> str:
-    """在学过的文章之间找「同一个底层原理」
+def build_chain_prompt(learned: List[Dict], favorites: List[Dict] = None) -> str:
+    """在学过的文章 + 知乎收藏夹之间找「同一个底层原理」
 
     要求模型给出的是结构共性，不是主题相似。
+    ★ 用户强调"每个用户收藏夹不一样"——把收藏夹里未读的文章也纳入，
+      洞察才能发现"你收藏的这两篇其实是同一件事"，哪怕还没读。
     """
     lines = []
     for i, it in enumerate(learned[:8]):
@@ -56,11 +58,33 @@ def build_chain_prompt(learned: List[Dict]) -> str:
             seg += f"\n   他的总结：{one}"
         lines.append(seg)
 
-    return f"""这个读者学过这些文章：
+    # ★ 收藏夹里"还没读"的文章——这是每个用户独有的，最能体现差异
+    fav_lines = []
+    read_set = {(it.get("topic") or it.get("article") or "") for it in (learned or [])}
+    for f in (favorites or []):
+        t = f.get("title") or ""
+        if not t or t in read_set:
+            continue
+        tg = "、".join(f.get("tags") or [])
+        seg = f"- 收藏未读：《{t}》"
+        if tg: seg += f"（领域：{tg}）"
+        fav_lines.append(seg)
+    fav_block = ""
+    if fav_lines:
+        fav_block = (chr(10) + chr(10)
+                     + "这个读者还收藏了这些**没读过**的文章（这是他独有的收藏夹）：" + chr(10)
+                     + chr(10).join(fav_lines[:8])
+                     + chr(10) + chr(10)
+                     + "如果你能在「学过的」和「收藏未读的」之间发现同一条结构，那最有价值——"
+                       "告诉他：你收藏的那篇，其实和你学过的这篇是同一回事。")
 
-{chr(10).join(lines)}
+    return f"""这个读者的知乎收藏夹里，他学过这些：
+
+{chr(10).join(lines)}{fav_block}
 
 请找出其中**两篇之间最非显然的结构共性**——不是主题像，而是抽掉表层后骨架是同一条。
+注意：这个读者的收藏夹是独一无二的——别人收藏的是别的东西，
+所以你要找的是**他这两篇之间的那条线**，不是通用道理。
 
 【严格要求】
 - 不能是「都和学习有关」「都要坚持」这类废话
