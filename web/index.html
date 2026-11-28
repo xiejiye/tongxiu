@@ -884,6 +884,31 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border:1px solid var(--line-strong);background:transparent;color:var(--dim);transition:.18s}
 .fs-chip:hover{border-color:var(--p1);color:var(--p1)}
 
+/* 3 分钟评审路线 */
+.route-layer{position:fixed;inset:0;z-index:350;display:none;align-items:center;
+  justify-content:center;background:rgba(20,16,12,.5);backdrop-filter:blur(6px)}
+.route-layer.show{display:flex}
+.route-card{width:min(560px,92vw);max-height:84vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:20px 22px;
+  box-shadow:0 18px 60px rgba(0,0,0,.28)}
+.route-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.route-head b{font-size:16px;color:var(--text)}
+.route-x{background:none;border:none;font-size:22px;color:var(--faint);cursor:pointer;
+  min-width:36px;min-height:36px}
+.route-note{font-size:12px;color:var(--dim);margin:0 0 14px;line-height:1.6}
+.route-list{display:flex;flex-direction:column}
+.rt-row{display:flex;gap:14px;padding:14px 2px;border-bottom:1px solid var(--line);
+  cursor:pointer;transition:background .18s}
+.rt-row:last-child{border-bottom:none}
+.rt-row:hover{background:color-mix(in srgb,var(--p1) 5%,transparent)}
+.rt-no{font-family:ui-serif,Georgia,"Songti SC",serif;font-size:22px;
+  color:var(--p1);line-height:1.1;flex-shrink:0;min-width:26px}
+.rt-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rt-tx b{font-size:13.5px;color:var(--text)}
+.rt-tx em{font-style:normal;font-size:12px;color:var(--dim);line-height:1.55}
+.rt-tx u{text-decoration:none;font-size:11.5px;color:var(--p1)}
+@media(max-width:720px){.route-card{padding:16px 16px}}
+
 /* 首屏主入口：一眼看到「最值得点的那一个」 */
 .first-cta{margin:14px 0 6px}
 .fc-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -1875,6 +1900,16 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 <!-- 系统状态（技术透明度）overlay -->
 <!-- 演示控制台：Frigade checklist 的完整形态 —— 8 个体验一张地图 -->
+<div class="route-layer" id="routeLayer" aria-hidden="true">
+  <div class="route-card">
+    <div class="route-head">
+      <b>3 分钟评审路线</b>
+      <button class="route-x" id="routeClose" aria-label="关闭">×</button>
+    </div>
+    <p class="route-note">按顺序走，每站只看一件事。不想按顺序，随便点也行。</p>
+    <div class="route-list" id="routeList"></div>
+  </div>
+</div>
 <div class="console-layer" id="demoConsole" aria-hidden="true">
   <div class="console-panel">
     <div class="console-head">
@@ -2058,6 +2093,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <button class="dsrc" id="dataSrc" title="数据来源 · 点击查看详情">
         <span class="dsrc-dot"></span><span class="dsrc-t">演示数据</span>
       </button>
+      <button class="console-btn" id="btnRoute" title="3 分钟评审路线：按顺序看三站">3 分钟路线</button>
       <button class="console-btn" id="btnConsole" title="演示控制台：8 个体验一张地图">▦ 演示控制台</button>
       <button class="tour-btn" id="btnTour" title="分步导览：高亮讲解每个入口">◎ 演示导览</button>
       <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
@@ -5812,6 +5848,57 @@ async function setPersona(p){
   //   从人格入口进来的人永远面对一个 disabled 的输入框。
   enableInput(true);
 }
+// ── 3 分钟评审路线 ───────────────────────────────────────────
+// 用户/评测方都要求「评委 3 分钟能看到什么」。45 套全绿证明不崩，
+// 但证明不了动线。这里给一条三站顺序，每站只讲一件事。
+const ROUTE_STOPS = [
+  {
+    t: '看见自己',
+    d: '10 屏沉浸流，零模型调用。刷完你会知道：你收藏了什么、最不敢碰什么。',
+    why: '这一站回答「这产品凭什么懂我」。',
+    act: () => { try { openImmersion(true); } catch(e){} },
+  },
+  {
+    t: '三种教法',
+    d: '同一句话分别问先生 / 阿修 / 月见 —— 不是三个语气，是三种逼你想清楚的方式。',
+    why: '这一站回答「它和普通 AI 问答差在哪」。',
+    act: async () => {
+      try {
+        await newThread('先生');
+        await aiSay('（演示：换成阿修看同一句话）', 200);
+        await setPersona('同伴');
+      } catch(e){}
+    },
+  },
+  {
+    t: '闭环终点',
+    d: '学会的东西一键变成可发布的知乎回答草稿 —— 收藏是起点，写回去才是终点。',
+    why: '这一站回答「学完干什么用」。',
+    act: () => { try { showPublish(); } catch(e){ try{ openPublish && openPublish(); }catch(e2){} } },
+  },
+];
+function openRoute(){
+  const ov = document.getElementById('routeLayer');
+  if(!ov) return;
+  const list = document.getElementById('routeList');
+  list.innerHTML = ROUTE_STOPS.map((st, i) => `
+    <div class="rt-row" data-i="${i}">
+      <div class="rt-no">${i+1}</div>
+      <div class="rt-tx"><b>${st.t}</b><em>${st.d}</em><u>${st.why} · 点这里去 →</u></div>
+    </div>`).join('');
+  list.querySelectorAll('.rt-row').forEach(r => {
+    r.onclick = async () => {
+      ov.classList.remove('show');
+      const st = ROUTE_STOPS[+r.dataset.i];
+      try { await st.act(); } catch(e){}
+    };
+  });
+  const c = document.getElementById('routeClose');
+  if(c) c.onclick = () => ov.classList.remove('show');
+  ov.onclick = (e) => { if(e.target === ov) ov.classList.remove('show'); };
+  ov.classList.add('show');
+}
+
 // ── 认知画像条：把「你自己的数字」放在第一屏 ──────────────────
 // 评委视角：原来第一屏只有一堆气泡，没有可记住的画面。
 // 这里用真实数据做视觉锚点 —— 大号衬线数字 + 发丝线，不靠装饰。
@@ -7136,6 +7223,12 @@ try{
 
 // 画像条：启动即画，导入收藏后也会刷新
 try{ refreshProfileStrip(); }catch(e){}
+
+// 3 分钟评审路线入口
+try{
+  const _br = document.getElementById('btnRoute');
+  if(_br) _br.onclick = openRoute;
+}catch(e){}
 
 // 快捷引用按钮绑定（热榜 / 我的收藏）
 try{
