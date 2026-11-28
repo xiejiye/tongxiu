@@ -157,14 +157,31 @@ def build_stream(session: Dict) -> List[Dict]:
                          f" 阅读进度 {_worst.get('read_pct') or 0}%。"),
                 "hook": "要不要现在就把它读完？",
             })
+        # ★ 2026-11-29：末屏不再说"挑那篇你最不敢碰的"这种空话——
+        #   直接点名一篇（最久未读那篇），把"下一步"变成具体的一个动作。
+        _start = None
+        try:
+            if _ds:
+                _start = max(favs, key=lambda f: int(f.get("days_ago") or 0))
+        except Exception:
+            _start = None
+        if _start and (_start.get("title") or "").strip():
+            _t = str(_start.get("title"))[:26]
+            _d = int(_start.get("days_ago") or 0)
+            _body = ("你已经知道自己最爱收藏什么、最不敢碰什么了。" + chr(10)
+                     + f"就从这一篇开始：《{_t}》——你放了 {_d} 天。" + chr(10)
+                     + "三分钟，让我陪你把它讲一遍。讲不清的地方，就是你的边界。")
+            _hook = "回到上面，就点这一篇"
+        else:
+            _body = ("你已经知道自己最爱收藏什么、最不敢碰什么了。" + chr(10)
+                     + "下一步不是再收藏——是挑一篇，让我陪你把它讲一遍。")
+            _hook = "回到上面，挑一篇开始"
         cards_n.append({
             "kind": "finale",
             "eyebrow": "从这一步开始",
             "title": "收藏是起点，" + chr(10) + "读懂才是你的",
-            "body": ("你已经知道自己最爱收藏什么、最不敢碰什么了。"
-                     + chr(10) + "下一步不是再收藏——是挑那篇你最不敢碰的，"
-                     + "让我陪你把它讲一遍。讲不清的地方，就是你的边界。"),
-            "hook": "回到上面，挑那篇你最不敢碰的",
+            "body": _body,
+            "hook": _hook,
         })
         return cards_n
 
