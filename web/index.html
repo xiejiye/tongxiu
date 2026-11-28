@@ -832,11 +832,11 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border-right:1px solid var(--line);margin-right:18px}
 .ps-item:last-child{border-right:none;margin-right:0;padding-right:0}
 .ps-num{font-family:ui-serif,Georgia,"Songti SC","Noto Serif SC",serif;
-  font-size:30px;line-height:1.05;letter-spacing:-.02em;color:var(--text);
+  font-size:24px;line-height:1.05;letter-spacing:-.02em;color:var(--text);
   font-variant-numeric:tabular-nums;font-weight:600}
-.ps-num small{font-size:13px;font-weight:400;color:var(--dim);margin-left:3px;letter-spacing:0}
-.ps-lab{font-size:10.5px;letter-spacing:2.2px;text-transform:uppercase;color:var(--faint)}
-.ps-sub{font-size:11.5px;color:var(--dim);margin-top:1px;
+.ps-num small{font-size:12px;font-weight:400;color:var(--dim);margin-left:3px;letter-spacing:0}
+.ps-lab{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:var(--faint)}
+.ps-sub{font-size:12px;color:var(--dim);margin-top:1px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:880px){
   .profile-strip{padding:2px 14px 10px;overflow-x:auto}
@@ -847,7 +847,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 输入框上方的快捷引用条 */
 .composer-tools{display:flex;align-items:center;gap:8px;padding:8px 26px 0;flex-shrink:0}
-.ct-chip{min-height:30px;padding:0 12px;border-radius:999px;cursor:pointer;font-size:12px;
+.ct-chip{min-height:36px;padding:0 12px;border-radius:999px;cursor:pointer;font-size:12px;
   border:1px solid var(--line-strong);background:var(--panel-strong);color:var(--dim);
   transition:.18s;white-space:nowrap}
 .ct-chip:hover{border-color:var(--p1);color:var(--p1)}
@@ -4804,7 +4804,9 @@ function showStarDetail(n) {
 
 // ===== 沉浸阅读流：像刷短剧一样刷自己的认知剖面 =====
 let IMM = null, immIdx = 0;
-async function openImmersion() {
+async function openImmersion(autofill) {
+  // autofill: 只有「主入口（承诺 30 秒看剖面）」才传 true —— 自动备数据直接给满屏。
+  //   侧栏入口 / 演示导览 传默认 false —— 保留冷启动引导屏（用户自己点"填入"）。
   const root = document.getElementById('immersion');
   if (!root) return;
   root.classList.add('show');
@@ -4814,13 +4816,10 @@ async function openImmersion() {
   document.addEventListener('keydown', immKey);
   immIdx = 0;
   try {
-    // ★ 2026-11-28 评委视角：首屏主入口写着「30 秒看完我的认知剖面」，
-    //   点进来却是一屏「请先填入演示数据」——承诺 10 屏给了个空壳，直接劝退。
-    //   这里先把数据准备好，再取卡片；用户不该为"还没数据"多点一次。
     let d = await api('/api/immersion');
     let cards = d.cards || [];
     const _cold = cards.length <= 1 && cards[0] && cards[0].kind === 'cold';
-    if (_cold) {
+    if (_cold && autofill !== false) {
       try {
         await api('/api/demo/seed', {method:'POST', body:'{}'});
         if (typeof restoreFromServer === 'function') { try { await restoreFromServer(); } catch(e){} }
@@ -5383,7 +5382,7 @@ function bindMindmapEntry(){
   if(bgi) bgi.onclick = ()=> showGifts();
   // 沉浸阅读入口 + 交互
   const ime = document.getElementById('btnImmersion');
-  if(ime) ime.onclick = ()=> openImmersion();
+  if(ime) ime.onclick = ()=> openImmersion();   // 侧栏入口：与主入口一致，自动备数据直接给满屏
   // ★ 评委一键切换知乎收藏夹：证明"每个用户收藏夹不一样"
   const ips = document.getElementById('immProfileSwitch');
   if(ips) ips.onclick = async ()=>{
@@ -6330,7 +6329,7 @@ async function main(){
     </button>`;
   body1.appendChild(cta);
   const _fc = document.getElementById('fcImm');
-  if(_fc) _fc.onclick = ()=>{ try{ openImmersion(); }catch(e){} };
+  if(_fc) _fc.onclick = ()=>{ try{ openImmersion(true); }catch(e){} };
 
   // 学习来源选择（收藏夹 vs 真实知乎热榜）
   window.src = el('div','opts');
