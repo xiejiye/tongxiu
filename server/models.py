@@ -18,7 +18,11 @@ ZHIDA_BASE = "https://developer.zhihu.com/v1/chat/completions"
 # OpenAI 兼容后端（默认指向看山工作台的本地中继，若中继不在则走其他 base_url）
 OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:8787/v1")
 OPENAI_KEY = os.environ.get("TX_OPENAI_KEY", "")
-OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "hy4free")
+# ★ 2026-11-28：原值 hy4free 是混元推理模型，content 恒为空
+#   （思考链吃掉整个预算，finish_reason=length）。chat_stream 走这条链
+#   拿不到内容，最后落到 mock 固定话术 —— 用户看到的是「模板回复」。
+#   实测 deepseek-v4-flash：首字 1.4s、有内容、质量好。
+OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "deepseek-v4-flash")
 
 MOCK_FALLBACK = os.environ.get("TX_MOCK_FALLBACK", "1") == "1"
 
@@ -221,11 +225,16 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
     统一流式入口。backend: auto|zhida|openai|mock
     auto 按顺序尝试 zhida -> openai -> mock
     """
+    # ★ 2026-11-28：backend="free" 之前没在映射里，掉进默认分支
+    #   ["kanshan","openai",...] → 每句闲聊都先去撞看山（首字慢 6~10 倍）。
+    #   实测：直连免费链 1.4s 首字；经看山 fallback 后 8~14s。
+    #   闲聊/自由对话这种"必须秒回"的场景显式走 free。
     order = {"auto": ["kanshan", "openai", "zhida", "mock"],
-             "kanshan": ["kanshan", "mock"],
-             "zhida": ["zhida", "mock"],
-             "openai": ["openai", "mock"],
-             "mock": ["mock"]}.get(backend, ["kanshan", "openai", "zhida", "mock"])
+             "free": ["openai", "zhida", "mock"],
+             "kanshan": ["kanshan", "openai", "mock"],   # 看山挂了也要能出声
+             "zhida": ["zhida", "openai", "mock"],
+             "openai": ["openai", "zhida", "mock"],
+             "mock": ["mock"]}.get(backend, ["openai", "zhida", "mock"])
 
     last_err = None
     for b in order:
@@ -240,8 +249,14 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
                     yield piece
                 return
             elif b == "openai":
-                # 看山专属模型名(zh-*)在 WorkBuddy 反代上不存在，统一映射到免费混元
-                om = model if not model.startswith("zh-") else OPENAI_MODEL
+                # ★ 2026-11-28 修：原来只挡 "zh-" 前缀，但入参默认是
+                #   "zhida-thinking-1p5"（以 zhida- 开头，不是 zh-），
+                #   于是原样发给 WorkBuddy 反代 → 模型不存在 → 400 →
+                #   静默落到 mock 固定话术。用户看到的是「模板回复」。
+                #   白名单式判断：只认代理上真实存在的模型，其余一律用 OPENAI_MODEL。
+                _known = {"deepseek-v4-flash", "deepseek-v4.1-flash", "glm-5.3-flash",
+                          "hy4flash", "hy4std", "hy4free", "deepseek-v4.1-flash-sg"}
+                om = model if model in _known else OPENAI_MODEL
                 async for piece in _openai_chat(messages, True, om):
                     yield piece
                 return

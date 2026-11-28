@@ -25,7 +25,19 @@ WORKBUDDY_BASE = "http://127.0.0.1:8787/v1"
 # reasoning_content 上，content 会返回空。实测 20 次连续调用有 2 次空内容（10%），
 # 且它排在链首，一空就要重试下一个 → 用户感知为「模型报错」。
 # deepseek-v4.1-flash 实测 20/20 有内容、2.6s。
-FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4flash")
+# ★ 2026-11-28 实测重定（用户问「日常可以接混元4啊」）：
+#   逐个真实请求测了 8 个模型，结论是混元 4 全系在「对话」场景不可用：
+#     hy4flash / hy4std / hy4-preview-exp / hy4-preview-ctrl
+#     → content 恒为空，finish_reason=length
+#     → 它们把整个 token 预算花在 reasoning_content 的思考链上，
+#        还没开始写答案就被截断。max_tokens 抬到 7168 也一样。
+#   可用且快的（真实场景：带 system prompt + 期望 3 句回答）：
+#     deepseek-v4.1-flash  首字 1.5s / 总 2.0s  质量好
+#     deepseek-v4-flash    首字 1.4s / 总 1.7s  质量好
+#     glm-5.3-flash        首字 6.5s / 总 12.6s 质量好但慢
+#   所以主模型切到 deepseek-v4-flash；混元留在链尾当「万一」。
+#   混元一旦恢复产 content，改 TX_FREE_MODEL 即可切回，不烧代码。
+FREE_MODEL = os.environ.get("TX_FREE_MODEL", "deepseek-v4-flash")
 
 # 免费层 failover 链：稳定模型在前，推理模型垫底
 # 2026-11-27 用户明确指示：「看山和 MiniMax 都接到 Alma 了，省着点用，主要用免费混元」
@@ -33,7 +45,8 @@ FREE_MODEL = os.environ.get("TX_FREE_MODEL", "hy4flash")
 FREE_CHAIN = [
     m.strip() for m in os.environ.get(
         "TX_FREE_CHAIN",
-        "hy4flash,hy4free,hy4flash-free,hy4std,deepseek-v4.1-flash,glm-5.3-flash"
+        "deepseek-v4-flash,deepseek-v4.1-flash,glm-5.3-flash,"
+        "hy4flash,hy4std,hy4free"
     ).split(",") if m.strip()
 ]
 
@@ -41,7 +54,7 @@ FREE_CHAIN = [
 # 给「找结构/抽字段」这类不需要深度推理的任务用
 FAST_CHAIN = os.environ.get(
     "TX_FAST_CHAIN",
-    "hy4flash,hy4free,hy4std,deepseek-v4.1-flash,glm-5.3-flash"
+    "deepseek-v4-flash,deepseek-v4.1-flash,glm-5.3-flash,hy4flash,hy4std"
 ).split(",")
 
 # 推理模型名单：这些模型可能把 max_tokens 全花在 reasoning 上导致 content 为空
