@@ -375,11 +375,11 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 侧栏入口：像一个可点开的"影片封面" */
 .side > button.imm-entry{position:relative;overflow:hidden;flex-shrink:0;min-height:74px;display:flex;flex-direction:column;gap:4px;color:var(--text);
-  width:100%;text-align:left;padding:11px 14px;border-radius:12px;cursor:pointer;
-  font-family:inherit;border:1px solid color-mix(in srgb,var(--p1) 30%,var(--line));
-  background:linear-gradient(135deg,color-mix(in srgb,var(--p1) 16%,var(--panel)),
-    color-mix(in srgb,var(--p2) 10%,var(--panel)));
-  transition:all .3s cubic-bezier(.2,0,0,1)}
+  width:100%;text-align:left;padding:11px 2px 11px 14px;border-radius:0;cursor:pointer;
+  font-family:inherit;border:none;border-bottom:1px solid var(--line);
+  border-left:2px solid color-mix(in srgb,var(--p1) 55%,transparent);
+  background:transparent;
+  transition:background .2s,border-left-color .2s}
 .side > button.imm-entry:hover{transform:translateY(-2px);
   box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 16%,transparent)}
 .imm-entry .imm-entry-glow{position:absolute;right:-20px;top:-20px;width:80px;height:80px;
@@ -1607,10 +1607,13 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 知识图谱入口 */
 .mm-entry{display:flex;flex-direction:column;gap:8px}
-.mm-btn{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:12px;
-  background:var(--panel-strong);border:1px solid var(--line);cursor:pointer;font-family:inherit;
-  text-align:left;transition:.2s;color:var(--fg)}
-.mm-btn:hover{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong));transform:translateX(2px)}
+/* ★ 2026-11-28 去 AI 味统一：侧栏也用编辑式行（与主区列表一致），
+   不要"每个入口都是一张圆角卡片"。 */
+.mm-btn{display:flex;align-items:center;gap:11px;width:100%;padding:11px 2px;
+  border-radius:0;background:transparent;border:none;border-bottom:1px solid var(--line);
+  cursor:pointer;font-family:inherit;text-align:left;transition:.18s;color:var(--fg)}
+.mm-btn:last-child{border-bottom:none}
+.mm-btn:hover{background:color-mix(in srgb,var(--p1) 5%,transparent)}
 .mm-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .mm-ico{font-size:17px;flex-shrink:0}
 .mm-btn b{display:block;font-size:12.5px;font-weight:650;margin-bottom:2px}
