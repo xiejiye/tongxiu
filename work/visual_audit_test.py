@@ -462,7 +462,7 @@ def main():
         except Exception as e:
             check("认知名片可用", False, str(e)[:50])
         # ★ 用户要求：时刻紧扣知乎平台——开场白必须点明知乎收藏夹
-        _open_txt = pg.evaluate("document.getElementById('msgs').innerText")
+        _open_txt = pg.evaluate("window.activePane().innerText")
         check("开场紧扣知乎平台",
               "知乎认知修炼系统" in _open_txt and "知乎收藏夹" in _open_txt,
               "开场点明知乎收藏夹 + 每用户不同")

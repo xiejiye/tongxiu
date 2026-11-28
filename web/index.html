@@ -14,6 +14,9 @@
   --p1:#7c8cff;--p2:#a78bfa;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --green:#4ade80;--red:#fb7185;--amber:#fbbf24;
   --r-lg:20px;--r-md:14px;--r-sm:10px;
+  /* 等宽字体：导入面板的粘贴框用它，方便一行一条对齐 */
+  --font-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,
+              "Liberation Mono","Courier New",monospace;
 }
 /* ===== 三个人格：不只是换颜色，是从形态到动效的整套气质 ===== */
 /* 先生：克制 · 书斋 · 方直角锐 · 纸感 · 慢节奏 */
@@ -756,6 +759,16 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 
 /* 系统状态（技术透明度） */
+/* 人格对话线程标签（三条独立对话线） */
+.thread-bar{display:flex;align-items:center;gap:8px;padding:9px 26px 0;font-size:12px;
+  color:var(--dim);flex-shrink:0}
+.thread-bar .tb-dot{width:6px;height:6px;border-radius:50%;background:var(--p1);flex-shrink:0}
+.thread-bar b{color:var(--text);font-size:12.5px;font-weight:700}
+.thread-bar .tb-d{color:var(--dim)}
+.thread-bar .tb-sep{color:var(--faint)}
+.thread-bar .tb-hint{color:var(--faint);font-size:11.5px}
+@media(max-width:720px){.thread-bar{padding:7px 14px 0}.thread-bar .tb-hint{display:none}}
+
 /* 收藏夹导入面板 */
 .imp-overlay{position:fixed;inset:0;z-index:320;display:none;align-items:center;
   justify-content:center;background:rgba(20,16,12,.5);backdrop-filter:blur(6px)}
@@ -1911,7 +1924,11 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       </div>
       <div class="skin-popover" id="skinPop"></div>
     </div>
-    <div class="msgs" id="msgs"></div>
+    <!-- ★ 三个人格 = 三条独立对话线，各有自己的消息流与上下文。
+         切人格就是切窗口，而不是把三句话挤进同一个时间线。 -->
+    <div class="msgs" id="msgs-先生" data-p="先生"></div>
+    <div class="msgs" id="msgs-同伴" data-p="同伴" style="display:none"></div>
+    <div class="msgs" id="msgs-恋人" data-p="恋人" style="display:none"></div>
     <div class="interrupt" id="interrupt" onclick="doInterrupt()">
       <span>✋ 打断一下 · 这里没懂</span>
     </div>
@@ -2270,7 +2287,48 @@ async function api(path, opts={}){
 }
 
 // ============ 消息渲染 ============
-const MS = document.getElementById('msgs');
+// 三条独立消息流：MS() 返回「当前人格」自己的那个面板
+const MS_IDS = {'先生':'msgs-先生','同伴':'msgs-同伴','恋人':'msgs-恋人'};
+function MS(){
+  return document.getElementById(MS_IDS[persona] || 'msgs-先生')
+      || document.getElementById('msgs-先生');
+}
+function scrollMsgs(){ const m = MS(); if(m) m.scrollTop = m.scrollHeight; }
+// 当前人格的消息面板（三条独立对话线；测试与调试统一走它）
+window.activePane = () => MS();
+// 顶部线程标签：一眼看出"现在这条对话是谁"
+const THREAD_LABEL = {
+  '先生': {t:'先生', d:'只问不答 · 拆你的前提'},
+  '同伴': {t:'阿修', d:'同桌 · 一起啃这篇'},
+  '恋人': {t:'月见', d:'记得你卡在哪'},
+};
+function paintThreadLabel(p){
+  let box = document.getElementById('threadBar');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'threadBar';
+    box.className = 'thread-bar';
+    const main = document.querySelector('.main');
+    const msgs = document.getElementById(MS_IDS['先生']);
+    if(main && msgs) main.insertBefore(box, msgs);
+    else if(main) main.insertBefore(box, main.firstChild);
+  }
+  const L = THREAD_LABEL[p] || {t:p, d:''};
+  box.innerHTML = `<span class="tb-dot"></span><b>${L.t}</b><span class="tb-d">${L.d}</span>`
+    + `<span class="tb-sep">·</span><span class="tb-hint">这条对话独立保存</span>`;
+}
+function switchPane(p){
+  Object.keys(MS_IDS).forEach(k=>{
+    const e = document.getElementById(MS_IDS[k]);
+    if(e) e.style.display = (k === p) ? '' : 'none';
+  });
+}
+// 每个人的三条对话各有自己的上下文历史（模型只看到「当前这个人格」聊过什么）
+const PH = {'先生':[], '同伴':[], '恋人':[]};
+// 声明之后才挂到 window（放在声明前会触发 TDZ：
+// "Cannot access 'PH' before initialization" —— 整个脚本会崩，
+// 表现为开场不播、输入框永远 disabled）
+window.PH = PH;
 function addMsg(who, inner, metaText){
   const m = el('div','msg '+who);
   if(who==='ai'){
@@ -2287,11 +2345,15 @@ function addMsg(who, inner, metaText){
   body.appendChild(meta);
   if(inner) body.appendChild(inner);
   m.appendChild(body);
-  MS.appendChild(m);
-  MS.scrollTop = MS.scrollHeight;
+  MS().appendChild(m);
+  scrollMsgs();
   return body;
 }
-function userSay(t){ addMsg('user', el('div','bubble',esc(t))); }
+function userSay(t){
+  addMsg('user', el('div','bubble',esc(t)));
+  // 记进「这个人格」的上下文（三条线程互不可见）
+  try{ (PH[persona] = PH[persona] || []).push({role:'user', content:String(t)}); }catch(e){}
+}
 // 气泡形态在「发送那一刻」就锁定，之后切人格不回溯改变（否则历史消息会集体变形）
 const PERSONA_SHAPE = {
   '先生': {r:'8px',  lh:'1.85'},
@@ -2307,7 +2369,7 @@ async function aiSay(html, typingMs=850){
   b.style.lineHeight = _sh.lh;
   b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
   body.appendChild(b);
-  MS.scrollTop = MS.scrollHeight;
+  scrollMsgs();
   await sleep(typingMs);
   // 打字机流式：带 HTML 的用整段，纯文本逐字
   if(html.includes('<') && html.includes('>')){
@@ -2318,7 +2380,7 @@ async function aiSay(html, typingMs=850){
     const step = plain.length > 90 ? 3 : 2;
     for(let i=0;i<plain.length;i+=step){
       b.textContent = plain.slice(0,i+step);
-      MS.scrollTop = MS.scrollHeight;
+      scrollMsgs();
       await sleep(14);
     }
   }
@@ -2326,10 +2388,18 @@ async function aiSay(html, typingMs=850){
   vb.title='朗读这条';
   vb.onclick = ()=>speak(html);
   body.appendChild(vb);
-  MS.scrollTop = MS.scrollHeight;
+  scrollMsgs();
   if(persona==='恋人' && ttsEnabled){
     speak(html);
   }
+  // 记进当前人格的上下文（去标签，只留纯文本）
+  try{
+    const _tmp = document.createElement('div');
+    _tmp.innerHTML = html;
+    const _plain = (_tmp.textContent || '').trim();
+    if(_plain) (PH[persona] = PH[persona] || []).push({role:'assistant', content:_plain});
+    if(PH[persona] && PH[persona].length > 40) PH[persona] = PH[persona].slice(-40);
+  }catch(e){}
   return body;
 }
 function quoteInto(body, para, text, source){
@@ -5239,6 +5309,12 @@ async function setPersona(p){
   flashPersonaMark(p);
   persona=p;
   document.documentElement.dataset.persona=p;
+  // ★ 切到这条人格自己的窗口（三条对话线互不串台）
+  switchPane(p);
+  const _paneEl = document.getElementById(MS_IDS[p]);
+  const _paneEmpty = !_paneEl || _paneEl.children.length === 0;
+  // 顶部标签标注这是谁的对话
+  try{ paintThreadLabel(p); }catch(e){}
   document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   const psm=document.getElementById('personasM');
   if(psm) psm.innerHTML='';
@@ -5253,7 +5329,7 @@ async function setPersona(p){
     const m=document.getElementById('personaMark');
     if(m){ const w=m.querySelector('.pm-lover'); if(w) w.textContent=_recall; }
   }
-  if(p==='恋人' && !loverGender){
+  if(p==='恋人' && !loverGender && _paneEmpty){
     // 恋人开场：不说「恋人模式」这种系统术语——乙游男主不会自称模式。
     // 他像真的在等你，说一句只对「你」的话。
     const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？<br><span style="font-size:12px;color:var(--dim)">（选一个，之后随时能切回先生或同伴）</span>',500);
@@ -5277,7 +5353,16 @@ async function setPersona(p){
     enableInput(true);
     return;
   }
-  if(p==='恋人'){ showLover(loverGender); enableInput(true); return; }
+  if(p==='恋人'){
+    if(_paneEmpty){ await showLover(loverGender); }
+    enableInput(true);
+    return;
+  }
+  if(!_paneEmpty){
+    // 这条对话线已经有内容 → 直接回到现场，别再从头自我介绍
+    enableInput(true);
+    return;
+  }
   const charInfo = {
     '先生': {img:'/assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
              intro:'我在这儿。<br><span style="font-size:12.5px;color:var(--dim)">「你先说，我听着。说不通的地方，就是我们要一起找的地方。」</span>'},
@@ -5556,7 +5641,9 @@ async function main(){
     document.querySelectorAll('.mpage').forEach(m=>m.classList.toggle('on',(m.id==='mpTree'&&page==='tree')||(m.id==='mpMe'&&page==='me')));
     // 对话页是主列默认，技能树/我的覆盖在上面
     const main=$('.main');
-    document.querySelector('.msgs').style.display = page==='chat'?'':'none';
+    document.querySelectorAll('.msgs').forEach(m=>{ m.style.display = 'none'; });
+    if(page==='chat'){ switchPane(persona); }
+    else { document.querySelectorAll('.msgs').forEach(m=>{ m.style.display='none'; }); }
     document.querySelector('.input-bar').style.display = page==='chat'?'':'none';
     if(page==='tree'){document.getElementById('mpTree').style.display='flex';document.getElementById('mpMe').style.display='none';}
     else if(page==='me'){document.getElementById('mpMe').style.display='flex';document.getElementById('mpTree').style.display='none';}
@@ -6089,6 +6176,11 @@ async function freeChat(text){
   }[persona] || '你是一个帮助用户读懂知乎收藏的伙伴。';
   let reply = '';
   let _sysCtx = '';
+  // 只带「当前人格」的上下文；userSay 刚把本条推进去了，先摘掉避免重复
+  let _hist = (PH[persona] || []).slice();
+  if(_hist.length && _hist[_hist.length-1].role==='user'
+     && _hist[_hist.length-1].content === text){ _hist.pop(); }
+  _hist = _hist.slice(-10);
   // ★ 把人他自己的收藏夹喂给模型——这是和通用 chatbot 的分水岭：
   //   先生能指着他 4188 天前收藏的那篇反问，同伴能说"我也没看懂你这篇"。
   //   拿不到画像时静默降级（不编造）。
@@ -6119,6 +6211,7 @@ async function freeChat(text){
       body: JSON.stringify({
         messages:[
           {role:'system', content:_sys + _sysCtx},
+          ..._hist,
           {role:'user', content:text},
         ],
         backend:'free',   // 闲聊走免费快链：2 秒内要出声，不能让人干等看山 25s
@@ -6256,7 +6349,8 @@ try{
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
 }catch(e){}
 
-// 启动：刷新数据来源徽章（诚实标注演示数据 / 已授权真实收藏夹）
+// 启动：线程标签 + 数据来源徽章
+try{ paintThreadLabel(persona); }catch(e){}
 try{ refreshDataSourceBadge(); }catch(e){}
 setInterval(()=>{ try{ refreshDataSourceBadge(); }catch(e){} }, 30000);
 </script>

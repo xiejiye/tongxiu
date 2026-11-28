@@ -22,6 +22,8 @@ SUITES = [
     ("自由对话", "work/free_chat_test.py", r"(\d+)/(\d+)"),
     # 用户提供知乎号：真实收藏夹导入后，每个功能必须真的用上
     ("收藏夹导入", "work/import_favorites_test.py", r"(\d+)/(\d+)"),
+    # 用户要求「三个人格独立，三个聊天界面」。这套锁住三条对话线不串台。
+    ("三线程隔离", "work/three_threads_test.py", r"(\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),

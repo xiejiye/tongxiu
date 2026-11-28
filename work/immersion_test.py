@@ -203,7 +203,7 @@ with sync_playwright() as pw:
     c2 = cp2.evaluate("""(()=>({
       open:document.getElementById('immersion').classList.contains('show'),
       n:document.querySelectorAll('#immStage .imm-card').length,
-      honest:document.getElementById('msgs').innerText.includes('演示数据')
+      honest:window.activePane().innerText.includes('演示数据')
     }))()""")
     chk("首屏引导直达完整 9 屏", c2["open"] and c2["n"]>=9,
         f"打开={c2['open']} {c2['n']} 屏")

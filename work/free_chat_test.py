@@ -41,7 +41,7 @@ def main():
         for who in ("先生", "同伴", "恋人"):
             pg.evaluate(f"setPersona('{who}')")
             pg.wait_for_timeout(2500)
-            n0 = pg.evaluate("document.querySelectorAll('.msg').length")
+            n0 = pg.evaluate("""(()=>{const e=document.getElementById('msgs-'+document.documentElement.dataset.persona);return e?e.querySelectorAll('.msg').length:0;})()""")
             try:
                 pg.click("#inp", timeout=6000)
                 pg.keyboard.type("你好")
@@ -56,7 +56,8 @@ def main():
             for _ in range(60):
                 pg.wait_for_timeout(1500)
                 txt = pg.evaluate("""(()=>{
-                  const ms=[...document.querySelectorAll('.msg')];
+                  const e=document.getElementById('msgs-'+document.documentElement.dataset.persona);
+                  const ms=e?[...e.querySelectorAll('.msg')]:[];
                   return (ms[ms.length-1]?.textContent||'').trim();
                 })()""")
                 body = txt
@@ -65,7 +66,7 @@ def main():
                 body = "".join(c for c in body if not c.isdigit() and c not in ": ·")
                 if len(body.strip()) > 8 and not any(h in body for h in _holders):
                     break
-            n1 = pg.evaluate("document.querySelectorAll('.msg').length")
+            n1 = pg.evaluate("""(()=>{const e=document.getElementById('msgs-'+document.documentElement.dataset.persona);return e?e.querySelectorAll('.msg').length:0;})()""")
             body = txt
             for junk in ("先生", "同伴", "阿修", "月见", "恋人", "🔊"):
                 body = body.replace(junk, "")

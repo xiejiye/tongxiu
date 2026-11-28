@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}ui');")
     pg.goto(BASE+"/"); pg.wait_for_timeout(11000)
     pg.evaluate("""(()=>{const b=document.createElement('div');
-      document.getElementById('msgs').appendChild(b);
+      window.activePane().appendChild(b);
       quoteInto(b,3,'测试引用',{available:true,author:'知乎答主 · 测试',demo:true,
         trace_url:'https://zhuanlan.zhihu.com/p/demo#p-3',
         author_url:'https://www.zhihu.com/people/test'});})()""")
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
     chk("可查看知乎原文", any("知乎原文" in x for x in labels), str(labels))
     # 答主证据抽屉：点开展示答主身份 + 完整引用 + 复制
     pg.evaluate("""(()=>{const b=document.createElement('div');
-      document.getElementById('msgs').appendChild(b);
+      window.activePane().appendChild(b);
       quoteInto(b,3,'如果你不能向一个孩子解释清楚，说明你自己也没懂。',
         {available:true,author:'知乎答主 · 认知科学优秀回答者',demo:true,
          title:'费曼学习法',url:'https://zhuanlan.zhihu.com/p/demo-feynman',
