@@ -35,7 +35,7 @@ SUITES = [
     # 读得越多解锁的认知维度越高（不是同维度加量）
     ("奖励升级曲线", "work/reward_curve_test.py", r"(\d+)/(\d+) 通过"),
     # 用本地模拟授权服务器把 OAuth 全链路跑通（真凭证到位前证明代码路径正确）
-    ("OAuth模拟全链路", "work/oauth_stub_test.py", r"(\d+)/(\d+) 通过"),
+    ("OAuth模拟全链路", "work/oauth_stub_test.py", r"OAUTH_STUB_RESULT (\d+)/(\d+)"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),

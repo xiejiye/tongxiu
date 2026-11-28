@@ -113,6 +113,9 @@ def main():
     ok = sum(1 for _, o, _ in rows if o)
     print("=" * 62)
     print(f"OAuth 全链路（模拟服务）：{ok}/{len(rows)} 通过")
+    # 回归器用 GBK 捕获子进程输出，中文括号/全角字符可能被破坏，
+    # 所以另起一行纯 ASCII 结果给它解析。
+    print(f"OAUTH_STUB_RESULT {ok}/{len(rows)}")
     for n, o, d in rows:
         if not o:
             print(f"  失败: {n} — {d}")

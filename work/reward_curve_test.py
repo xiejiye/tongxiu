@@ -6,7 +6,8 @@ if hasattr(sys.stdout, 'reconfigure'):
 import httpx
 
 BASE = "http://127.0.0.1:8000"
-CID = "curve-1"
+import time as _t
+CID = f"curve-{int(_t.time())}"  # 必须每次新会话：learned 会持久化
 H = {"X-Client-Id": CID}
 rows = []
 
