@@ -189,6 +189,20 @@ def main():
           bool(common) and all(a4[k] == b4[k] for k in common),
           f"{ {k: (a4[k], b4[k]) for k in common} }")
 
+    # ⑭ 洞察链必须用真实收藏（而不是拿"没读过 2 篇"糊弄）
+    #    这个 bug 真实发生过：服务跑旧代码时端点回 error，
+    #    看起来像"功能没做"，实际是"没重启"。断言它必须给出真实配对。
+    CID5 = f"imp-ic-{int(time.time())}"
+    H5 = {"X-Client-Id": CID5}
+    httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H5, timeout=60,
+               json={"favorites": FAVS})
+    ic5 = httpx.post(f"{BASE}/api/insight/chain", headers=H5, timeout=300, json={}).json()
+    check("冷启动洞察链可用", ic5.get("ok") is True and bool(ic5.get("a")) and bool(ic5.get("b")),
+          f"a={(ic5.get('a') or '')[:22]} b={(ic5.get('b') or '')[:22]} err={ic5.get('error','')}")
+    check("冷启动洞察链有三层内容",
+          bool(ic5.get("shared_question")) and bool(ic5.get("shared_structure")),
+          f"q={(ic5.get('shared_question') or '')[:22]}")
+
     ok_n = sum(1 for _, ok, _ in rows if ok)
     print("=" * 62)
     print(f"收藏夹导入：{ok_n}/{len(rows)} 通过")
