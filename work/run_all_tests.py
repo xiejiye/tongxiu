@@ -40,6 +40,8 @@ SUITES = [
     ("最后一米", "work/last_mile_test.py", r"(\d+)/(\d+) 通过"),
     # 逐个点全站入口，抓「点了没反应」的死按钮
     ("死按钮扫描", "work/dead_button_scan.py", r"DEAD_BUTTON_RESULT (\d+)/(\d+)"),
+    # 比"点得动"更严一层：点完结果必须是对的
+    ("入口结果正确性", "work/entry_result_test.py", r"(\d+)/(\d+) 通过"),
     ("失败路径", "work/failpath_test.py", r"(\d+)/(\d+)"),
     ("OAuth 全链路", "work/oauth_flow_test.py", r"(\d+)/(\d+)"),
     ("评委 5 分钟路径", "work/judge_walkthrough.py", r"(\d+)/(\d+)"),
