@@ -191,12 +191,16 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* 板书面板：讲解时要点同步浮现（双通道） */
 .board{
-  position:fixed;right:24px;bottom:110px;width:250px;max-height:46vh;overflow-y:auto;
+  /* ★ 2026-11-28 评委视角：原来 right:24px 正好压在右侧栏上，
+     板书卡片和「技能树」叠在一起，看起来像界面坏了。
+     挪到侧栏左侧，并给窄屏兜底。 */
+  position:fixed;right:350px;bottom:110px;width:250px;max-height:46vh;overflow-y:auto;
   background:var(--panel);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
   border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;z-index:30;
   transform:translateX(120%);transition:transform .45s cubic-bezier(.2,0,0,1);
 }
 .board.show{transform:translateX(0)}
+@media(max-width:880px){.board{right:16px;bottom:150px;width:min(240px,70vw)}}
 .board h4{font-size:11px;color:var(--p1);letter-spacing:2px;margin-bottom:10px;font-weight:700}
 .board-item{font-size:12.5px;color:var(--dim);padding:8px 0;border-bottom:1px dashed var(--line);line-height:1.5;opacity:0;transform:translateY(8px);transition:all .5s cubic-bezier(.2,0,0,1)}
 .board-item.in{opacity:1;transform:none}
@@ -5907,20 +5911,24 @@ async function pickFavorite(f){
   quoteInto(body2, 1, f.excerpt || '收藏不等于学会——输入要经过处理，才能变成输出。');
 
   const wake = `这篇你收藏了 ${f.days_ago||'很'} 久，一直没读完。要不要我现在用三分钟讲给你听——讲完，我问你一个问题？`;
-  await aiSay(wake.replace('讲完，我问你一个问题？','<b>讲完，我问你一个问题？</b>'),1100);
-  await aiSay('好，开始。三分钟，我只讲骨架。',550);
-  // 板书面板登场（口播+板书双通道，借鉴冠军作品模式）
+  // ★ 2026-11-28 评委视角：原来这里是 6 条碎片气泡
+  //  （「好，开始」「只有三步：」「①…」「②…」「③…」「核心是…」），
+  //  每条独占一整行，一屏只能看 5 条，30 秒还没看到干货。
+  //  合并成 2 条：一条交代 + 一条三步全给。
+  await aiSay(wake.replace('讲完，我问你一个问题？','<b>讲完，我问你一个问题？</b>'), 900);
   showBoard();
   showInterrupt(true);
-  await aiSay('费曼学习法只有三步：',800);
-  addBoardItem('第一步','选一个概念，试着<b>讲出来</b>');
-  await aiSay('① 选一个概念，试着讲出来',700);
-  addBoardItem('第二步','讲到卡壳，<b>回去重看</b>');
-  await aiSay('② 讲卡壳了，回去重看',700);
-  addBoardItem('第三步','<b>简化</b>：把术语换成孩子的话');
-  await aiSay('③ <b>简化</b>：把术语换成小孩子听得懂的话',800);
-  addBoardItem('核心','教，是最好的学');
-  await aiSay('它的核心观点是——<b class="hl">教，是最好的学。</b><br>因为「讲给别人听」会强迫你把模糊的地方想清楚。',900);
+  addBoardItem('第一步', '选一个概念，试着<b>讲出来</b>');
+  addBoardItem('第二步', '讲到卡壳，<b>回去重看</b>');
+  addBoardItem('第三步', '<b>简化</b>：把术语换成孩子的话');
+  addBoardItem('核心', '教，是最好的学');
+  await aiSay(
+    '三分钟，只讲骨架——<b>费曼学习法就三步</b>：<br>'
+    + '① 选一个概念，试着讲出来<br>'
+    + '② 讲到卡壳，回去重看<br>'
+    + '③ 简化：把术语换成小孩子听得懂的话<br><br>'
+    + '核心是——<b class="hl">教，是最好的学。</b>'
+    + '<span style="color:var(--dim)">「讲给别人听」会强迫你把模糊的地方想清楚。</span>', 1100);
   hideBoard();
   showInterrupt(false);
 
