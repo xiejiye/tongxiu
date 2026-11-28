@@ -1,0 +1,61 @@
+# -*- coding: utf-8 -*-
+"""权威答主溯源 —— 每个人格的答案都能追到知乎原文
+
+用户要求：「不管哪个人格给出的答案都要有权威答主的来源，
+并且给予用户溯源的选项」
+
+验证：
+1. 三种人格的 judge/heavy 都带 source（作者/标题/链接/段落锚点）
+2. 演示数据诚实标注，真实 OAuth 时自动替换
+3. 前端渲染溯源按钮
+"""
+import os,sys,time,json,urllib.request
+if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+BASE=os.environ.get("TX_BASE","http://127.0.0.1:8000")
+CID=f"src-{int(time.time())}"
+res=[]
+def chk(n,ok,d):
+    res.append(ok); print(f"{'[PASS]' if ok else '[FAIL]'} {n} | {d}")
+def post(p,b={}):
+    r=urllib.request.urlopen(urllib.request.Request(BASE+p,data=json.dumps(b).encode(),
+      headers={"Content-Type":"application/json","X-Client-Id":CID}),timeout=300)
+    return json.load(r)
+
+print("="*62); print("权威答主溯源"); print("="*62)
+post("/api/demo/seed")
+sources={}
+for who in ["先生","同伴","恋人"]:
+    d=post("/api/judge/heavy",{"persona":who,"answer":"讲给别人听能发现没懂的地方"})
+    s=d.get("source") or {}
+    sources[who]=s
+    chk(f"{who}带答主来源", bool(s.get("available")) and bool(s.get("author")),
+        (s.get("author") or "")[:28])
+    chk(f"{who}带知乎溯源链接", "zhihu.com" in (s.get("trace_url") or ""),
+        (s.get("trace_url") or "")[:52])
+# 段落锚点
+chk("溯源链接带段落锚点", all("#p-" in (s.get("trace_url") or "") for s in sources.values()),
+    "点击直达引用段落")
+chk("演示数据诚实标注", all(s.get("demo") is True for s in sources.values()),
+    "标注演示 · OAuth 后替换真实答主")
+# 前端按钮
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    br=pw.chromium.launch(headless=True,
+        executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+    pg=br.new_page(viewport={"width":1440,"height":900})
+    pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{CID}ui');")
+    pg.goto(BASE+"/"); pg.wait_for_timeout(11000)
+    pg.evaluate("""(()=>{const b=document.createElement('div');
+      document.getElementById('msgs').appendChild(b);
+      quoteInto(b,3,'测试引用',{available:true,author:'知乎答主 · 测试',demo:true,
+        trace_url:'https://zhuanlan.zhihu.com/p/demo#p-3',
+        author_url:'https://www.zhihu.com/people/test'});})()""")
+    pg.wait_for_timeout(300)
+    n=pg.locator(".sb-btn").count()
+    chk("前端有溯源选项", n>=1, f"{n} 个按钮")
+    labels=[pg.locator(".sb-btn").nth(i).inner_text() for i in range(n)]
+    chk("可查看知乎原文", any("知乎原文" in x for x in labels), str(labels))
+    br.close()
+print("="*62); ok=sum(res)
+print(f"权威答主溯源：{ok}/{len(res)} 通过")
+sys.exit(0 if ok==len(res) else 1)

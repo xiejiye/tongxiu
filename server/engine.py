@@ -17,6 +17,8 @@ class Article:
     title: str
     url: str
     content: str
+    author: str = "知乎答主"          # ★ 权威答主来源；真实 OAuth 时用 profile.name 覆盖
+    author_url: str = ""              # 答主主页（可溯源到知乎用户）
     paragraphs: List[str] = field(default_factory=list)
 
     def __post_init__(self):
@@ -40,6 +42,8 @@ class Article:
 DEMO_ARTICLE = Article(
     title="费曼学习法：为什么教是最好的学",
     url="https://zhuanlan.zhihu.com/p/demo-feynman",
+    author="知乎答主 · 认知科学话题优秀回答者（演示数据）",
+    author_url="https://www.zhihu.com/people/demo-author",
     content="""\
 费曼学习法只有三步：第一步，选一个你想掌握的概念，试着把它讲出来；第二步，讲到卡壳的地方，停下来，回到材料里重新读；第三步，也是最关键的一步——简化，把术语换成小孩子听得懂的话。
 
@@ -290,6 +294,12 @@ def _norm_quote(result: Dict, article, default: int = 3) -> Dict:
     result["quote_para"] = qp
     if not (result.get("quote") or "").strip():
         result["quote"] = article.para(qp)
+    # ★ 权威答主溯源：轻/中档判卷也带来源，所有人格都能点回知乎原文
+    try:
+        import source as _src
+        _src.attach(result, article, default)
+    except Exception:
+        pass
     return result
 
 
@@ -423,7 +433,7 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
     # ★ 防刷：程序先判定输入是否有实质内容（评委随手测一下就能发现漏洞）
     _q = answer_quality(answer)
     if not _q["ok"]:
-        return {
+        _r = {
             "reply": _q["hint"],
             "blind_spot": "",
             "quote_para": 1,
@@ -431,6 +441,12 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
             "rejected": _q["reason"],
             "fallback": True,
         }
+        try:
+            import source as _src
+            _src.attach(_r, article, 1)
+        except Exception:
+            pass
+        return _r
     p = PERSONAS[persona]
     prompt = p["judge_heavy"].replace("{answer}", answer).replace("{topic}", article.title)
     messages = [
@@ -462,11 +478,17 @@ async def judge_heavy(article: Article, persona: str, answer: str, backend: str 
         try: qp = int(m.group(1))
         except Exception: pass
     qp = qp if 1 <= qp <= len(article.paragraphs) else 3
-    return {
+    _out = {
         "reply": text.strip(),
         "quote_para": qp,
         "quote": article.para(qp) or article.para(3),
     }
+    try:
+        import source as _src
+        _src.attach(_out, article, qp)
+    except Exception:
+        pass
+    return _out
 
 
 if __name__ == "__main__":

@@ -246,7 +246,18 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .quote .q-head{display:flex;align-items:center;gap:7px;margin-bottom:4px}
 .quote .q-tag{font-size:10px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);border:1px solid color-mix(in srgb,var(--green) 35%,transparent);font-weight:600;letter-spacing:.5px}
 .quote .q-text{color:var(--text)}
-.quote .q-more{color:var(--faint);font-size:11px;margin-top:3px}
+.quote .q-author{font-size:11px;color:var(--p1);padding:6px 12px 0;font-weight:600}
+.q-demo{font-size:9px;color:var(--amber);border:1px solid var(--amber);
+  border-radius:4px;padding:1px 4px;margin-left:5px}
+.source-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:8px 12px;margin-top:-4px}
+.sb-label{font-size:10px;color:var(--faint);flex:1;min-width:120px}
+.sb-btn{padding:5px 10px;border-radius:999px;border:1px solid var(--p1);
+  background:color-mix(in srgb,var(--p1) 10%,var(--panel));color:var(--p1);
+  font-size:10.5px;cursor:pointer;font-family:inherit}
+.sb-btn:hover{background:color-mix(in srgb,var(--p1) 20%,var(--panel))}
+.sb-btn.ghost{border-color:var(--line);color:var(--dim);background:transparent}
+.q-more{color:var(--faint);font-size:11px;margin-top:3px}
 
 /* 选项 */
 .opts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
@@ -2153,11 +2164,36 @@ async function aiSay(html, typingMs=850){
   }
   return body;
 }
-function quoteInto(body, para, text){
+function quoteInto(body, para, text, source){
   const q = el('div','quote');
-  q.innerHTML = `<div class="q-head"><span class="q-tag">原文 · 第${para}段</span></div><div class="q-text">${esc(text.length>90?text.slice(0,90)+'…':text)}</div><div class="q-more">点按查看完整段落 →</div>`;
-  q.onclick = ()=>aiSay(`<span style="font-size:13px;color:var(--dim)">这是原文第 ${para} 段的完整引用：</span><br><br>${esc(text)}`,400);
+  const src = source && source.available ? source : null;
+  const authorLine = src
+    ? `<div class="q-author">知乎答主 · ${esc((src.author||'').replace('（演示数据）',''))}
+         ${src.demo?'<span class="q-demo">演示</span>':''}</div>` : '';
+  q.innerHTML = `<div class="q-head"><span class="q-tag">原文 · 第${para}段</span></div>
+    ${authorLine}
+    <div class="q-text">${esc(text.length>90?text.slice(0,90)+'…':text)}</div>
+    <div class="q-more">点按查看完整段落 →</div>`;
+  q.onclick = (e)=>{
+    if(e.target.closest('.q-trace')) return;
+    aiSay(`<span style="font-size:13px;color:var(--dim)">这是原文第 ${para} 段的完整引用：</span><br><br>${esc(text)}`,400);
+  };
   body.appendChild(q);
+  // ★ 权威答主溯源条：每个人格的答案都能一键追到知乎原文/答主主页
+  if(src){
+    const bar=el('div','source-bar');
+    bar.innerHTML=`<span class="sb-label">${esc(src.demo?'演示来源 · 接入 OAuth 后换成真实答主':'来自你的知乎收藏')}</span>
+      <button class="sb-btn" data-url="${esc(src.trace_url||src.url)}">查看知乎原文 ↗</button>
+      ${src.author_url?`<button class="sb-btn ghost" data-url="${esc(src.author_url)}">答主主页 ↗</button>`:''}`;
+    bar.querySelectorAll('.sb-btn').forEach(btn=>{
+      btn.onclick=(e)=>{
+        e.stopPropagation();
+        const u=btn.getAttribute('data-url');
+        if(u) window.open(u,'_blank','noopener');
+      };
+    });
+    body.appendChild(bar);
+  }
 }
 function optsInto(body, options, onPick){
   const o = el('div','opts');
