@@ -767,7 +767,17 @@ async def demo_seed(body: Dict = None):
         ]
     else:
         _tags_override = [sd["tags"] for sd in SEED]
-    SESSION["real_favorites"] = [
+    # ★ 2026-11-29 修数据丢失：原来这里无条件覆盖 real_favorites。
+    #   后果：用户导入 197 篇真实收藏后，只要触发一次「填演示数据」
+    #   （沉浸流冷启动自动填 / 演示控制台），真实收藏夹就被 5 条演示数据顶掉，
+    #   画像条从 197 篇变 5 篇 —— 用户自己的数据被系统悄悄替换，极严重。
+    #   现在：已有真实收藏时不覆盖；需要强制重置时传 force=true。
+    _has_real = bool(SESSION.get("real_favorites") or [])
+    _force = bool((body or {}).get("force"))
+    if _has_real and not _force:
+        SESSION["learned"] = SESSION.get("learned") or []
+    else:
+        SESSION["real_favorites"] = [
         {"title": sd["article"],
          "url": (sd.get("url") or f"https://zhuanlan.zhihu.com/p/demo-{i}"),
          "type": "article", "excerpt": "",

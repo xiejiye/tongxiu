@@ -130,6 +130,18 @@ def main():
     check("空输入不崩", r9.get("ok") is False and "error" in r9,
           r9.get("error", "")[:40])
 
+    # ⑨b 填演示数据不能覆盖真实收藏夹（数据丢失级回归）
+    #   实测过：导入 197 篇后点「沉浸式回顾」触发 demo/seed，
+    #   真实收藏被 5 条演示数据顶掉，画像条从 197 篇变 5 篇。
+    CID6 = f"imp-keep-{int(time.time())}"
+    H6 = {"X-Client-Id": CID6}
+    httpx.post(f"{BASE}/api/zhihu/import-favorites", headers=H6, timeout=60,
+               json={"favorites": FAVS[:3]})
+    httpx.post(f"{BASE}/api/demo/seed", headers=H6, timeout=90, json={})
+    _k = httpx.get(f"{BASE}/api/zhihu/favorites-status", headers=H6, timeout=30).json()
+    check("填演示数据不覆盖真实收藏", _k.get("count") == 3,
+          f"seed 后 count={_k.get('count')}（应为 3）")
+
     # ⑩ 持久化：real_favorites 必须在 store 的立即落盘字段里
     #    （否则服务一重启，用户导入的真实收藏全没）
     try:
