@@ -249,6 +249,21 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .quote .q-author{font-size:11px;color:var(--p1);padding:6px 12px 0;font-weight:600}
 .q-demo{font-size:9px;color:var(--amber);border:1px solid var(--amber);
   border-radius:4px;padding:1px 4px;margin-left:5px}
+.sb-expand{padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--p1);font-size:10.5px;cursor:pointer;font-family:inherit}
+.sb-expand:hover{border-color:var(--p1)}
+.source-drawer{display:none;margin:6px 12px 0;padding:14px;border-radius:12px;
+  background:var(--panel);border:1px solid var(--line)}
+.source-drawer.show{display:block;animation:fade .25s ease}
+.sd-head{display:flex;gap:10px;align-items:center}
+.sd-avatar{width:34px;height:34px;border-radius:50%;background:var(--pgrad);
+  color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.sd-author{font-size:13px;font-weight:700;color:var(--text)}
+.sd-article{font-size:10.5px;color:var(--dim);margin-top:2px}
+.sd-quote{margin:12px 0;padding:10px 12px;border-left:2px solid var(--p1);
+  background:var(--bg);border-radius:6px;font-size:12px;line-height:1.85;color:var(--text)}
+.sd-note{font-size:10px;color:var(--faint);margin-bottom:10px}
+.sd-actions{display:flex;gap:8px;flex-wrap:wrap}
 .source-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
   padding:8px 12px;margin-top:-4px}
 .sb-label{font-size:10px;color:var(--faint);flex:1;min-width:120px}
@@ -2187,16 +2202,36 @@ function quoteInto(body, para, text, source){
   if(src){
     const bar=el('div','source-bar');
     bar.innerHTML=`<span class="sb-label">${esc(src.demo?'演示来源 · 接入 OAuth 后换成真实答主':'来自你的知乎收藏')}</span>
-      <button class="sb-btn" data-url="${esc(src.trace_url||src.url)}">查看知乎原文 ↗</button>
-      ${src.author_url?`<button class="sb-btn ghost" data-url="${esc(src.author_url)}">答主主页 ↗</button>`:''}`;
-    bar.querySelectorAll('.sb-btn').forEach(btn=>{
-      btn.onclick=(e)=>{
-        e.stopPropagation();
-        const u=btn.getAttribute('data-url');
-        if(u) window.open(u,'_blank','noopener');
-      };
+      <button class="sb-expand">答主凭什么这么说 ▾</button>`;
+    // ★ 答主证据抽屉：把"溯源"从外链变成产品内的证据体验
+    const drawer=el('div','source-drawer');
+    drawer.innerHTML=`<div class="sd-head">
+        <div class="sd-avatar">知</div>
+        <div><div class="sd-author">${esc(src.author||'知乎答主')}</div>
+          <div class="sd-article">《${esc((src.title||'').slice(0,26))}》· 第 ${para} 段</div></div>
+      </div>
+      <div class="sd-quote">${esc(text)}</div>
+      <div class="sd-note">${esc(src.note||'来自你的知乎收藏 · 可溯源到原文')}</div>
+      <div class="sd-actions">
+        <button class="sb-btn" data-u="${esc(src.trace_url||src.url)}">知乎原文 ↗</button>
+        ${src.author_url?`<button class="sb-btn ghost" data-u="${esc(src.author_url)}">答主主页 ↗</button>`:''}
+        <button class="sb-btn ghost sd-copy">复制引用</button>
+      </div>`;
+    bar.querySelector('.sb-expand').onclick=(e)=>{
+      e.stopPropagation();
+      const on=drawer.classList.toggle('show');
+      e.target.textContent=on?'收起证据 ▴':'答主凭什么这么说 ▾';
+    };
+    drawer.querySelectorAll('[data-u]').forEach(btn=>{
+      btn.onclick=(e)=>{ e.stopPropagation();
+        const u=btn.getAttribute('data-u'); if(u) window.open(u,'_blank','noopener'); };
     });
-    body.appendChild(bar);
+    const cp=drawer.querySelector('.sd-copy');
+    if(cp) cp.onclick=(e)=>{ e.stopPropagation();
+      try{ navigator.clipboard.writeText(`「${text}」—— ${src.author}《${src.title}》${src.url||''}`);
+           cp.textContent='已复制 ✓'; }catch(err){ cp.textContent='复制失败'; }
+    };
+    body.appendChild(bar); body.appendChild(drawer);
   }
 }
 function optsInto(body, options, onPick){

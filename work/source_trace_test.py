@@ -86,6 +86,19 @@ with sync_playwright() as pw:
     chk("前端有溯源选项", n>=1, f"{n} 个按钮")
     labels=[pg.locator(".sb-btn").nth(i).inner_text() for i in range(n)]
     chk("可查看知乎原文", any("知乎原文" in x for x in labels), str(labels))
+    # 答主证据抽屉：点开展示答主身份 + 完整引用 + 复制
+    pg.evaluate("""(()=>{const b=document.createElement('div');
+      document.getElementById('msgs').appendChild(b);
+      quoteInto(b,3,'如果你不能向一个孩子解释清楚，说明你自己也没懂。',
+        {available:true,author:'知乎答主 · 认知科学优秀回答者',demo:true,
+         title:'费曼学习法',url:'https://zhuanlan.zhihu.com/p/demo-feynman',
+         trace_url:'https://zhuanlan.zhihu.com/p/demo-feynman#p-3',
+         author_url:'https://www.zhihu.com/people/demo',note:'演示'});})()""")
+    pg.wait_for_timeout(300)
+    pg.click(".sb-expand"); pg.wait_for_timeout(300)
+    opened=pg.evaluate("document.querySelector('.source-drawer').classList.contains('show')")
+    author=pg.locator(".sd-author").inner_text()
+    chk("答主证据抽屉可展开", opened and "知乎答主" in author, f"展开={opened} {author[:20]}")
     br.close()
 print("="*62); ok=sum(res)
 print(f"权威答主溯源：{ok}/{len(res)} 通过")
