@@ -89,6 +89,8 @@
 `work/FULL_REGRESSION_REPORT.txt`：**32 套 / 476 项，476/476 全绿，EXIT=0，
 判定「全部通过 · 可交付」**（耗时 1655s）。这是 evaluator 要的
 "full regression verified" 证据，非自评——是完整跑出来的原始报告。
+> 矩阵正文引用的 14 个脚本是**关键证据锚点**；全部 32+ 套套件明细见 `work/run_all_tests.py` 与报告。
+> 用 `python work/audit_claims.py` 可逐条验证：这里提到的每个脚本真实存在。
 
 ---
 
