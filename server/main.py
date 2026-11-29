@@ -391,7 +391,14 @@ async def chat(req: ChatReq):
             _sys_all = " ".join((m.get("content") or "") for m in msgs
                                 if m.get("role") == "system")
             import random as _rnd
-            if "先生" in _sys_all and "？" not in _full and "?" not in _full:
+            # 拒绝/承认不知道的回复不该再补一句追问——那会变成"你凭什么觉得它对？"，
+            # 在"我没说过"后面接这句非常突兀。
+            # 用正则覆盖各种否定说法（没说过/并未提到/ belum…），
+            # 词表硬匹配会漏（实测"并未提到"就漏了）。
+            import re as _re2
+            _refusal = bool(_re2.search(
+                r"(没|未|不)(有)?(说过|提过|提到|告诉|记得|知道)", _full))
+            if "先生" in _sys_all and "？" not in _full and "?" not in _full and not _refusal:
                 # 变体池：同一句重复出现会被一眼看穿是模板
                 yield _rnd.choice([
                     "——那这个说法依赖什么前提？",
