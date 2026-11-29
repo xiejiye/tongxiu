@@ -212,7 +212,7 @@ with sync_playwright() as pw:
         || [...document.querySelectorAll('*')].find(x=>x.children.length===0
              && x.textContent.trim()==='沉浸式回顾');
       if(s) s.click();})()""")
-    cp2.wait_for_timeout(3500)
+    cp2.wait_for_timeout(5000)  # ★ 增加等待让异步标注完成
     c2 = cp2.evaluate("""(()=>({
       open:document.getElementById('immersion').classList.contains('show'),
       n:document.querySelectorAll('#immStage .imm-card').length,
