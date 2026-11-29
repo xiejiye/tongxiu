@@ -599,6 +599,13 @@ def _apply_mode(msgs):
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
     msgs = [m.model_dump() for m in req.messages]
+    # ★ 2026-11-29：新会话直接开口聊天时也得接入真实收藏，
+    #   否则人格上下文没有清单，同伴会自己编篇名（张冠李戴红线）。
+    if not SESSION.get("real_favorites"):
+        try:
+            await _auto_sync_once()
+        except Exception:
+            pass
     try:
         import reffav as _rf
         msgs = _rf.inject(msgs, SESSION)
