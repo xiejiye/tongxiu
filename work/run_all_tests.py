@@ -190,9 +190,7 @@ def main():
         print(f"{name:<20} {p:>3}/{a:<4} {cost:>7.0f}s {'OK' if ok else 'FAIL':>6}")
     print("-" * 72)
     print(f"{'合计':<20} {total_pass:>3}/{total_all:<4} {total_cost:>7.0f}s")
-    all_ok = all(r[4    # 部署包清洁环境验证：解压→独立启动→重启看数据
-    ("部署包烟雾", "work/deploy_smoke_test.py", r"DEPLOY_SMOKE (\d+)/(\d+)"),
-] for r in rows)
+    all_ok = all(r[4] for r in rows)
     print(f"\n判定：{'全部通过 · 可交付' if all_ok else '有失败项 · 需修复'}")
     return 0 if all_ok else 1
 
