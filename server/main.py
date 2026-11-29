@@ -512,6 +512,17 @@ def _turn_suffix(msgs):
     真人是会累、会收、会回到正题的。
     """
     n = sum(1 for m in (msgs or []) if m.get("role") == "user")
+    # 2026-11-29：压测里「今天好烦，不想学了」，先生直接问收藏，显得不近人情。
+    # 情绪词出现时，先接一句情绪，再问 —— 但只一句，不要煽情。
+    _emo = ("烦", "累", "不想学", "崩溃", "难受", "焦虑", "撑不住")
+    _lastu = ""
+    for m in reversed(msgs or []):
+        if m.get("role") == "user":
+            _lastu = m.get("content") or ""
+            break
+    if any(k in _lastu for k in _emo):
+        return ("【状态：对方情绪不好】先用一句话接住他的状态（不要安慰腔、不要煽情），"
+                "再把他带回「收藏里的一篇」——给一个极小的动作，不要布置任务。")
     if n <= 2:
         return ("【状态：刚认识】你还有耐心展开，可以多问一句、多给一个具体画面，"
                 "但别过热，不要夸张寒暄。")
@@ -689,11 +700,19 @@ async def chat(req: ChatReq):
             elif ("同桌" in _sys_all or "阿修" in _sys_all) and not _cited_now:
                 _self = ("我也", "咱", "我这", "我刚", "我这儿", "我上次", "我昨天")
                 if not any(k in _full for k in _self):
-                    yield _rnd.choice([
+                    # ★ 2026-11-29 压测发现：同一句兜底会连着出现三四轮，
+                    #   读起来像机器人复读。改成轮换 + 记录上次用的，避免相邻重复。
+                    _pool = [
                         "（我这边也在啃同一段，刚看走神了一会儿。）",
                         "（说个我自己的：这一段我第一遍读过去，完全没串起来。）",
                         "（我也在补这块，昨天还在同一个地方卡着。）",
-                    ])
+                        "（上次读到类似的，我直接跳过去了，后来发现跳错了。）",
+                        "（我这会儿也在翻同一篇，翻到一半去倒了杯水。）",
+                    ]
+                    _li = int(SESSION.get("_self_idx", -1))
+                    _li = (_li + 1) % len(_pool)
+                    SESSION["_self_idx"] = _li
+                    yield _pool[_li]
         except Exception:
             pass
 
