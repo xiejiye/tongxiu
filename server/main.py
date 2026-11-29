@@ -2591,6 +2591,68 @@ async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", sta
         return {"ok": False, "error": str(e)[:200]}
 
 
+def _fav_chain_key(favs):
+    """收藏指纹：同一批收藏只算一次，避免重复烧 token。"""
+    import hashlib as _h
+    return "fav:" + _h.md5(
+        ("|".join((f.get("title") or "") for f in (favs or [])[:8])).encode()
+    ).hexdigest()[:10]
+
+
+async def _prewarm_chain():
+    """后台预热洞察链：同步收藏后就跑，首屏直接读缓存（<1s）。
+
+    为什么必须预热：实测首屏直接算要 57~60 秒，演示时等于死等。
+    """
+    try:
+        favs = SESSION.get("real_favorites") or []
+        if len(favs) < 2:
+            return {"ok": False, "reason": "not_enough"}
+        key = _fav_chain_key(favs)
+        cache = SESSION.get("chain_cache") or {}
+        if key in cache:
+            return {"ok": True, "cached": True}
+        d = await engine_favorites_chain(favs, backend="free")
+        if not d:
+            return {"ok": False, "reason": "model_empty"}
+        cache[key] = d
+        SESSION["chain_cache"] = dict(list(cache.items())[-5:])
+        return {"ok": True, "cached": False}
+    except Exception as e:
+        return {"ok": False, "reason": f"{type(e).__name__}"}
+
+
+@app.get("/api/insight/ready")
+async def insight_ready():
+    """只读缓存，绝不触发模型 —— 前端轮询用这个，保证秒回。"""
+    favs = SESSION.get("real_favorites") or []
+    key = _fav_chain_key(favs)
+    cache = SESSION.get("chain_cache") or {}
+    if key in cache:
+        return {"ok": True, "ready": True, **_with_sources_light(cache[key])}
+    return {"ok": True, "ready": False, "count": len(favs)}
+
+
+def _with_sources_light(d):
+    try:
+        import source as _src
+        favs = SESSION.get("real_favorites") or []
+        m = _src.from_favorites(list(favs))
+        out = dict(d)
+        out["sources"] = _src.pair_sources(m, d.get("a") or "", d.get("b") or "")
+        return out
+    except Exception:
+        return dict(d)
+
+
+@app.post("/api/insight/prewarm")
+async def insight_prewarm():
+    """显式预热（同步收藏后立刻调，或演示前手动点一下）。"""
+    import asyncio as _aio
+    _aio.create_task(_prewarm_chain())
+    return {"ok": True, "started": True}
+
+
 @app.get("/api/zhihu/capabilities")
 async def zhihu_capabilities():
     """两种能力必须分开显示——它们的门槛、用途、当前状态完全不同。
@@ -2665,6 +2727,12 @@ async def zhihu_sync_from_cli(body: Dict = None):
     SESSION["real_favorites"] = items
     SESSION["fav_from_user"] = True
     SESSION["fav_source"] = "cli_self_account"
+    # ★ 同步完立刻后台预热洞察链，首屏直接读缓存
+    try:
+        import asyncio as _aio
+        _aio.create_task(_prewarm_chain())
+    except Exception:
+        pass
     return {"ok": True, "count": len(items), "source": "本人账号（Access Secret）",
             "note": r.get("note"), "sample": [x["title"] for x in items[:3]]}
 
