@@ -7160,12 +7160,17 @@ async function stageTwo(){
   stage='idle';
   let q;
   try{ q = await api('/api/ask/mid?persona='+encodeURIComponent(persona)+'&backend='+backend); }
-  catch(e){ q = {options:['费曼技巧就是给别人讲课','简化术语是费曼技巧的核心动作','卡壳就回头重学，再讲一遍'],wrong_indexes:[0,2]}; }
+  // 2026-11-29：出题失败时不要端出写死的费曼选项（讲商场却考费曼）。
+  catch(e){ q = null; }
+  if(!q || !(q.options||[]).length){
+    await aiSay('这一问这次没出出来（模型没响应）。再点一次「换一篇」重来，或者直接说你的理解，我按你的话问。',700);
+    enableInput(true); return;
+  }
   const b = await aiSay('第二问 · 中档验证：<br>下面三个说法，<b>哪个是误区？</b>',700);
-  optsInto(b, q.options||[], (i,opt)=>submitMid(i,opt,q.wrong_indexes||[]));
+  optsInto(b, q.options||[], (i,opt)=>submitMid(i,opt,q.wrong_indexes||[], q.options));
 }
 
-async function submitMid(choice, opt, wrong){
+async function submitMid(choice, opt, wrong, allOpts){
   userSay('我选：'+opt);
   const thinking = await aiSay('',300);
   thinking.querySelector('.bubble').innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span style="font-size:12px;color:var(--dim);margin-left:6px">正在核对误区判定…</span>';
@@ -7182,11 +7187,12 @@ async function submitMid(choice, opt, wrong){
       quoteInto(b, d.quote_para, d.quote, d.source);
       await aiSay('再选一次：',500);
       const b2 = await aiSay('',50);
-      optsInto(b2, ['费曼技巧就是给别人讲课','简化术语是费曼技巧的核心动作','卡壳就回头重学，再讲一遍'], (i2,o2)=>submitMid(i2,o2,wrong));
+      // 再选一次沿用同一组选项，不再写死成费曼
+      optsInto(b2, allOpts||[], (i2,o2)=>submitMid(i2,o2,wrong,allOpts));
     }
   }catch(e){
     if(wrong.includes(choice)){
-      const b = await aiSay('正确。费曼技巧的本质不是「讲课」，而是<b>「简化到孩子能懂」</b>。',650);
+      const b = await aiSay('正确——你选中的那个，正是这一问要你避开的误区。',650);
       b.appendChild(el('div','fb ok','<span>✓ 验证通过</span><span class="xp">+20 经验</span>'));
       updateXP(20); stageThree();
     }else{ await aiSay('再选一次。',500); stageTwo(); }
@@ -7199,7 +7205,7 @@ async function stageThree(){
     const d = await api('/api/ask/heavy?persona='+encodeURIComponent(persona)+'&backend='+backend);
     await aiSay(`第三问 · 重档验证：<br><b>${esc(d.prompt)}</b><br><span style="font-size:12.5px;color:var(--dim)">我会像学生一样提问——你哪里答不上来，哪里就是你的盲区。</span>`,800);
   }catch(e){
-    await aiSay('第三问 · 重档验证：<br><b>用你自己的话，把费曼技巧讲给我听。</b><br><span style="font-size:12.5px;color:var(--dim)">我会像学生一样提问——你哪里答不上来，哪里就是你的盲区。</span>',800);
+    await aiSay('第三问 · 重档验证：<br><b>用你自己的话，把这一篇讲给我听。</b><br><span style="font-size:12.5px;color:var(--dim)">我会像学生一样提问——你哪里答不上来，哪里就是你的盲区。</span>',800);
   }
   enableInput(true);
 }
