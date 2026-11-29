@@ -836,7 +836,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .fav-more-btn:hover{border-color:var(--p1);color:var(--p1)}
 
 /* 认知画像条 —— 编辑式排版：大号衬线数字 + 发丝分隔线，靠对比而不靠装饰 */
-.profile-strip{display:flex;align-items:stretch;gap:0;padding:2px 24px 12px;
+.profile-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;padding:2px 24px 12px;
   flex-shrink:0;border-bottom:1px solid var(--line);margin-bottom:4px}
 .ps-item{flex:1;display:flex;flex-direction:column;gap:3px;padding-right:16px;
   border-right:1px solid var(--line);margin-right:16px}
@@ -846,6 +846,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   font-variant-numeric:tabular-nums;font-weight:600}
 .ps-num small{font-size:12px;font-weight:400;color:var(--dim);margin-left:2px;letter-spacing:0}
 .ps-lab{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:var(--faint)}
+.ps-verdict{flex-basis:100%;width:100%;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--text)}
 .ps-sub{font-size:12px;color:var(--dim);margin-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:880px){
@@ -5958,8 +5959,13 @@ async function refreshProfileStrip(){
     </div>`;
   box.innerHTML =
       item(count, '篇', '你的知乎收藏', topic ? '最多的是「'+topic+'」' : '')
-    + item(days || '—', days ? '天' : '', '最久没读的那篇', days ? '它还在等你' : '')
-    + item(topic || '—', '', '你的主话题', sub || '');
+    // ★ 2026-11-29 改准：真实收藏（CLI）不给已读状态，说"最久没读"是编的。
+    //   改成"收藏最久的那篇"——这是我们确实知道的事实（FavTime）。
+    + item(days || '—', days ? '天' : '', '收藏最久', days ? '放了这么久' : '')
+    + item(topic || '—', '', '你的主话题', sub || '')
+    // ★ 场景价值一句话：把三个数字连成一个判断，而不是三个孤立指标。
+    // ★ 只说自己能证明的：收藏数是真的，"读没读懂"我们判不了，不能替用户下结论。
+    + `<div class="ps-verdict">你在意的其实是「${esc(topic||'这一类问题')}」——这 ${count} 篇是你自己挑的，值得被真正读懂一次。</div>`;
 }
 
 // ── 输入框上方的快捷引用（热榜 / 我的收藏按时间排序）────────────
