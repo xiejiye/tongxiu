@@ -7492,6 +7492,13 @@ async function primeInsightTeaser(){
       await new Promise(z=>setTimeout(z,2500));
     }
     tip.remove();
+    // 兜底条目：明确说明"这次不是你的数据"，绝不冒充
+    if(d && d.fallback){
+      await aiSay(`这次没能从你的收藏里算出关系（模型没响应）。<br><br>`
+        + `<span style="color:var(--dim)">先给你一条通用观察，<b>注意它不是从你的收藏来的</b>：</span><br><br>`
+        + `${esc(d.generic||'')}`, 500);
+      return;
+    }
     if(!d || !d.ok || !d.a || !d.b) return;
     await aiSay(
       `你收藏的两篇，其实是同一个问题。<br><br>`

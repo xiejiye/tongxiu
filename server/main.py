@@ -49,7 +49,7 @@ from contextvars import ContextVar
 
 _SESSIONS: Dict[str, Dict] = {}
 _SESSION_TTL = 3600 * 6      # 6 小时无活动自动回收
-_SESSION_MAX = 500           # 防内存爆
+_SESSION_MAX = 2000          # 防内存爆（演示当天多人试用，500 会被 LRU 互相踢掉）
 
 # 当前请求的会话 id（由中间件从 header / cookie / query 注入）
 _CID: ContextVar[str] = ContextVar("cid", default="__anon__")
@@ -2644,7 +2644,21 @@ async def _prewarm_chain():
             return {"ok": True, "cached": True}
         d = await engine_favorites_chain(favs, backend="free")
         if not d:
-            return {"ok": False, "reason": "model_empty"}
+            # ★ 2026-11-29：模型失败时不留空白，给一条**明确标注**的通用观察。
+            #   绝不能装作这是从用户收藏里算出来的 —— 那正是今晚在清的那类谎。
+            cache[key] = {
+                "found": False,
+                "fallback": True,
+                "a": "", "b": "",
+                "shared_question": "",
+                "shared_structure": "",
+                "note": "这次没能从你的收藏里算出来（模型没响应）。"
+                        "下面这条是通用观察，不是你的数据。",
+                "generic": "收藏的动作很轻，读懂的成本很重——"
+                           "所以你收得越多，越容易把「拥有」当成「学会」。",
+            }
+            SESSION["chain_cache"] = dict(list(cache.items())[-5:])
+            return {"ok": False, "reason": "model_empty", "fallback": True}
         cache[key] = d
         SESSION["chain_cache"] = dict(list(cache.items())[-5:])
         return {"ok": True, "cached": False}
