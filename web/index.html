@@ -214,6 +214,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 聊天流 */
 .msgs{flex:1;overflow-y:auto;padding:24px 24px 32px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth;max-width:960px;width:100%;margin:0 auto}
 .msg{display:flex;gap:10px;animation:msgin .45s cubic-bezier(.2,0,0,1) both}
+/* ★ 2026-11-29 反应速度差：三个人格的回话节奏不同 —— 纯前端，不改语义。
+   先生：先想清楚再开口（停顿最久，出现得稳）；
+   同伴：同桌抢话（几乎立刻）；
+   恋人：慢半拍，像在斟酌。 */
+[data-persona="先生"] .msgs .msg{animation-delay:.55s}
+[data-persona="同伴"] .msgs .msg{animation-delay:0s}
+[data-persona="恋人"] .msgs .msg{animation-delay:.32s}
+@media (prefers-reduced-motion: reduce){.msg{animation:none}}
 @keyframes msgin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .msg.user{flex-direction:row-reverse}
 .avatar{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--panel-strong);border:1px solid var(--line);overflow:hidden}
