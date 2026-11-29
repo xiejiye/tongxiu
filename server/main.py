@@ -558,6 +558,11 @@ def _apply_mode(msgs):
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
     msgs = [m.model_dump() for m in req.messages]
+    try:
+        import reffav as _rf
+        msgs = _rf.inject(msgs, SESSION)
+    except Exception:
+        pass
     msgs = _remember_facts(msgs)
     msgs = _rituals_of_msgs(msgs)
     msgs = _apply_mode(msgs)
