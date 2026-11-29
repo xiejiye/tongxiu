@@ -7351,6 +7351,38 @@ try{
 // 画像条：启动即画，导入收藏后也会刷新
 try{ refreshProfileStrip(); }catch(e){}
 
+// ★ 2026-11-29 · 赛道落地：把「你以为不相干的两篇其实是同一件事」提到第一屏。
+//   理由：官方初审「AI 场景价值」占 40%，而我们最值钱的动作（洞察链）
+//   原本藏在侧栏深处，评委 3 分钟内点不到。现在自动跑一次，直接摆出来。
+//   只在有 ≥3 篇收藏、且本次会话没跑过时触发；失败就静默，不打扰开场。
+async function primeInsightTeaser(){
+  try{
+    if(sessionStorage.getItem('tx_chain_primed')) return;
+    const st = await api('/api/zhihu/favorites-status');
+    if(!st || (st.count||0) < 3) return;
+    sessionStorage.setItem('tx_chain_primed','1');
+    const box = document.getElementById('msgs-先生');
+    if(!box) return;
+    const tip = document.createElement('div');
+    tip.className = 'system-hint';
+    tip.textContent = '正在看你收藏的这 '+st.count+' 篇之间有没有关系…';
+    box.appendChild(tip);
+    let d = null;
+    try{ d = await api('/api/insight/chain', {method:'POST', body:{}}); }catch(e){}
+    tip.remove();
+    if(!d || !d.ok || !d.a || !d.b) return;
+    await aiSay(
+      `你收藏的两篇，其实是同一个问题。<br><br>`
+      + `《${esc(d.a.replace(/^《|》$/g,''))}》<br>`
+      + `《${esc(d.b.replace(/^《|》$/g,''))}》<br><br>`
+      + `<b class="hl-p">它们都在问：${esc(d.shared_question||'')}</b><br>`
+      + `<span style="color:var(--dim);font-size:13px">${esc(d.shared_structure||'')}</span><br><br>`
+      + `<span style="color:var(--faint);font-size:12.5px">这两篇都是从你自己收藏里挑的，不是示例。</span>`
+      , 600);
+  }catch(e){}
+}
+setTimeout(()=>{ try{ primeInsightTeaser(); }catch(e){} }, 1200);
+
 // 3 分钟评审路线入口
 try{
   const _br = document.getElementById('btnRoute');
