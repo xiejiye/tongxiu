@@ -3462,57 +3462,84 @@ function showSplashAgain(){
 // 而是高亮真实元素 + 一句话讲清"为什么这里值得点"。代码自写。
 let _immProfile = "two_weeks";
 const TOUR_STEPS = [
-  {sel:'#msgs', title:'从知乎收藏夹开始',
+  {sel:['#msgs-先生','#msgs'], title:'从知乎收藏夹开始',
    desc:'开场不问功能，先问你一句：收藏夹里那么多回答，真正读懂了几篇？这是整个产品的出发点。'},
-  {sel:'.persona', title:'三个人格 = 三种读知乎的方式',
+  {sel:['#personas'], title:'三个人格 = 三种读知乎的方式',
    desc:'先生拆你收藏回答里的前提、同伴陪你共读找茬、恋人把知识点绑在你们之间。不是三种语气，是三种不同的教学机制。'},
-  {sel:'#btnImmersion', title:'沉浸流：10 屏知乎收藏夹剖面',
+  {sel:['#btnImmersion','.imm-entry'], title:'沉浸流：你的收藏夹剖面',
    desc:'点这里，把你的知乎收藏夹变成一部关于自己的纪录片——里面有你的收藏偏好指纹，刷完还能直接写回答发回知乎。'},
-  {sel:'#btnStarMap', title:'认知星图：你收藏的回答怎么连成网',
-   desc:'17 个节点里，琥珀色是枢纽技能——同一条结构在你收藏的不同领域回答里出现，说明你真的会迁移。'},
-  {sel:'#btnCard', title:'认知名片：把学会变成可分享资产',
+  {sel:['#smEntry','.mm-btn'], title:'认知星图：你收藏的回答怎么连成网',
+   desc:'节点里琥珀色的是枢纽技能——同一条结构在你收藏的不同领域回答里出现，说明你真的会迁移。'},
+  {sel:['#btnCard','#cardEntry'], title:'认知名片：把学会变成可分享资产',
    desc:'把等级、枢纽技能、遗忘留存浓缩成 PNG，发出去自带钩子「我的枢纽是X，你的呢？」——把讨论带回知乎。'},
-  {sel:'#btnTour', title:'现在轮到你了',
+  {sel:['#btnTour'], title:'现在轮到你了',
    desc:'导览结束。第五层系统会出题验证：你能不能把这篇回答的结构搬到知乎上另一个完全不同的问题里。'},
 ];
+// 可见目标筛选：选择器可以是数组，取第一个"真的看得见"的。
+// 之前 #msgs 已不存在、.persona 只命中一个小按钮、#btnStarMap 高度为 0，
+// 导致高亮框指错地方甚至 0 尺寸——这就是"指示不精准"的根因。
+function _tourTarget(step){
+  var list = Array.isArray(step.sel) ? step.sel : [step.sel];
+  for (var i=0;i<list.length;i++){
+    var el = document.querySelector(list[i]);
+    if(!el) continue;
+    var r = el.getBoundingClientRect();
+    if(r.height >= 24 && r.width >= 40) return el;
+  }
+  return null;
+}
 let tourIdx=0;
+let tourVisible = [];
 function renderTour(){
-  const layer=document.getElementById('tourLayer');
   const hole=document.getElementById('tourHole');
   const bub=document.getElementById('tourBubble');
-  const st=TOUR_STEPS[tourIdx];
-  const target=document.querySelector(st.sel);
-  if(!target){ // 目标不可见就跳下一步
-    tourIdx++; if(tourIdx>=TOUR_STEPS.length){ closeTour(); return; }
-    renderTour(); return;
+  if(!tourVisible.length){
+    tourVisible = TOUR_STEPS.filter(function(st){ return !!_tourTarget(st); });
+    if(!tourVisible.length){ closeTour(); return; }
   }
-  document.getElementById('tourStep').textContent=(tourIdx+1)+' / '+TOUR_STEPS.length;
+  const st=tourVisible[tourIdx];
+  if(!st){ closeTour(); return; }
+  const target=_tourTarget(st);
+  if(!target){ tourIdx++; renderTour(); return; }
+  // 目标可能在折叠区里或视口外：先滚到可见，再量位置，否则高亮框会偏。
+  try{ target.scrollIntoView({block:'center', inline:'nearest'}); }catch(e){}
+  document.getElementById('tourStep').textContent=(tourIdx+1)+' / '+tourVisible.length;
   document.getElementById('tourTitle').textContent=st.title;
   document.getElementById('tourDesc').textContent=st.desc;
-  const r=target.getBoundingClientRect();
-  const pad=8;
-  hole.style.left=(r.left-pad)+'px'; hole.style.top=(r.top-pad)+'px';
-  hole.style.width=(r.width+pad*2)+'px'; hole.style.height=(r.height+pad*2)+'px';
-  // 气泡放在高亮框下方；空间不够就放上方
-  const bw=bub.offsetWidth||340, bh=bub.offsetHeight||190;
-  // 气泡定位策略：高亮框太大时（比如整个消息区），放它内部会压住文字——
-  // 优先放到高亮框右侧/视口右侧的空白，再钳制在视口内。
-  // 实测第一版气泡压在消息气泡上，字都糊了，评委读不了。
-  let bx, by;
-  if(r.width > innerWidth*0.5){
-    bx = Math.max(12, Math.min(r.right+16, innerWidth-bw-12));
-    by = 76;
-  }else{
-    bx = r.left;
-    by = r.bottom+16;
-    if(by+bh>innerHeight-12) by=r.top-bh-16;
-  }
-  bx=Math.max(12,Math.min(bx,innerWidth-bw-12));
-  by=Math.max(12,Math.min(by,innerHeight-bh-12));
-  bub.style.left=bx+'px'; bub.style.top=by+'px';
+  requestAnimationFrame(function(){
+    const r=target.getBoundingClientRect();
+    const pad=8;
+    hole.style.left=(r.left-pad)+'px'; hole.style.top=(r.top-pad)+'px';
+    hole.style.width=Math.max(48,r.width+pad*2)+'px';
+    hole.style.height=Math.max(36,r.height+pad*2)+'px';
+    const bw=bub.offsetWidth||340, bh=bub.offsetHeight||190;
+    let bx, by;
+    if(r.width > innerWidth*0.5 || r.top > innerHeight*0.55){
+      bx = Math.max(12, Math.min(r.right+16, innerWidth-bw-12));
+      by = Math.max(76, Math.min(r.top, innerHeight-bh-12));
+    }else{
+      bx = r.left; by = r.bottom+16;
+      if(by+bh>innerHeight-12) by=Math.max(12, r.top-bh-16);
+    }
+    bx=Math.max(12,Math.min(bx,innerWidth-bw-12));
+    by=Math.max(12,Math.min(by,innerHeight-bh-12));
+    bub.style.left=bx+'px'; bub.style.top=by+'px';
+  });
   document.getElementById('tourNext').textContent=
-    (tourIdx===TOUR_STEPS.length-1)?'开始体验 →':'下一步 →';
+    (tourIdx===tourVisible.length-1)?'开始体验 →':'下一步 →';
 }
+function _tourSync(){
+  if(!document.getElementById('tourLayer').classList.contains('show')) return;
+  const st=tourVisible[tourIdx]; if(!st) return;
+  const t=_tourTarget(st); if(!t) return;
+  const r=t.getBoundingClientRect(), pad=8;
+  const hole=document.getElementById('tourHole');
+  hole.style.left=(r.left-pad)+'px'; hole.style.top=(r.top-pad)+'px';
+  hole.style.width=Math.max(48,r.width+pad*2)+'px';
+  hole.style.height=Math.max(36,r.height+pad*2)+'px';
+}
+window.addEventListener('scroll', _tourSync, {passive:true});
+window.addEventListener('resize', _tourSync);
 function startTour(){
   // ★ 冷启动时新手引导 overlay 盖住全屏，顶栏按钮根本点不到——
   //   实测评委第一次打开想点"演示导览"被挡住 30s 超时。
@@ -3522,7 +3549,7 @@ function startTour(){
     go.classList.remove('show');
     try{ localStorage.setItem('tx_guided','1'); }catch(e){}
   }
-  tourIdx=0;
+  tourIdx=0; tourVisible=[];
   document.getElementById('tourLayer').classList.add('show');
   document.getElementById('tourLayer').setAttribute('aria-hidden','false');
   renderTour();
