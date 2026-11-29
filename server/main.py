@@ -1668,8 +1668,13 @@ async def ladder_extensions(body: Dict):
                 r["items"] = _kept
             elif "dirs" in r:
                 r["dirs"] = _kept
-        _seen.extend(_new)
-        SESSION["ext_seen"] = _seen[-40:]
+        # ★ 2026-11-29 关键修复：要把**这次模型返回的所有标题**都记进 _seen，
+        #   而不只是"保留下来的"。否则当全部都被过滤时，_seen 不变 →
+        #   下次 prompt 一模一样 → 命中响应缓存 → 永远返回同一批，
+        #   表现为"延伸方向原地打转"（实测三轮标题完全相同）。
+        _all_titles = [(it.get("title") or "").strip() for it in _items]
+        _seen.extend([t for t in _new] + [t for t in _all_titles if t])
+        SESSION["ext_seen"] = list(dict.fromkeys(_seen))[-40:]
     except Exception:
         pass
     _out = {"ok": True, **r, "from_layer": layer, "to_layer": min(4, layer + 1)}
