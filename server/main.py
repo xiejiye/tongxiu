@@ -429,6 +429,35 @@ def _save_ritual(text: str):
         return
 
 
+# ★ 2026-11-29 赛道护栏：本项目报名「AI × 知识与探索」。
+#   三个人格是"三种读知乎的方式"，不是三种陪聊。
+#   鲜活可以有，但每一轮的落点必须回到「他收藏的内容 / 那个问题」上，
+#   否则评委看到的是陪伴产品，赛道判定会跑偏。
+_TRACK_GUARD = (
+    "【赛道护栏·必须守】你的身份是「帮他读懂知乎内容的人」，不是陪聊。"
+    "无论语气多亲近，每轮回复的落点都要落在**他收藏的那篇内容、或那个具体问题上**："
+    "可以提问、可以引原文、可以指出他的盲区；"
+    "不要只做情绪安抚，不要只交换心情，不要把对话停在「我懂你」上。"
+    "另外：如果你不确定他收藏里的具体篇名，就说「你收藏的那几篇」，**绝不编一个书名或标题**。"
+)
+
+
+def _turn_suffix(msgs):
+    """按对话轮次调整状态：新人热络、中段稳定、长聊收束。
+
+    为什么：一个角色连聊 12 轮还和第 1 轮一样热情，是最明显的"假"。
+    真人是会累、会收、会回到正题的。
+    """
+    n = sum(1 for m in (msgs or []) if m.get("role") == "user")
+    if n <= 2:
+        return ("【状态：刚认识】你还有耐心展开，可以多问一句、多给一个具体画面，"
+                "但别过热，不要夸张寒暄。")
+    if n <= 8:
+        return "【状态：聊开了】保持你原本的样子，不要重复开场白，也别每轮都换话题。"
+    return ("【状态：聊久了】收一点。句子更短，少追问，把话收在今天真正想说的那一句上；"
+            "累了就说累了，别硬撑热情。")
+
+
 def _apply_mode(msgs):
     """给 system 消息追加场景后缀（幂等）。"""
     if not msgs:
@@ -438,6 +467,25 @@ def _apply_mode(msgs):
         if m.get("role") == "user":
             last_user = m.get("content") or ""
             break
+    # 赛道护栏：所有模式都加，且只加一次
+    try:
+        for m in msgs:
+            if m.get("role") == "system" and "【赛道护栏" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + chr(10) + _TRACK_GUARD
+                break
+    except Exception:
+        pass
+
+    # 轮次状态对所有模式都生效（这是"人"的连续感，不是场景）
+    try:
+        _ts = _turn_suffix(msgs)
+        for m in msgs:
+            if m.get("role") == "system" and "【状态：" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + chr(10) + _ts
+                break
+    except Exception:
+        pass
+
     mode = _mode_of(last_user)
     if mode != "chitchat":
         return msgs
