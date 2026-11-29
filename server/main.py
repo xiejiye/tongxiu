@@ -3389,15 +3389,15 @@ async def _auto_sync_once():
     与上一版关键差异：**同步拉完再返回**，而不是发一个后台任务就
     回 source=demo——前者是真实首屏，后者是「刷新几次才有真数据」。
     
-    ★ 2026-11-29 三修：增加环境变量开关控制自动同步。
-    测试环境中每个全新会话都会触发自动同步，导致全新 cid 也拿到
-    "真实收藏"（实际是演示账号数据），触发 insight 预热，造成"串史"误判。
-    正式部署时设置 ZHIHU_AUTO_SYNC=1 启用；测试时不设置，避免污染。
+    ★ 2026-11-29 三修改回：不做额外开关。
+    上一版 agent 加了 ZHIHU_AUTO_SYNC 门卫——但「自动接入真实收藏」
+    正是本产品的承诺（用户核心投诉点），有 secret 就该接：
+    secret 在 → 接真实收藏；secret 不在（部署环境无凭据）→ 演示数据，
+    这才是产品行为。串史 bug 的真根因是 clientId/UUID 派生，与自动同步无关。
     """
-    # 必须明确启用自动同步
-    if not os.environ.get("ZHIHU_AUTO_SYNC"):
-        return
     
+    if not os.environ.get("ZHIHU_ACCESS_SECRET"):
+        return
     key = "auto_sync_ok"
     try:
         if SESSION.get(key):
