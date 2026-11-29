@@ -6782,7 +6782,14 @@ async function startFavFlow(meta){
     return;
   }
 
-  const srcLabel = favMode==='real' ? '你的知乎收藏夹（已授权）' : '你的收藏夹（演示数据）';
+  // ★ 2026-11-29：favMode==='real' 同时涵盖"本人账号读取"和"手动导入"，
+  //   一律写「已授权」就是撒谎（实测演示会话也显示"已授权"）。按真实来源分三态。
+  let _src = '';
+  try{ const _st = await api('/api/zhihu/favorites-status'); _src = (_st && _st.source) || ''; }catch(e){}
+  const srcLabel = favMode !== 'real'
+    ? '你的收藏夹（演示数据）'
+    : (_src === 'cli_self_account' ? '你的知乎收藏夹（本人账号读取）'
+       : (_src === 'import' ? '你导入的收藏' : '你的知乎收藏夹'));
   const b0 = await aiSay(srcLabel+'——<b class="hl-p">'+favs.length+' 篇「以后再看」</b>。挑一篇，我现在就带你读完：',700);
   renderFavList(favs, favMode, b0);
 }
