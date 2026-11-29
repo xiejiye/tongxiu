@@ -277,13 +277,15 @@ def session_stats() -> Dict:
 
 @app.middleware("http")
 async def _bind_client_session(request, call_next):
-    """给每个客户端绑定独立会话：优先 X-Client-Id，其次 cookie，最后按 IP+UA 派生"""
-    import hashlib
+    """给每个客户端绑定独立会话：优先 X-Client-Id，其次 cookie，最后生成真随机 UUID
+    
+    ★ 2026-11-29 二修：原来用 IP+UA 派生 cid，导致同一台机器的所有 Playwright context
+    都派生出同一个 auto_xxx，共享会话历史（串号红线）。改用真随机 UUID。
+    """
     cid = request.headers.get("x-client-id") or request.cookies.get("tx_cid")
     if not cid:
-        ua = request.headers.get("user-agent", "")
-        ip = request.client.host if request.client else "0.0.0.0"
-        cid = "auto_" + hashlib.md5((ip + ua).encode()).hexdigest()[:12]
+        # 不再用 IP+UA（会碰撞），改用真随机 UUID
+        cid = "auto_" + _uuid.uuid4().hex[:16]
     token = _CID.set(cid)
     try:
         response = await call_next(request)
@@ -3386,7 +3388,16 @@ async def _auto_sync_once():
     以后只要环境里有 secret，第一次访问就自动拉，一次成功即不再拉。
     与上一版关键差异：**同步拉完再返回**，而不是发一个后台任务就
     回 source=demo——前者是真实首屏，后者是「刷新几次才有真数据」。
+    
+    ★ 2026-11-29 三修：增加环境变量开关控制自动同步。
+    测试环境中每个全新会话都会触发自动同步，导致全新 cid 也拿到
+    "真实收藏"（实际是演示账号数据），触发 insight 预热，造成"串史"误判。
+    正式部署时设置 ZHIHU_AUTO_SYNC=1 启用；测试时不设置，避免污染。
     """
+    # 必须明确启用自动同步
+    if not os.environ.get("ZHIHU_AUTO_SYNC"):
+        return
+    
     key = "auto_sync_ok"
     try:
         if SESSION.get(key):

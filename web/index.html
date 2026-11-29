@@ -2503,10 +2503,15 @@ const now = ()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0
 // 每个浏览器一个稳定会话 id（多标签页/多人同时演示互不串数据）
 function clientId(){
   let cid = null;
-  try{ cid = localStorage.getItem('tx_cid');   // 2026-11-29：HTTP 头只能放 ASCII。中文 cid 会让 fetch 直接抛错，
-  // 而错误兜底会把它说成"网络断了"——排查时完全误导。
-  return String(v).replace(/[^A-Za-z0-9_-]/g, "");
-}catch(e){}
+  try{
+    cid = localStorage.getItem('tx_cid');
+    // 2026-11-29：HTTP 头只能放 ASCII。中文 cid 会让 fetch 直接抛错，
+    // 而错误兜底会把它说成"网络断了"——排查时完全误导。
+    // 2026-11-29 二修：变量名错误（v -> cid）导致 ReferenceError，localStorage 永远存不住
+    if(cid) {
+      cid = String(cid).replace(/[^A-Za-z0-9_-]/g, "");
+    }
+  }catch(e){}
   if(!cid){
     cid = 'c_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
     try{ localStorage.setItem('tx_cid', cid); }catch(e){}
@@ -7729,7 +7734,12 @@ async function restorePersonaFromServer(){
 try{ setTimeout(()=>{ restorePersonaFromServer(); }, 900); }catch(e){}
 
 // 画像条：启动即画，导入收藏后也会刷新
-try{ refreshProfileStrip(true); }catch(e){}
+// ★ 2026-11-29 二修：禁止页面加载时自动填充演示数据（allowSeed=false）
+//   原来 allowSeed=true 会在全新会话时自动调 /api/demo/seed，
+//   污染会话状态 → insight/ready 返回演示缓存 → 旧消息串到新会话。
+//   改为 false：页面加载时只读真实数据，不自动填充；
+//   用户明确点击「沉浸流」等功能时才按需填充（有明确提示）。
+try{ refreshProfileStrip(false); }catch(e){}
 
 // ★ 2026-11-29 · 赛道落地：把「你以为不相干的两篇其实是同一件事」提到第一屏。
 //   理由：官方初审「AI 场景价值」占 40%，而我们最值钱的动作（洞察链）
