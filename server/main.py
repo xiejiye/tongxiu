@@ -327,6 +327,14 @@ class HeavyAnswerReq(BaseModel):
     backend: str = "auto"
 
 
+def _clean_text(t):
+    """剔除孤立代理字符/替换符 —— 旧会话里被错误解码的标题会带这些。"""
+    if not isinstance(t, str):
+        return t
+    return "".join(ch for ch in t
+                   if not (0xD800 <= ord(ch) <= 0xDFFF) and ch != chr(0xFFFD))
+
+
 @app.get("/api/health")
 async def health():
     return {"ok": True, "persona": SESSION["persona"], "xp": SESSION["xp"],
@@ -3172,7 +3180,7 @@ async def persona_context():
             "title": (oldest.get("title") or "")[:70],
             "days_ago": oldest.get("days_ago"),
         } if oldest else None),
-        "samples": picks,
+        "samples": [_clean_text(x) for x in picks],
     }
 
 
