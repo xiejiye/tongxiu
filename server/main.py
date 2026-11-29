@@ -1,5 +1,16 @@
 # -*- coding: utf-8 -*-
 """修炼系统 · FastAPI 服务"""
+import os
+import sys
+
+# ★ 2026-11-29 部署必需：本模块用的是扁平导入（import engine / import budget），
+#   只有 cwd=server/ 时才成立。AI Works 很可能从包根目录执行
+#   `uvicorn server.main:app`，那样会 ModuleNotFoundError 起不来。
+#   把自身目录塞进 sys.path，两种启动方式都能跑。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
 import asyncio
 from typing import Dict, List, Optional
 

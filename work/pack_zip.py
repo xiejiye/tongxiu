@@ -25,7 +25,7 @@ OUT = os.path.join(OUT_DIR, "tongxiu-deploy.zip")
 
 # 只打这些（白名单比黑名单安全：不会因为忘记排除而泄露）
 INCLUDE_DIRS = ["server", "web"]
-INCLUDE_FILES = ["requirements.txt", "README.md"]
+INCLUDE_FILES = ["requirements.txt", "README.md", "Procfile"]
 
 # 目录内仍需排除
 EXCLUDE_DIR_NAMES = {"__pycache__", "data", ".pytest_cache", "node_modules"}
