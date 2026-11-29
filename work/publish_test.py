@@ -32,7 +32,13 @@ def post(p, b=None):
 
 post("/api/demo/seed")
 t0 = time.time()
-d = post("/api/publish-draft")
+# 2026-11-29：产品加了"没写过理解就不生成"的诚实拦截（正确行为）。
+# 这里模拟一个真的读过、写下过一句话的用户。
+d = post("/api/publish-draft", {
+    "understanding": "费曼法不是技巧，是逼你把话说到别人能复述；讲不清说明边界没摸到。",
+    "blind_spot": "以前以为讲不出来是记性差",
+    "quote": "如果你不能简单地解释一件事，说明你还没有真正理解它。",
+})
 dt = time.time() - t0
 draft = (d.get("draft") or "").strip()
 

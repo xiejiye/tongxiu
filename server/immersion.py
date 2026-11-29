@@ -251,7 +251,8 @@ def build_stream(session: Dict) -> List[Dict]:
         #   —— 那会让用户以为收藏没清掉。明确告诉他下面讲的是读过的东西。
         _body = (f"你现在没有收藏夹。下面这 {len(learned)} 屏，"
                  + "讲的是你之前读过的东西。" if learned else
-                 "收藏夹里有 " + str(total) + " 篇在等你。不是列表，是你自己的认知剖面。")
+                 "你的知乎收藏夹里有 " + str(total)
+                 + " 篇在等你。不是列表，是你自己的认知剖面。")
     cards.append({
         "kind": "opening",
         "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
