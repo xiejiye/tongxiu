@@ -7596,11 +7596,11 @@ function foldSideSecondary(){
     const btn = document.createElement('button');
     btn.className = 'side-more-t';
     btn.type = 'button';
-    btn.textContent = '更多工具（技能树 · 知识图谱 · 记忆曲线）  ⌄';
+    btn.textContent = '更多工具（升级礼物 · 知识图谱 · 轨迹 · 记忆曲线）  ⌄';
     btn.onclick = ()=>{
       const open = more.style.display !== 'none';
       more.style.display = open ? 'none' : '';
-      btn.textContent = (open ? '更多工具（技能树 · 知识图谱 · 记忆曲线）  ⌄'
+      btn.textContent = (open ? '更多工具（升级礼物 · 知识图谱 · 轨迹 · 记忆曲线）  ⌄'
                              : '收起更多工具  ⌃');
     };
     more.parentNode.insertBefore(btn, more);
@@ -7637,9 +7637,61 @@ function surfaceKeyEntries(){
     var imm = document.querySelector('.imm-entry');
     if (imm && imm.parentNode === side) side.insertBefore(sec, imm.nextSibling);
     else side.appendChild(sec);
+
+    // ★ 2026-11-29 按你的意见：技能树 / 技能卡 是出彩创新点，提到可见区。
+    //   放在「可分享 / 可回溯」之后；升级礼物则收进「更多工具」。
+    try{
+      var _secs = [].slice.call(document.querySelectorAll('.side .side-sec'));
+      function _pick(nm){
+        for (var i=0;i<_secs.length;i++){
+          var h=_secs[i].querySelector('h2,h3');
+          if (h && h.innerText.trim().indexOf(nm) === 0) return _secs[i];
+        }
+        return null;
+      }
+      var _tree=_pick('技能树'), _card=_pick('技能卡'), _gift=_pick('升级礼物');
+      var _more=document.querySelector('.side-more');
+      // 放在可见区最后（「更多工具」按钮之前），保持「读懂 → 沉淀」的顺序
+      var _btn=document.querySelector('.side-more-t');
+      var _at=_btn ? _btn : (document.querySelector('.side-more') || null);
+      if(_tree){ side.insertBefore(_tree, _at); }
+      if(_card){ side.insertBefore(_card, _at); }
+      if(_gift && _more){ _more.insertBefore(_gift, _more.firstChild); }
+    }catch(e){}
   }catch(e){}
 }
 try{ surfaceKeyEntries(); }catch(e){}
+
+// ★ 2026-11-29 按你的意见重排侧栏：
+//   升级礼物 → 收进「更多工具」；技能树 / 技能卡 → 提到可见区（这两个是出彩的创新点）。
+function reprioritizeSide(){
+  try{
+    var side = document.querySelector('.side');
+    if(!side) return;
+    var secs = [].slice.call(side.querySelectorAll(':scope > .side-sec'));
+    function pick(name){
+      for (var i=0;i<secs.length;i++){
+        var h = secs[i].querySelector('h2,h3');
+        var t = h ? h.innerText.trim() : '';
+        if (t.indexOf(name) === 0) return secs[i];
+      }
+      return null;
+    }
+    var more = side.querySelector('.side-more');
+    var gift = pick('升级礼物');
+    var tree = pick('技能树');
+    var card = pick('技能卡');
+    if (more && gift && gift.parentNode !== more) more.insertBefore(gift, more.firstChild);
+    var after = document.getElementById('keyEntries');
+    var at = after ? after.nextSibling : null;
+    if (tree && tree.parentNode !== side) side.insertBefore(tree, at);
+    if (card && card.parentNode !== side){
+      side.insertBefore(card, tree ? tree.nextSibling : at);
+    }
+  }catch(e){}
+}
+try{ reprioritizeSide(); }catch(e){}
+
 
 // ★ 埋点：只记动作，不记内容
 window.track = function(name){
