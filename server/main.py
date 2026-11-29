@@ -675,6 +675,17 @@ async def chat(req: ChatReq):
                     "——这一步，你凭什么觉得它对？",
                     "——反过来问一句：要是它不成立呢？",
                 ])
+            elif ("月见" in _sys_all or "恋人" in _sys_all) and not _cited_now:
+                # ★ 2026-11-29 压测发现：恋人 100 轮里有 46 轮回复**完全不出现"我"**，
+                #   只剩讲解和提问，关系锚定丢了 —— 那就和先生没区别了。
+                #   这里做兜底：缺"我"就补一句只属于她的收尾。
+                if "我" not in _full:
+                    import random as _rnd2
+                    yield _rnd2.choice([
+                        "我也在等你把这段讲给我听。",
+                        "这句我记下了，回头我陪你再看一遍。",
+                        "我在，慢慢说。",
+                    ])
             elif ("同桌" in _sys_all or "阿修" in _sys_all) and not _cited_now:
                 _self = ("我也", "咱", "我这", "我刚", "我这儿", "我上次", "我昨天")
                 if not any(k in _full for k in _self):
