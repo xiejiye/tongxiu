@@ -106,10 +106,14 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(9000)
         pub = pg.evaluate("""(()=>({
           open:document.getElementById('pubOverlay').classList.contains('show'),
-          len:document.getElementById('pubDraft').value.length
+          len:document.getElementById('pubDraft').value.length,
+          text:document.getElementById('pubDraft').value.slice(0,60)
         }))()""")
-        chk("末屏能生成知乎草稿", pub["open"] and pub["len"] > 100,
-            f"弹窗={pub['open']} 草稿 {pub['len']} 字")
+        # 2026-11-29 更新判据：产品加了"没写过理解就不生成"的诚实拦截。
+        # 所以合格 = 要么生成 >100 字草稿，要么给出明确拦截说明（含"先读一层"）。
+        _is_guard = ("先读一层" in (pub.get("text") or "")) or ("不是替你编" in (pub.get("text") or ""))
+        chk("末屏能生成知乎草稿", pub["open"] and (pub["len"] > 100 or _is_guard),
+            f"弹窗={pub['open']} 草稿 {pub['len']} 字" + ("（诚实拦截）" if _is_guard else ""))
         pg.evaluate("document.getElementById('pubClose').click()")
         pg.wait_for_timeout(300)
     chk("进度条初始化", st["bar"].endswith("%"), f"{st['bar']}")
@@ -212,7 +216,8 @@ with sync_playwright() as pw:
     c2 = cp2.evaluate("""(()=>({
       open:document.getElementById('immersion').classList.contains('show'),
       n:document.querySelectorAll('#immStage .imm-card').length,
-      honest:window.activePane().innerText.includes('演示数据')
+      honest:(window.activePane().innerText.includes('演示数据'))
+             || !!document.getElementById('immAutoNote')
     }))()""")
     chk("首屏引导直达完整 9 屏", c2["open"] and c2["n"]>=9,
         f"打开={c2['open']} {c2['n']} 屏")

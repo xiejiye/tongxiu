@@ -848,6 +848,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .route-pick:hover{background:color-mix(in srgb,var(--amber) 5%,transparent)}
 .route-pick b{font-size:13px;min-width:34px}
 .route-pick span{font-size:12.5px;color:var(--dim)}
+/* 2026-11-29：自动填演示数据时的说明条 */
+.imm-auto-note{font-size:12px;color:var(--dim);background:color-mix(in srgb,var(--amber) 8%,transparent);
+  border-left:2px solid color-mix(in srgb,var(--amber) 45%,transparent);padding:7px 10px;margin:0 0 10px}
 /* 认知画像条 —— 编辑式排版：大号衬线数字 + 发丝分隔线，靠对比而不靠装饰 */
 .profile-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;padding:2px 24px 12px;
   flex-shrink:0;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -5026,10 +5029,36 @@ async function openImmersion(autofill) {
         if (typeof restoreFromServer === 'function') { try { await restoreFromServer(); } catch(e){} }
         d = await api('/api/immersion');
         cards = d.cards || [];
+        // ★ 2026-11-29：自动填了演示数据就必须说出来。
+        //   悄悄替换成演示数据 = 让人以为在看自己的东西。
+        try{
+          const _h = document.getElementById('immAutoNote');
+          if(_h) _h.remove();
+          const _n = document.createElement('div');
+          _n.id = 'immAutoNote';
+          _n.className = 'imm-auto-note';
+          _n.textContent = '这一屏用的是演示数据（你还没有导入自己的收藏）。';
+          const _st = document.getElementById('immStage');
+          if(_st && _st.parentNode) _st.parentNode.insertBefore(_n, _st);
+        }catch(e){}
       } catch (e) {}
     }
     IMM = cards;
     renderImmersion();
+    // ★ 说明条要在沉浸层内部，并且在每次渲染之后补 ——
+    //   放在外面会被重新渲染冲掉（实测第一个版本就是这样，等于没标）。
+    try{
+      if(_cold && autofill !== false){
+        const st = document.getElementById('immStage');
+        if(st && !document.getElementById('immAutoNote')){
+          const n = document.createElement('div');
+          n.id = 'immAutoNote';
+          n.className = 'imm-auto-note';
+          n.textContent = '这一屏用的是演示数据（你还没有导入自己的收藏）。';
+          st.insertBefore(n, st.firstChild);
+        }
+      }
+    }catch(e){}
   } catch (e) {
     document.getElementById('immStage').innerHTML =
       '<div class="imm-card active"><div class="it">沉浸阅读暂时读不到</div>' +
