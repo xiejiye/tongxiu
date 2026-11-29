@@ -4596,6 +4596,12 @@ async function showPublish() {
         quote: window.MY_QUOTE || '',
       }
     });
+    if(d && d.ok === false){
+      // 没有原料就不生产：把原因直接写在草稿框里，而不是给一篇编的
+      const NL = String.fromCharCode(10);
+      ta.value = (d.error || '还缺一点东西') + (d.hint ? NL + NL + d.hint : '');
+      return;
+    }
     ta.value = d.draft || '';
   } catch (e) {
     ta.value = '生成失败：' + (e.message || e) + '\\n请稍后再试。';

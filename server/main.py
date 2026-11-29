@@ -557,6 +557,14 @@ async def publish_draft(body: Dict):
     blind_spot = (body.get("blind_spot") or "").strip()
     quote = (body.get("quote") or "").strip()
 
+    # ★ 2026-11-29 修：什么都没学时也会生成 608 字"我的亲身经历"，
+    #   里面有"有次同事问我…"这种凭空细节。署用户的名发出去就是编造，
+    #   官方规则明确要求原创、不得编造。没有原料就不生产。
+    if not my_understanding and not blind_spot:
+        return {"ok": False, "need": "understanding",
+                "error": "先读一层、写下你自己的一句话，我再帮你写成回答。",
+                "hint": "不是替你编一篇，是把你真说过的话写成能发出去的样子。"}
+
     prompt = f"""你在帮一个知乎用户把「刚学会的东西」写成一篇能发到知乎的回答。
 
 【原文】《{a.title}》
