@@ -33,7 +33,12 @@ with sync_playwright() as pw:
     for rnd in range(6):
         # 层数只有 1..4，原来写 2+rnd 会请求第 5、6、7 层 → 前端拿不到延伸
         pg.evaluate(f"openExtensions({1 + rnd % 4})")
-        pg.wait_for_timeout(2500)
+        # 2026-11-29：只等 2.5s 会在渲染完成前读到上一轮的卡片 →
+        # 三轮标题相同，误判成"延伸方向不更新"。改为等占位文案消失。
+        for _w in range(20):
+            pg.wait_for_timeout(600)
+            if pg.locator('#depthBody .ext-card').count() > 0:
+                break
         cards=pg.locator("#depthBody .ext-card")
         n=cards.count()
         chk(f"第{rnd+1}轮延伸有方向", n>=2, f"{n} 个延伸方向")
