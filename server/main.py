@@ -33,6 +33,53 @@ import zhihu_auth
 
 app = FastAPI(title="修炼系统", version="0.1.0")
 
+# ★ 2026-11-29 审查后补：以前报错直接白屏。
+#   现在：API 返回结构化 JSON；页面请求返回一句人话 + 回去的入口。
+from fastapi.requests import Request as _Req
+from fastapi.responses import JSONResponse as _JSON, HTMLResponse as _HTML
+
+
+@app.exception_handler(404)
+async def _nf(request: _Req, exc):
+    if request.url.path.startswith("/api"):
+        return _JSON({"ok": False, "error": "没有这个接口",
+                      "path": request.url.path}, status_code=404)
+    return _HTML("<meta charset='utf-8'><div style='font:16px/1.8 system-ui;"
+                 "max-width:520px;margin:15vh auto;color:#2b2b2b'>"
+                 "<h2 style='margin:0 0 8px'>这个地址没有东西</h2>"
+                 "<p style='color:#666'>可能是链接过期，或者你手输错了一个字。</p>"
+                 "<p><a href='/' style='color:#8a5a2b'>回到首页</a></p></div>",
+                 status_code=404)
+
+
+@app.exception_handler(500)
+async def _err(request: _Req, exc):
+    if request.url.path.startswith("/api"):
+        return _JSON({"ok": False, "error": "服务出错了，请重试",
+                      "path": request.url.path}, status_code=500)
+    return _HTML("<meta charset='utf-8'><div style='font:16px/1.8 system-ui;"
+                 "max-width:520px;margin:15vh auto;color:#2b2b2b'>"
+                 "<h2 style='margin:0 0 8px'>我这边出了点问题</h2>"
+                 "<p style='color:#666'>不是你操作错了。刷新一次通常就好。</p>"
+                 "<p><a href='/' style='color:#8a5a2b'>回到首页</a></p></div>",
+                 status_code=500)
+
+
+@app.middleware("http")
+async def _cache_headers(request: _Req, call_next):
+    """静态资源加缓存：首页 395KB 每次全量下载太浪费。"""
+    resp = await call_next(request)
+    p = request.url.path
+    if not p.startswith("/api") and p != "/":
+        if p.endswith((".js", ".css")):
+            resp.headers["Cache-Control"] = "public, max-age=300"
+        elif p.endswith((".png", ".jpg", ".webp", ".svg", ".woff2")):
+            resp.headers["Cache-Control"] = "public, max-age=86400"
+    if p == "/":
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
