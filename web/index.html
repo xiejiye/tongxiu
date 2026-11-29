@@ -3051,7 +3051,16 @@ function renderLvDesc(remain){
     d.innerHTML = '再点亮 <b style="color:var(--amber)" id="xpRemain">' + remain
                 + '</b> 经验，解锁「请先生讲一篇新文」';
   }else{
-    d.innerHTML = '已经攒够了 —— 点这里解锁「请先生讲一篇新文」';
+    d.innerHTML = '已经攒够了 —— <a href="javascript:void(0)" id="lvGo" '
+      + 'style="color:#8a5a2b;text-decoration:underline">点这里解锁</a>「请先生讲一篇新文」';
+    var _g = document.getElementById('lvGo');
+    if (_g) _g.onclick = function () {
+      try { showGifts(); } catch (e) {
+        var sec = [...document.querySelectorAll('.side-sec')]
+          .find(function (x) { return x.innerText.indexOf('升级礼物') >= 0; });
+        if (sec) sec.scrollIntoView({ block: 'center' });
+      }
+    };
   }
 }
 function updateXP(gain){
@@ -7462,7 +7471,7 @@ function foldSideSecondary(){
       const open = more.style.display !== 'none';
       more.style.display = open ? 'none' : '';
       btn.textContent = (open ? '更多工具（技能树 · 知识图谱 · 记忆曲线）  ⌄'
-                             : '收起  ⌃');
+                             : '收起更多工具  ⌃');
     };
     more.parentNode.insertBefore(btn, more);
   }catch(e){}
