@@ -14,6 +14,8 @@ import re
 from typing import Dict, List
 
 _REF = re.compile("《([^》]{2,60})》")
+# 2026-11-29：兼容 [标题] 点名（用户不一定会用书名号）
+_REF2 = re.compile(r"[\[【]([^\]】]{2,60})[\]】]")
 NL = chr(10)
 
 
@@ -40,6 +42,16 @@ def inject(msgs: List[Dict], session) -> List[Dict]:
                 break
         titles = _REF.findall(last)
         if not titles:
+            # ★ 2026-11-29：用户不一定用书名号点名——可能写 [标题] 或直接报标题。
+            #   补两级：方括号、以及收藏清单里任一标题在消息中的子串命中。
+            titles = _REF2.findall(last)
+            if not titles:
+                _favs = session.get("real_favorites") or []
+                for _f in _favs:
+                    _t = (_f.get("title") or "").strip()
+                    if _t and len(_t) >= 8 and _t in last:
+                        titles = [_t]
+                        break
             # ★ 2026-11-29：他说「你先讲讲这篇文章讲了什么」时，当轮没有《》。
             #   回看最近几轮用户消息里的篇名，沿用最近一次提到的那篇。
             for m in reversed(msgs or []):
