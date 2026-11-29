@@ -3039,6 +3039,16 @@ function loadState(){
   }catch(e){ return null; }
 }
 
+function renderLvDesc(remain){
+  var d = document.getElementById('lvDesc');
+  if(!d) return;
+  if(remain > 0){
+    d.innerHTML = '再点亮 <b style="color:var(--amber)" id="xpRemain">' + remain
+                + '</b> 经验，解锁「请先生讲一篇新文」';
+  }else{
+    d.innerHTML = '已经攒够了 —— 点这里解锁「请先生讲一篇新文」';
+  }
+}
 function updateXP(gain){
   if(gain>0){
     xp+=gain;
@@ -3824,8 +3834,7 @@ async function restoreFromServer(){
   if(_t0) _t0.textContent = level;
   const _arc0 = document.getElementById('lvArc');
   if(_arc0) _arc0.style.strokeDashoffset = 176 - (Math.min(160, xp) / 160 * 176);
-  const _rem0 = document.getElementById('xpRemain');
-  if(_rem0) _rem0.textContent = Math.max(0, 160 - xp);
+  try{ renderLvDesc(Math.max(0, 160 - xp)); }catch(e){}
 
   if(!(d.cards||[]).length) return;
   try{ updateXP(0); }catch(e){}
@@ -6355,6 +6364,7 @@ async function main(){
     if(tierEl) tierEl.textContent=level;
     const remain=Math.max(0,160-xp);
     $('#xpRemain').textContent=remain;
+    renderLvDesc(remain);
   }
   // 侧栏 & 移动页初始化
   renderTrees();
