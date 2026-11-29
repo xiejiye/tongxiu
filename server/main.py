@@ -2745,7 +2745,23 @@ async def breakdown(body: Dict):
 输出 JSON：{{"background":"...","stances":[{{"name":"立场名","summary":"一句话","source":"来源站点"}}],"question":"选择立场的问题"}}
 """
     try:
-        text = await budget.call([{"role": "user", "content": prompt}], task="breakdown", requested=body.get("backend", "auto"))
+        # ★ 2026-11-29：热榜拆解优先走**知乎官方直答**。
+        #   理由：拆解的就是知乎内容，官方模型对社区语境的把握更准，
+        #   而且"用了知乎自己的模型"是契合度证据。
+        #   但直答走开发者配额 —— 每会话限 3 次，超了静默回落到免费链。
+        text = ""
+        _used = int(SESSION.get("zhida_used", 0))
+        if _used < 3:
+            try:
+                from models import chat_once as _co2
+                text = await _co2([{"role": "user", "content": prompt}],
+                                  model="zhida-thinking-1p5") or ""
+                if text:
+                    SESSION["zhida_used"] = _used + 1
+            except Exception:
+                text = ""
+        if not text:
+            text = await budget.call([{"role": "user", "content": prompt}], task="breakdown", requested=body.get("backend", "auto"))
         import re as _re, json as _j
         st, en = text.find("{"), text.rfind("}")
         breakdown = _j.loads(text[st:en+1]) if st != -1 and en > st else None
