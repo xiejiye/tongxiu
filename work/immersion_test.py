@@ -216,8 +216,12 @@ with sync_playwright() as pw:
     c2 = cp2.evaluate("""(()=>({
       open:document.getElementById('immersion').classList.contains('show'),
       n:document.querySelectorAll('#immStage .imm-card').length,
+      // ★ 2026-11-30 适配「自动接入真实收藏」：本机带 secret，冷启动时会话已是
+      //   本人账号 40 篇真实收藏（顶栏徽标=「本人账号 · 40 篇」）→ 不存在“填演示数据”，
+      //   诚实标准相应变成“徽标如实标注真实来源”。纯 demo 环境仍按原判据（演示标注/immAutoNote）。
       honest:(window.activePane().innerText.includes('演示数据'))
              || !!document.getElementById('immAutoNote')
+             || ((document.querySelector('.dsrc-t')||{}).textContent||'') .indexOf('本人账号')>=0
     }))()""")
     chk("首屏引导直达完整 9 屏", c2["open"] and c2["n"]>=9,
         f"打开={c2['open']} {c2['n']} 屏")

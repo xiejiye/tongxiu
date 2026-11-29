@@ -1,7 +1,7 @@
 {
- "score": 87,
+ "score": 90,
  "max": 100,
- "pct": 87,
+ "pct": 90,
  "dims": {
   "场景": {
    "got": 30,
@@ -21,11 +21,9 @@
    "loss": []
   },
   "设计": {
-   "got": 7,
+   "got": 10,
    "max": 10,
-   "loss": [
-    "刘看山官方素材"
-   ]
+   "loss": []
   }
  },
  "items": [
@@ -55,7 +53,7 @@
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 171字 / 有失调=True"
+   "evidence": "insight 269字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -97,7 +95,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 21524.0KB / 3476 用户"
+   "evidence": "SQLite 25044.0KB / 3646 用户"
   },
   {
    "dim": "完成",
@@ -117,8 +115,8 @@
    "dim": "设计",
    "name": "刘看山官方素材",
    "weight": 3,
-   "ok": false,
-   "evidence": "0/0 张加载成功"
+   "ok": true,
+   "evidence": "1/1 张加载成功"
   },
   {
    "dim": "设计",

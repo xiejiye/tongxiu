@@ -3405,7 +3405,10 @@ async def _auto_sync_once():
         # 已经有人工导入 / OAuth / 本人账号数据时，自动同步不得覆盖。
         # 只有「空会话」或「演示数据占位」才需要自动接真实收藏。
         if SESSION.get("fav_from_user") or SESSION.get("fav_source") in (
-                "import", "cli_self_account", "oauth"):
+                "import", "cli_self_account", "oauth", "demo"):
+            # ★ 2026-11-30：demo 也算「已有状态」：用户/演示主动切了演示 profile
+            #   （沉浸流切换 study↔market），自动同步不得把它顶回真实收藏，
+            #   否则「同一产品、两个收藏夹、两种剖面」的演示动作失效。
             SESSION[key] = True
             return
         SESSION[key] = True   # 同一会话只试一次，避免每次状态查询都去打扰 CLI

@@ -52,6 +52,14 @@ with sync_playwright() as pw:
     pg=br.new_page(viewport={"width":1440,"height":900})
     cid=f"uitest-{int(time.time())}"
     pg.add_init_script(f"localStorage.setItem('tx_guided','1'); localStorage.setItem('tx_cid','{cid}');")
+    # ★ 2026-11-30：预置演示数据必须发生在 goto 之前。
+    #   带 secret 的本机会在页面加载的 favorites-status 里自动接入真实收藏
+    #   并把 fav_from_user 置真 —— 之后 demo/seed 会被保护逻辑跳过，
+    #   切换按钮就成了空动作。先种好 demo（fav_source=demo 已受保护，
+    #   自动同步不会覆盖），页面才能演示 study→market 切换。
+    import httpx as _httpx
+    _httpx.post(BASE+"/api/demo/seed",
+                headers={"X-Client-Id": cid}, json={}, timeout=60)
     pg.goto(BASE+"/"); pg.wait_for_timeout(11000)
     pg.evaluate(f"""fetch('/api/demo/seed',{{method:'POST',
       headers:{{'Content-Type':'application/json','X-Client-Id':'{cid}'}},body:'{{}}'}})""")
