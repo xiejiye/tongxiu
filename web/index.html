@@ -7227,9 +7227,14 @@ async function send(){
           // 接口返回 { ok, recommendations:[{topic,title,reason,kind}] }
           const first = (nx && (nx.recommendations || [])[0]) || null;
           const t = (first && (first.title || first.topic)) || '';
-          const why = (first && first.reason) || '';
+          // ★ 2026-11-29：优先显示「因为你选过更宽/更深/更实」的理由（nx.why），
+          //   这才是这一篇为什么是它。旧的 first.reason 是内容层面的理由，作兜底。
+          const why = (nx && nx.why) || (first && first.reason) || '';
+          const _lead = (nx && nx.biased_by)
+            ? '按你选的路，下一篇我这么定：'
+            : '而且你收藏里还有一篇，跟刚这篇是同一件事。';
           if (t) {
-            await aiSay(`<b>而且你收藏里还有一篇，跟刚这篇是同一件事。</b><br>`
+            await aiSay(`<b>${_lead}</b><br>`
               + `<span style="color:var(--dim)">《${esc(String(t).slice(0, 34))}》`
               + `${why ? ' — ' + esc(String(why).slice(0, 40)) : ''}</span><br>`
               + `<span style="font-size:12.5px;color:var(--p1)">三分钟，我接着讲。</span>`, 500);
