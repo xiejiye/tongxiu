@@ -6095,16 +6095,22 @@ async function clearImport(){
 async function refreshDataSourceBadge(){
   const el_=document.getElementById('dataSrc');
   if(!el_) return;
-  let mode='mock', cnt=0, oauth=false;
+  let mode='mock', cnt=0, oauth=false, src='';
   try{
     const st=await api('/api/zhihu/favorites-status');
-    mode=st.mode||'mock'; cnt=st.count||0; oauth=!!st.oauth_ready;
+    mode=st.mode||'mock'; cnt=st.count||0; oauth=!!st.oauth_ready; src=st.source||'';
   }catch(e){}
   const t=el_.querySelector('.dsrc-t');
   // ★ 2026-11-29 修「UI 撒谎」：mode==='real' 同时涵盖了「OAuth 授权」和「手动导入」，
   //   之前一律显示「知乎已授权」。评委点进去发现并没有授权 —— 信任当场崩。
   //   三态分开：真授权 / 已导入 / 演示数据。
-  if(mode==='real' && cnt>0 && oauth){
+  if(mode==='real' && cnt>0 && src==='cli_self_account'){
+    // 本人账号接入（Access Secret）——不是 OAuth，但确实是真数据
+    el_.classList.add('real');
+    if(t) t.textContent='本人账号 · '+cnt+' 篇';
+    el_.title='通过 Access Secret 直接读取你知乎账号的收藏（'+cnt+' 篇）。'
+             +'这不是访客授权，只对你自己这个账号有效。';
+  }else if(mode==='real' && cnt>0 && oauth){
     el_.classList.add('real');
     if(t) t.textContent='知乎已授权 · '+cnt+' 篇';
     el_.title='已通过知乎 OAuth 接入你的真实收藏夹（'+cnt+' 篇）';

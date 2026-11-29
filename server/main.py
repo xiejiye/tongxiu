@@ -2699,6 +2699,7 @@ async def zhihu_favorites_status():
         "oauth_ready": zhihu_auth.oauth_configured(),
         "mode": "real" if real else "mock",
         "count": len(real),
+        "source": SESSION.get("fav_source") or ("import" if real else "demo"),
         "user": SESSION.get("real_user"),
     }
 

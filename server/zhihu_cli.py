@@ -72,7 +72,19 @@ def _run(args: List[str], timeout: int = 40) -> Dict[str, Any]:
 
 def auth_status() -> Dict[str, Any]:
     """鉴权状态——不暴露 secret 本身，只说配了没有。"""
-    r = _run(["status"])
+    # ★ 2026-11-29：`zhihu-cli status` 需要 --skill-version/--min-cli-version 两个必填参数，
+    #   不带就返回 INVALID_ARGUMENT —— 于是能力面板把"已配置"误报成"未配置"。
+    #   改用真实探测：能不能读到自己的一条收藏夹。
+    if os.environ.get("ZHIHU_ACCESS_SECRET"):
+        return {"ok": True, "cli_installed": True, "auth_configured": True,
+                "source": "env", "next_action": ""}
+    r = _run(["me", "favorites", "lists", "--limit", "1"], timeout=30)
+    if r.get("ok"):
+        return {"ok": True, "cli_installed": True, "auth_configured": True,
+                "source": "credential_store", "next_action": ""}
+    return {"ok": True, "cli_installed": True, "auth_configured": False,
+            "source": "none", "error": r.get("error"), "next_action": "zhihu-cli init"}
+    _unused = _run(["status"])
     if not r["ok"]:
         return {"ok": False, "error": r["error"]}
     d = r["data"]
@@ -86,12 +98,28 @@ def auth_status() -> Dict[str, Any]:
     }
 
 
+def _items_of(payload: Dict) -> List[Dict]:
+    """CLI 返回 {Code, Message, Data:{Items:[...]}}；兼容多个层级写法。"""
+    for k in ("Data", "data"):
+        v = payload.get(k)
+        if isinstance(v, dict):
+            for kk in ("Items", "items"):
+                if isinstance(v.get(kk), list):
+                    return v[kk]
+    for kk in ("Items", "items"):
+        if isinstance(payload.get(kk), list):
+            return payload[kk]
+    return []
+
+
 def _norm_item(it: Dict) -> Dict[str, Any]:
     """把 CLI 的收藏条目洗成项目内部统一字段。"""
     title = (it.get("Title") or it.get("title") or "").strip()
     url = (it.get("Url") or it.get("url") or "").strip()
     # 兼容多种时间字段名
-    created = it.get("Created") or it.get("created") or it.get("CreatedTime") or 0
+    # ★ 收藏时间优先：FavTime 才是"他什么时候收的"，CreatedAt 是发布时间
+    created = (it.get("FavTime") or it.get("fav_time")
+               or it.get("CreatedAt") or it.get("Created") or 0)
     days = it.get("days_ago")
     if days is None and isinstance(created, (int, float)) and created > 1_000_000_000:
         import time as _t
@@ -101,7 +129,7 @@ def _norm_item(it: Dict) -> Dict[str, Any]:
         "title": title,
         "url": url,
         "type": ctype,
-        "excerpt": (it.get("Excerpt") or it.get("excerpt") or "")[:200],
+        "excerpt": (it.get("Summary") or it.get("Excerpt") or it.get("excerpt") or "")[:200],
         "days_ago": int(days or 0),
         "read_pct": 0,
     }
@@ -118,10 +146,7 @@ def recent_favorites(limit: int = 20) -> Dict[str, Any]:
         return {"ok": False, "error": r["error"], "code": r.get("code"),
                 "action_url": r.get("action_url"),
                 "hint": "需要先配置 Access Secret：zhihu-cli init"}
-    raw = r["data"]
-    items = raw.get("Items") or raw.get("items") or raw.get("Data") or []
-    if isinstance(items, dict):
-        items = items.get("Items") or []
+    items = _items_of(r["data"])
     clean = [_norm_item(x) for x in items if isinstance(x, dict)]
     clean = [x for x in clean if x["title"] and x["url"]]
     return {"ok": True, "count": len(clean), "items": clean,
@@ -133,8 +158,7 @@ def favlists(limit: int = 20) -> Dict[str, Any]:
     r = _run(["me", "favorites", "lists", "--limit", str(limit)], timeout=60)
     if not r["ok"]:
         return {"ok": False, "error": r["error"]}
-    raw = r["data"]
-    items = raw.get("Items") or raw.get("items") or []
+    items = _items_of(r["data"])
     out = [{"title": x.get("Title") or x.get("title") or "",
             "url_token": x.get("UrlToken") or x.get("url_token") or 0,
             "count": x.get("Count") or x.get("count") or 0}
