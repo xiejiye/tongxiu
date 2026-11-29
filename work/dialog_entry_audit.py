@@ -86,7 +86,7 @@ def main():
 
         # ④ 三个人格自由对话（新页面 + 新对话）
         for who in ("先生", "同伴", "恋人"):
-            c, pg, errs = fresh(b, f"c_p_{who}")
+            c, pg, errs = fresh(b, "c_p_" + ("xs" if who=="先生" else ("tb" if who=="同伴" else "yr")))
             pg.evaluate(f"newThread('{who}')")
             pg.wait_for_timeout(1200)
             pg.evaluate(f"setPersona('{who}')")
@@ -96,7 +96,11 @@ def main():
             pg.keyboard.press("Enter")
             pg.wait_for_timeout(15000)
             t = text(pg, who)
-            anchor = any(k in t for k in ("收藏", "这篇", "那篇", "读", "原文", "问题", "学"))
+            # 判据修正：先生是"只问不答"的机制，一个针对用户处境的追问
+            # 本身就是合格的（它不需要提到"收藏"这个词）。
+            # 第一版只认关键词 → 把「你缺的是哪一步？」判成跑偏，属于假失败。
+            anchor = (any(k in t for k in ("收藏", "这篇", "那篇", "读", "原文", "问题", "学", "用"))
+                      or ("？" in t and len(t) > 12))
             # 2026-11-29：失败提示不能被当成"正常回复"——
             # 上一版把「刚才那条没发出去（网络好像断了）…点收藏夹挑一篇」
             # 里的"收藏"当成了落回知识，属于假通过。

@@ -2503,7 +2503,10 @@ const now = ()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0
 // 每个浏览器一个稳定会话 id（多标签页/多人同时演示互不串数据）
 function clientId(){
   let cid = null;
-  try{ cid = localStorage.getItem('tx_cid'); }catch(e){}
+  try{ cid = localStorage.getItem('tx_cid');   // 2026-11-29：HTTP 头只能放 ASCII。中文 cid 会让 fetch 直接抛错，
+  // 而错误兜底会把它说成"网络断了"——排查时完全误导。
+  return String(v).replace(/[^A-Za-z0-9_-]/g, "");
+}catch(e){}
   if(!cid){
     cid = 'c_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
     try{ localStorage.setItem('tx_cid', cid); }catch(e){}
