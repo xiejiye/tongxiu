@@ -105,6 +105,35 @@
     graph2: function () { return MOCK.graph(); }
   };
 
+  // ★ 2026-11-29：插图换成**真截图**（我作为用户把功能真跑了一遍截下来的），
+  //   不再用示意图。脚本生成的 SVG 留在下面作兜底（图片加载失败时用）。
+  var IMGS = {
+    persona: {src: 'guide/1-persona.png', alt: '顶部三个人格切换', cap: '点这里切换：先生 / 同伴 / 恋人'},
+    swipe:   {src: 'guide/2-immersion.png', alt: '沉浸式回顾的一屏', cap: '一张卡一屏，底部是计数'},
+    graph:   {src: 'guide/6-starmap.png', alt: '认知星图', cap: '技能连成结构，枢纽被标出来'},
+    ladder:  {src: 'guide/3-ladder.png', alt: '认知阶梯的一层', cap: '每层：层名 + 这句话 + 原文引用'},
+    chat:    {src: 'guide/4-publish.png', alt: '回写知乎的草稿', cap: '生成的草稿可直接复制'},
+    list:    {src: 'guide/5-arch.png', alt: '收藏夹考古时间轴', cap: '最早的一篇埋在哪天'},
+    side:    {src: 'guide/7-sidebar.png', alt: '侧栏（含记忆曲线）', cap: '侧栏：阶梯 / 洞察链 / 记忆曲线'}
+  };
+
+  function realShot(key) {
+    var m = IMGS[key];
+    if (!m) return null;
+    return '<figure class="shot"><img src="/' + m.src + '" alt="' + m.alt + '" loading="lazy" '
+      + '<figcaption>' + m.cap + '</figcaption></figure>';
+  }
+
+  // 覆盖：优先真截图
+  var _mockPersona = MOCK.persona, _mockSwipe = MOCK.swipe, _mockGraph = MOCK.graph,
+      _mockLadder = MOCK.ladder, _mockChat = MOCK.chat, _mockList = MOCK.list;
+  MOCK.persona = function () { return realShot('persona') || _mockPersona(); };
+  MOCK.swipe = function () { return realShot('swipe') || _mockSwipe(); };
+  MOCK.graph = function () { return realShot('graph') || _mockGraph(); };
+  MOCK.ladder = function () { return realShot('ladder') || _mockLadder(); };
+  MOCK.chat = function () { return realShot('chat') || _mockChat(); };
+  MOCK.list = function () { return realShot('list') || _mockList(); };
+
   // 每个功能的详情：步骤 + 解锁说明
   var DETAIL = {
     '三个人格 · 同题三种教法': {
@@ -159,6 +188,9 @@
     + '.hd h3{margin:0 0 2px;font-size:17px}'
     + '.hd .sub{font-size:12px;color:#8a8378;margin:0 0 12px}'
     + '.hd .mock{border:1px solid #e6ded1;border-radius:10px;background:#fff;padding:8px;margin-bottom:14px}'
+    + '.hd figure.shot{margin:0}'
+    + '.hd figure.shot img{width:100%;display:block;border-radius:6px;max-height:360px;object-fit:cover;object-position:top}'
+    + '.hd figure.shot figcaption{font-size:12px;color:#8a8378;margin-top:6px;text-align:center}'
     + '.hd .sec{font-size:12.5px;color:#8a5a2b;letter-spacing:1px;margin:14px 0 6px}'
     + '.hd ol{margin:0;padding-left:20px;font-size:13px;line-height:1.9;color:#4a453d}'
     + '.hd .unlock{font-size:12.5px;line-height:1.7;color:#4a453d;background:#f6efe2;'

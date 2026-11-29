@@ -4470,10 +4470,14 @@ async function loadOpenLoops() {
     }
     box.removeAttribute('data-empty');
     let html = `<div class="loop-count"><b>${open}</b><span>个还没想通</span></div><div class="loop-list">`;
+    // ★ 2026-11-29 修：字段名不是 q 时会渲染出字面量 "undefined"（截图实测）。
+    //   兼容 q/question/text，取不到就跳过，绝不把 undefined 印到界面上。
     (d.items || []).slice(-4).reverse().forEach(it => {
-      html += `<div class="loop-item" data-q="${esc(it.q)}">
+      const _q = (it && (it.q || it.question || it.text)) || '';
+      if (!_q) return;
+      html += `<div class="loop-item" data-q="${esc(_q)}">
         <span class="loop-dot"></span>
-        <span class="loop-q">${esc(it.q)}</span>
+        <span class="loop-q">${esc(_q)}</span>
       </div>`;
     });
     html += '</div>';
