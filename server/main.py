@@ -2999,6 +2999,10 @@ async def zhihu_import_favorites(body: Dict):
         "name": "知乎用户", "headline": f"导入 {len(clean)} 篇收藏"}
     # 清掉基于旧数据的缓存，避免拿演示数据的洞察冒充真实
     SESSION.pop("chain_cache", None)
+    # ★ 2026-11-29 修：导入后没更新来源，界面继续显示「本人账号 · N 篇」。
+    #   手动粘进来的和从账号读的是两回事，标签不能一样。
+    SESSION["fav_source"] = "import"
+    SESSION["fav_from_user"] = True
     return {"ok": True, "count": len(clean), "mode": "real",
             "sample": [c["title"] for c in clean[:3]]}
 
@@ -3009,6 +3013,9 @@ async def zhihu_clear_favorites():
     SESSION.pop("real_favorites", None)
     SESSION.pop("real_user", None)
     SESSION.pop("chain_cache", None)
+    # ★ 2026-11-29：来源标记要一起清，否则清空后还自称「本人账号」
+    SESSION.pop("fav_source", None)
+    SESSION.pop("fav_from_user", None)
     return {"ok": True, "mode": "mock"}
 
 
