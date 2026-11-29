@@ -4101,6 +4101,8 @@ async function openDepth(layer) {
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
       ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.demo_pass ? `<div class="depth-honest"><span class="honest-tag">演示通行证</span>`
+        + `<span class="honest-caveat">你还没到 Lv6，这一层是首访 24 小时内的免费试看，只给一次。</span></div>` : ''}
       ${d.finished ? `<div class="depth-finish">
         <span class="df-badge">四层读完了</span>
         <span class="df-text">你从「发生了什么」一路读到「什么前提必须被推翻」。

@@ -1452,7 +1452,27 @@ async def ladder_depth(body: Dict):
     # 试读一次后他会知道 L4 长什么样，这比锁死更有驱动力。
     import ladder as _ladder2
     _perm = _ladder2.permissions_for(SESSION.get("level", 3))
-    if layer > _perm["max_layer"]:
+
+    # ★ 2026-11-29：给第 4 层一张「演示可看」通行证。
+    #   为什么：L4 要 Lv6 = 读 6 篇才到顶，而评委只有 3 分钟。
+    #   结果就是最有说服力的那一层，评委永远看不到。
+    #   规则：首次访问 24 小时内、且没用过，可免费读一次 L4；
+    #   用掉之后恢复原门禁，并在响应里说明这是通行证（不假装是等级够了）。
+    _first = SESSION.setdefault("first_seen_at", _time.time())
+    _pass_ok = (layer >= 4
+                and not SESSION.get("l4_demo_used")
+                and (_time.time() - _first) < 86400)
+    if layer > _perm["max_layer"] and _pass_ok:
+        SESSION["l4_demo_used"] = True
+        # 通行证用掉时，把这一层的「试读」也一并消耗掉 ——
+        # 否则通行证 + 试读会变成两次，和"只给一次"不符。
+        _t = SESSION.setdefault("layer_trials", {})
+        _t[str(layer)] = 1
+        SESSION["layer_trials"] = _t
+        _trial = True
+        _demo_pass = True
+    elif layer > _perm["max_layer"]:
+        _demo_pass = False
         _tries = SESSION.setdefault("layer_trials", {})
         _key = str(layer)
         if _tries.get(_key, 0) >= 1:
@@ -1470,6 +1490,7 @@ async def ladder_depth(body: Dict):
         _trial = True
     else:
         _trial = False
+        _demo_pass = False
 
     # 读者已掌握的知识（用来制造更精准的失调）
     prior = [it.get("skill") for it in (SESSION.get("learned") or [])
@@ -1567,6 +1588,7 @@ async def ladder_depth(body: Dict):
 
     st = _ladder.ladder_state(SESSION["learned"])
     return {"ok": True, **r, "ladder": st, "trial": _trial,
+            "demo_pass": bool(locals().get("_demo_pass")),
             "level": SESSION.get("level", 3),
             "max_layer": _perm["max_layer"]}
 
