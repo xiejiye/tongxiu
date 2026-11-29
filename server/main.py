@@ -95,6 +95,33 @@ import uuid as _uuid
 from contextvars import ContextVar
 
 _SESSIONS: Dict[str, Dict] = {}
+
+# ★ 2026-11-29 演示保命：跨会话缓存。
+#   免费模型撞 429 时四层深读会整轮空，评委看到的就是"没反应"。
+#   只要有任一会话成功生成过同一话题同一层，就回退到它，
+#   并明确标注 from_cache —— 给旧内容可以，假装是新的不行。
+_GLOBAL_DEPTH_CACHE: Dict[str, Dict] = {}
+
+
+def _dcache_key(topic: str, layer: int) -> str:
+    import hashlib as _h
+    return _h.md5((topic or "").strip().encode()).hexdigest()[:12] + ":" + str(layer)
+
+
+def _dcache_get(topic: str, layer: int):
+    return _GLOBAL_DEPTH_CACHE.get(_dcache_key(topic, layer))
+
+
+def _dcache_put(topic: str, layer: int, data: Dict):
+    try:
+        _GLOBAL_DEPTH_CACHE[_dcache_key(topic, layer)] = dict(data)
+        if len(_GLOBAL_DEPTH_CACHE) > 80:
+            for k in list(_GLOBAL_DEPTH_CACHE.keys())[:20]:
+                _GLOBAL_DEPTH_CACHE.pop(k, None)
+    except Exception:
+        pass
+
+
 _SESSION_TTL = 3600 * 6      # 6 小时无活动自动回收
 _SESSION_MAX = 2000          # 防内存爆（演示当天多人试用，500 会被 LRU 互相踢掉）
 
@@ -1512,6 +1539,22 @@ async def ladder_depth(body: Dict):
         prior = prior
 
     r = await engine_depth_read(topic, layer, prior, backend=(body.get("backend") or "auto"))
+    _from_cache = False
+    if not (r or {}).get("insight"):
+        try:
+            _r2 = await engine_depth_read(topic, layer, prior, backend="free")
+            if (_r2 or {}).get("insight"):
+                r = _r2
+        except Exception:
+            pass
+    if not (r or {}).get("insight"):
+        _hit = _dcache_get(topic, layer)
+        if _hit:
+            r = dict(_hit); _from_cache = True
+        else:
+            return {"ok": False, "error": "这一层这次没生成出来，请再点一次", "layer": layer}
+    else:
+        _dcache_put(topic, layer, r)
 
     # ★ 2026-11-29 修「回路断在第二轮」：高维回路实测第2轮深读只回 14 字，
     #   页面渲染出一个空壳且没有「继续延伸」出口 —— 用户在最有沉浸感的地方撞墙。
@@ -1587,7 +1630,7 @@ async def ladder_depth(body: Dict):
     r["open_questions"] = _ins.queue_stats(_queue)["open"]
 
     st = _ladder.ladder_state(SESSION["learned"])
-    return {"ok": True, **r, "ladder": st, "trial": _trial,
+    return {"ok": True, **r, "ladder": st, "trial": _trial, "from_cache": _from_cache,
             "demo_pass": bool(locals().get("_demo_pass")),
             "level": SESSION.get("level", 3),
             "max_layer": _perm["max_layer"]}
