@@ -387,6 +387,57 @@ _RITUAL_MARKS = ("说好", "记得", "下次", "明早", "今晚", "那通", "�
                 "别又", "老规矩", "还是老", "回头", "等你", "一起")
 
 
+# ── 他亲口说过的事（三个共享，跨轮次）──────────────────────────
+# 只从**用户消息**里抽取，绝不从模型输出推断 —— 这是"记住"和"编造"的分界。
+# 抽取是规则式的（不做语义推测），宁可少记，不可记错。
+_FACT_PAT = ("我叫", "我在准备", "我在做", "我最近在", "我卡在", "我想学",
+             "我在学", "我打算", "我下个月", "我这周", "我今年", "我专业是")
+
+
+def _extract_facts(text: str):
+    t = (text or "").strip().replace(chr(10), " ")
+    out = []
+    for p in _FACT_PAT:
+        i = t.find(p)
+        if i < 0:
+            continue
+        seg = t[i:i + 28]
+        for sep in ("，", "。", "！", "？", "；", " "):
+            seg = seg.split(sep)[0]
+        seg = seg.strip()
+        if 4 <= len(seg) <= 26:
+            out.append(seg)
+    return out
+
+
+def _remember_facts(msgs):
+    """把用户这轮说的"关于自己的事实"记下来，并注入到 system。"""
+    try:
+        last_user = ""
+        for m in reversed(msgs):
+            if m.get("role") == "user":
+                last_user = m.get("content") or ""
+                break
+        facts = SESSION.setdefault("user_facts", [])
+        for f in _extract_facts(last_user):
+            if f not in facts:
+                facts.append(f)
+        SESSION["user_facts"] = facts[-8:]
+        if not facts:
+            return msgs
+        body = "；".join(facts)
+        for m in msgs:
+            if m.get("role") == "system" and "【他亲口说过的事】" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + (
+                    chr(10) + "【他亲口说过的事】" + body
+                    + chr(10) + "规则：只能引用上面列出的话，不要推断他的身份、经历或计划；"
+                    "没列出来的一律说「你没跟我说过」。")
+                break
+    except Exception:
+        pass
+    return msgs
+
+
 def _rituals_of_msgs(msgs):
     """给恋人注入「你们之间已经说好的事」。"""
     rs = SESSION.get("rituals") or []
@@ -507,6 +558,7 @@ def _apply_mode(msgs):
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
     msgs = [m.model_dump() for m in req.messages]
+    msgs = _remember_facts(msgs)
     msgs = _rituals_of_msgs(msgs)
     msgs = _apply_mode(msgs)
     _is_lover = any(("恋人" in (m.get("content") or "") or "月见" in (m.get("content") or ""))
