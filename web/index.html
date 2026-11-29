@@ -5994,6 +5994,7 @@ function openRoute(){
     r.onclick = async () => {
       ov.classList.remove('show');
       const st = ROUTE_STOPS[+r.dataset.i];
+      try { window.track && window.track('route_stop_' + (+r.dataset.i + 1)); } catch(e){}
       try { await st.act(); } catch(e){}
     };
   });
@@ -7487,6 +7488,44 @@ function foldSideSecondary(){
   }catch(e){}
 }
 try{ foldSideSecondary(); }catch(e){}
+
+// ★ 2026-11-29：认知名片和考古原来在「知识图谱」区块里，
+//   而那块被折叠进「更多工具」→ 高度 0，评委和导览都看不到。
+//   把这两个入口移到「沉浸式回顾」下面，保持一眼可见。
+function surfaceKeyEntries(){
+  try{
+    var side = document.querySelector('.side');
+    if(!side || document.getElementById('keyEntries')) return;
+    var card = document.getElementById('btnCard');
+    var arch = document.getElementById('btnArch');
+    if(!card && !arch) return;
+    var sec = document.createElement('div');
+    sec.className = 'side-sec';
+    sec.id = 'keyEntries';
+    sec.innerHTML = '<h3>可分享 / 可回溯'
+      + '<span class="sec-sub">看完能带走的两样东西</span></h3>';
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px';
+    [card, arch].forEach(function(b){
+      if(!b) return;
+      b.style.flex = '1'; b.style.minWidth = '0';
+      row.appendChild(b);
+    });
+    sec.appendChild(row);
+    var imm = document.querySelector('.imm-entry');
+    if (imm && imm.parentNode === side) side.insertBefore(sec, imm.nextSibling);
+    else side.appendChild(sec);
+  }catch(e){}
+}
+try{ surfaceKeyEntries(); }catch(e){}
+
+// ★ 埋点：只记动作，不记内容
+window.track = function(name){
+  try{ fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name:name})}); }catch(e){}
+};
+try{ setTimeout(function(){ window.track('first_screen'); }, 1500); }catch(e){}
+
 
 // ★ 2026-11-29：侧栏写死「8 屏」，但冷启动（只有收藏、没学过）实际只有 4 屏。
 //   评委点开数一下就会发现对不上。改成按真实屏数显示，桌面和移动抽屉都更新。

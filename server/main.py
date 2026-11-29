@@ -2766,6 +2766,28 @@ async def insight_prewarm():
     return {"ok": True, "started": True}
 
 
+@app.post("/api/event")
+async def track_event(body: Dict):
+    """极轻埋点：只累加计数，不存内容、不存身份。
+
+    为什么需要：没有埋点就只能靠猜评委卡在哪一步。
+    只记「发生了什么」，不记「他是谁、他说了什么」。
+    """
+    name = ((body or {}).get("name") or "").strip()[:40]
+    if not name:
+        return {"ok": False, "error": "缺少事件名"}
+    ev = SESSION.setdefault("events", {})
+    ev[name] = int(ev.get(name, 0)) + 1
+    SESSION["events"] = dict(list(ev.items())[-40:])
+    return {"ok": True}
+
+
+@app.get("/api/events/summary")
+async def track_summary():
+    """看当前会话里各事件次数 —— 演示当天可直接观察动线。"""
+    return {"ok": True, "events": SESSION.get("events") or {}}
+
+
 @app.get("/api/ui-pref")
 async def get_ui_pref():
     """跨设备记忆：人格与皮肤存在会话里，换设备/换浏览器也能接上。
