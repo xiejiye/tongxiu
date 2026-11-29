@@ -562,7 +562,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .gcard-rows{text-align:left;display:flex;flex-direction:column;gap:9px;margin-bottom:20px}
 .gcard-row{font-size:12px;color:var(--dim);line-height:1.6;padding:8px 12px;border-radius:var(--r-sm);background:var(--panel)}
 .gcard-row b{color:var(--green);display:block;font-size:10px;letter-spacing:1px;margin-bottom:2px}
-.gcard-btn{border:none;background:var(--pgrad);color:#fff;font-size:14px;font-weight:700;padding:12px 0;border-radius:999px;width:100%;cursor:pointer;font-family:inherit;box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 45%,transparent);transition:transform .15s}
+.gcard-btn{border:none;background:var(--pgrad);color:#fff;text-align:center;font-size:14px;font-weight:700;padding:12px 0;border-radius:999px;width:100%;cursor:pointer;font-family:inherit;box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 45%,transparent);transition:transform .15s}
 .gcard-btn:hover{transform:scale(1.03)}
 .gcard-btn:active{transform:scale(.97)}
 
@@ -1811,7 +1811,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <div style="display:flex;gap:10px;align-items:center">
         <button class="gcard-btn" id="guideNext" style="flex:1">开始（用我的收藏）</button>
         <button class="gcard-btn" id="guideSkip"
-          style="flex:0 0 auto;width:96px;min-height:44px;background:transparent;color:var(--dim);box-shadow:none;border:1px solid var(--line-strong)">跳过</button>
+          style="flex:0 0 auto;width:96px;min-height:44px;background:transparent;color:var(--dim);box-shadow:none;border:1px solid var(--line-strong);text-align:center;display:inline-flex;align-items:center;justify-content:center;padding:0">跳过</button>
         <button class="gcard-btn" id="guidePrev" style="display:none"></button>
       </div>
     </div>
