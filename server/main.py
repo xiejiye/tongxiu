@@ -489,6 +489,66 @@ async def chat(req: ChatReq):
             # 用正则覆盖各种否定说法（没说过/并未提到/ belum…），
             # 词表硬匹配会漏（实测"并未提到"就漏了）。
             import re as _re2
+            # ★ 2026-11-29：让人格真的点到"你收藏的那一篇"。
+            #   prompt 写了规则但模型偏好泛化（实测两次都没引用），
+            #   所以由程序兜底：只在没人格引用时补一句，且标题取自真实收藏、原样不改。
+            _who = ("先生" if "先生" in _sys_all
+                    else ("同伴" if ("同桌" in _sys_all or "阿修" in _sys_all)
+                          else ("恋人" if ("月见" in _sys_all or "恋人" in _sys_all) else "")))
+            _cited_now = False
+            _last_q = ""
+            for _m in reversed(msgs):
+                if _m.get("role") == "user":
+                    _last_q = _m.get("content") or ""
+                    break
+            # ★ 2026-11-29 二次修正：第一版随便挑一篇收藏就塞进去，
+            #   结果引了《"大学高中化"…》来回答"怎么学习"——不相关比不引用更蠢。
+            #   现在要求：标题必须和用户这句话有共同关键词，且标题里不能嵌套《》。
+            def _rel(t):
+                _t = t.replace("《", "").replace("》", "")
+                _q = _last_q.replace("《", "").replace("》", "")
+                for _k in ("学习", "读书", "读", "知识", "方法", "效率", "记忆",
+                          "考试", "写作", "思考", "工作", "职场", "教育", "考研",
+                          "大学", "高考", "读书", "认知"):
+                    if _k in _q and _k in _t:
+                        return True
+                # 话题分类相同也算相关（比关键词更宽，但仍不跨领域乱引）
+                try:
+                    import topics as _tp3
+                    _qt = _tp3.classify(_q)
+                    _tt = _tp3.classify(_t)
+                    if _qt and _tt and _qt != "其他" and _qt == _tt:
+                        return True
+                except Exception:
+                    pass
+                return False
+
+            # 已经以括号结尾（比如刚补了自曝）就不再叠一个括号片段——两个括号连排很丑。
+            _ends_paren = _full.rstrip().endswith("）") or _full.rstrip().endswith(")")
+            if (_who in ("同伴", "恋人") and "《" not in _full
+                    and len(_last_q) >= 8 and not _ends_paren):
+                _favs = SESSION.get("real_favorites") or []
+                _cited = SESSION.get("cited_titles") or []
+                _pick = None
+                for _f in _favs:
+                    _t = (_f.get("title") or "").strip()
+                    if (not _t) or _t in _cited or len(_t) > 40:
+                        continue
+                    if "《" in _t or "》" in _t:
+                        continue
+                    if not _rel(_t):
+                        continue
+                    _pick = _t
+                    break
+                if _pick:
+                    _cited.append(_pick)
+                    SESSION["cited_titles"] = _cited[-20:]
+                    _cited_now = True
+                    if _who == "同伴":
+                        yield "（对了，你收藏里那篇《" + _pick + "》，我一直想跟你一起啃。）"
+                    else:
+                        yield "（比如你收的那篇《" + _pick + "》，今晚就从它开始？）"
+
             _refusal = bool(_re2.search(
                 r"(没|未|不)(有)?(说过|提过|提到|告诉|记得|知道)", _full))
             if "先生" in _sys_all and "？" not in _full and "?" not in _full and not _refusal:
@@ -498,7 +558,7 @@ async def chat(req: ChatReq):
                     "——这一步，你凭什么觉得它对？",
                     "——反过来问一句：要是它不成立呢？",
                 ])
-            elif "同桌" in _sys_all or "阿修" in _sys_all:
+            elif ("同桌" in _sys_all or "阿修" in _sys_all) and not _cited_now:
                 _self = ("我也", "咱", "我这", "我刚", "我这儿", "我上次", "我昨天")
                 if not any(k in _full for k in _self):
                     yield _rnd.choice([
