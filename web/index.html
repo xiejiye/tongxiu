@@ -49,7 +49,7 @@
   --enter-dur:.3s;
   --avatar-radius:50%;
 }
-/* 恋人：柔光 · 卧室 · 超圆 · 晕染 · 缓动 */
+/* 恋人：柔和 · 专注空间 · 超圆 · 晕染 · 缓动 */
 :root[data-persona="恋人"]{
   --p1:#f472b6;--p2:#c084fc;--pgrad:linear-gradient(135deg,var(--p1),var(--p2));
   --glow1:rgba(244,114,182,.17);--glow2:rgba(192,132,252,.14);
@@ -60,7 +60,7 @@
   --bubble-shadow:0 8px 30px rgba(244,114,182,.14), 0 1px 0 rgba(255,255,255,.18) inset;
   --bubble-blur:blur(26px) saturate(1.7);
   --font-lift:0.2px;
-  --bubble-lh:1.9;                            /* 最宽行距：慵懒 */
+  --bubble-lh:1.9;                            /* 最宽行距：给思考留白 */
   --enter-dur:.52s;
   --avatar-radius:50%;
 }
@@ -123,7 +123,7 @@ body{
     radial-gradient(520px 520px at 88% 8%, rgba(34,211,238,.16), transparent 72%);
   mix-blend-mode:screen;
 }
-/* 恋人：柔光晕染，上下两团，像床头灯 */
+/* 恋人：柔光晕染，上下两团，像一盏专注的灯 */
 :root[data-persona="恋人"] .persona-aura{
   opacity:1;
   background:
@@ -2129,8 +2129,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       </div>
       <div class="personas" id="personas">
         <button class="persona on" data-p="先生" title="苏格拉底式追问——不告诉你答案，用问题逼你想清楚">先生</button>
-        <button class="persona" data-p="同伴" title="搭子共读——一起吐槽一起拆，像朋友陪你读完">同伴</button>
-        <button class="persona" data-p="恋人" title="乙游式陪伴——温柔语音，把学习变成想见面">恋人</button>
+        <button class="persona" data-p="同伴" title="共读找茬式——我当初也卡这儿，咱俩一起抠">同伴</button>
+        <button class="persona" data-p="恋人" title="赛博伴侣 · 情侣共读——提升认知的同时，情感需求也有落脚点">恋人</button>
       </div>
       <button class="dsrc" id="dataSrc" title="数据来源 · 点击查看详情">
         <span class="dsrc-dot"></span><span class="dsrc-t">演示数据</span>
@@ -6499,8 +6499,8 @@ function doInterrupt(){
 }
 function showLover(g){
   const info = g==='boy'
-    ? {img:'/assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么。」'}
-    : {img:'/assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「今天的你也辛苦啦～这篇我提前替你读了一半哦。」'};
+    ? {img:'/assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么——读累了随时靠过来。」'}
+    : {img:'/assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「这篇我提前替你读了一半，待会儿把卡住你的地方讲给你听。」'};
   aiSay(info.intro, 600).then(b=>{
     const card = el('div','lover-card');
     card.innerHTML = `<img src="${info.img}"><div class="lover-name">${info.name} <span>${info.tag}</span></div>`;
@@ -6683,7 +6683,8 @@ async function main(){
   //   评委不会读 7 行，他要的是「现在点哪个」。压成 2 行。
   const body2 = await aiSay(
     '我是你的<b class="hl-p">知乎认知修炼系统</b>。'
-    + '<span style="color:var(--dim)">三种教法，四层验证，最后写回知乎。</span>', 400);
+    + '<span style="color:var(--dim)">三种教法，四层验证，最后写回知乎。</span>'
+    + '<span style=\"font-size:12px;color:var(--faint);margin-top:4px;display:block\">※ 三种教法陪你读懂收藏——先生追问、同伴共读、恋人边读边懂你的情绪；落点始终在你收藏的内容上。</span>', 400);
   // 产品定义气泡里的引导可点：直接开沉浸流
   if(body2){
     body2.style.cursor='pointer';
