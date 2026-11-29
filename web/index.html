@@ -837,6 +837,15 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 .side-more-t{display:block;width:100%;margin:6px 0 10px;padding:8px 0;background:none;border:0;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px;text-align:left;cursor:pointer}
 .side-more-t:hover{color:var(--text)}
+/* 2026-11-29：路线三选一（方案 C）——编辑式，不做卡片 */
+.depth-route-hint{font-size:12px;color:var(--faint);margin:14px 0 6px}
+.depth-choices{display:flex;flex-direction:column;gap:2px}
+.route-pick{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;
+  background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer;
+  font-family:inherit;color:var(--text)}
+.route-pick:hover{background:color-mix(in srgb,var(--amber) 5%,transparent)}
+.route-pick b{font-size:13px;min-width:34px}
+.route-pick span{font-size:12.5px;color:var(--dim)}
 /* 认知画像条 —— 编辑式排版：大号衬线数字 + 发丝分隔线，靠对比而不靠装饰 */
 .profile-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;padding:2px 24px 12px;
   flex-shrink:0;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -4180,6 +4189,49 @@ async function openDepth(layer) {
     if (dNext) dNext.onclick = () => openDepth(Math.min(4, (d.layer || 1) + 1));
     const dExt = document.getElementById('dExt');
     if (dExt) dExt.onclick = () => openExtensions((d.layer || 1) + 1);
+    // ── 方案 B + C：每层读完给「下一层的入口」和「三条路」──────────
+    // B：把 hook 变成一个可点的入口，带着这个问题直接进下一层。
+    // C：更深 / 更宽 / 更实 三选一，选择累积成偏好向量（后端 /api/ladder/route）。
+    try{
+      const act = document.getElementById('depthActions');
+      if(act){
+        act.innerHTML = '';
+        const row = document.createElement('div');
+        row.className = 'depth-choices';
+        // B：下一层
+        if(layer < 4 && !d.locked){
+          const b1 = document.createElement('button');
+          b1.className = 'ladder-go';
+          b1.style.cssText = 'width:100%;margin-top:10px';
+          b1.textContent = '带着这个问题，进第 ' + (layer + 1) + ' 层 →';
+          b1.onclick = () => { try{ ov.classList.remove('show'); }catch(e){} openDepth(layer + 1); };
+          act.appendChild(b1);
+        }
+        // C：三条路
+        const hint = document.createElement('div');
+        hint.className = 'depth-route-hint';
+        hint.textContent = '接下来你想怎么走？';
+        act.appendChild(hint);
+        api('/api/ladder/route').then(function(r){
+          (r.choices || []).forEach(function(c){
+            const b = document.createElement('button');
+            b.className = 'route-pick';
+            b.innerHTML = '<b>' + c.label + '</b><span>' + c.desc + '</span>';
+            b.onclick = function(){
+              try{ window.track && window.track('route_' + c.key); }catch(e){}
+              api('/api/ladder/route', {method:'POST', body:{choice:c.key}}).catch(function(){});
+              try{ ov.classList.remove('show'); }catch(e){}
+              if(c.key === 'deeper') openDepth(Math.min(4, layer + 1));
+              else if(c.key === 'wider') { try{ openExtensions(1); }catch(e){} }
+              else { try{ showPublish(); }catch(e){} }
+            };
+            row.appendChild(b);
+          });
+        }).catch(function(){});
+        act.appendChild(row);
+      }
+    }catch(e){}
+
     const dStops = document.getElementById('dStops');
     if (dStops) dStops.onclick = () => showNextStops(d.next_stops);
     // 新钩子可能进了队列，刷新侧栏计数

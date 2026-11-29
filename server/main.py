@@ -2766,6 +2766,47 @@ async def insight_prewarm():
     return {"ok": True, "started": True}
 
 
+# ── 认知路线：三条路你选一条（方案 C）──────────────────────────
+# 为什么：抖音/红果的沉浸靠"看完立刻决定下一个"，而反馈信号是停留时长。
+# 我们不用停留时长（那是在利用注意力），而是用**主动选择**：
+#   更深（deeper）/ 更宽（wider）/ 更实（practical）
+# 选择累积成偏好向量，后续每层给的三选一按偏好排序 —— 闭环成立，且不操控。
+_ROUTE_LABELS = {
+    "deeper": ("更深", "把这一层的前提再推翻一次"),
+    "wider": ("更宽", "换一个不相干的角度撞一下"),
+    "practical": ("更实", "把它变成能发出去的一段话"),
+}
+
+
+@app.post("/api/ladder/route")
+async def ladder_route(body: Dict):
+    """记录一次路线选择。只存计数，不存内容。"""
+    choice = ((body or {}).get("choice") or "").strip()
+    if choice not in _ROUTE_LABELS:
+        return {"ok": False, "error": "未知路线"}
+    vec = SESSION.setdefault("route_vec", {})
+    vec[choice] = int(vec.get(choice, 0)) + 1
+    SESSION["route_vec"] = vec
+    total = sum(int(v) for v in vec.values()) or 1
+    return {"ok": True, "vec": vec,
+            "dominant": max(vec.items(), key=lambda kv: kv[1])[0],
+            "share": {k: round(v / total, 2) for k, v in vec.items()}}
+
+
+@app.get("/api/ladder/route")
+async def ladder_route_get():
+    """当前偏好 + 下一次该把哪个放前面。冷启动时三者等权。"""
+    vec = SESSION.get("route_vec") or {}
+    # ★ 2026-11-29：不要写成 order.sort(key=...order.index(k))——
+    #   list.sort() 期间列表会被临时清空，key 里引用自身会抛 ValueError，
+    #   表现为 GET 500（我第一次就是这么写的）。
+    base = ["deeper", "wider", "practical"]
+    order = sorted(base, key=lambda k: (-int(vec.get(k, 0)), base.index(k))) if vec else list(base)
+    return {"ok": True, "vec": vec, "order": order,
+            "choices": [{"key": k, "label": _ROUTE_LABELS[k][0],
+                         "desc": _ROUTE_LABELS[k][1]} for k in order]}
+
+
 @app.post("/api/event")
 async def track_event(body: Dict):
     """极轻埋点：只累加计数，不存内容、不存身份。
