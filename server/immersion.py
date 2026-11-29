@@ -169,6 +169,28 @@ def build_stream(session: Dict) -> List[Dict]:
                             else " 读到哪一步，知乎接口没告诉我们。")),
                 "hook": "要不要现在就把它读完？",
             })
+        # ★ 2026-11-29 补一屏（冷启动只有 4 屏，比承诺薄）：
+        #   用我们确实有的数据——收藏时间分布——说一件新的事，
+        #   不复述开场的天数，也不需要文章正文。
+        _ages = [int(f.get("days_ago") or 0) for f in favs if f.get("days_ago")]
+        if len(_ages) >= 4:
+            _recent = len([a for a in _ages if a <= 30])
+            _old = len([a for a in _ages if a >= 180])
+            if _recent or _old:
+                _parts = []
+                if _recent:
+                    _parts.append(f"最近 30 天收的 {_recent} 篇")
+                if _old:
+                    _parts.append(f"半年前收的 {_old} 篇")
+                cards_n.append({
+                    "kind": "rhythm",
+                    "eyebrow": "第二面镜子 · 时间",
+                    "title": "你的收藏，" + chr(10) + "不是一次收完的",
+                    "body": "、".join(_parts) + "。" + chr(10)
+                            + "收藏夹会说实话：你每隔一阵就想起同一类问题。",
+                    "hook": "那这些是同一类问题吗？往下看",
+                })
+
         # ★ 2026-11-29：末屏不再说"挑那篇你最不敢碰的"这种空话——
         #   直接点名一篇（最久未读那篇），把"下一步"变成具体的一个动作。
         _start = None

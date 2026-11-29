@@ -2672,6 +2672,31 @@ async def insight_prewarm():
     return {"ok": True, "started": True}
 
 
+@app.get("/api/ui-pref")
+async def get_ui_pref():
+    """跨设备记忆：人格与皮肤存在会话里，换设备/换浏览器也能接上。
+
+    为什么需要：评委可能先用电脑看，再用手机打开。
+    之前人格只存 localStorage，手机打开会变回「先生」——看起来像没记住他。
+    """
+    return {"ok": True,
+            "persona": SESSION.get("ui_persona") or "先生",
+            "skin": SESSION.get("ui_skin") or ""}
+
+
+@app.post("/api/ui-pref")
+async def set_ui_pref(body: Dict):
+    body = body or {}
+    p = (body.get("persona") or "").strip()
+    k = (body.get("skin") or "").strip()
+    if p in ("先生", "同伴", "恋人"):
+        SESSION["ui_persona"] = p
+    if k:
+        SESSION["ui_skin"] = k
+    return {"ok": True, "persona": SESSION.get("ui_persona") or "先生",
+            "skin": SESSION.get("ui_skin") or ""}
+
+
 @app.get("/api/zhihu/capabilities")
 async def zhihu_capabilities():
     """两种能力必须分开显示——它们的门槛、用途、当前状态完全不同。
