@@ -202,8 +202,18 @@ def build_stream(session: Dict) -> List[Dict]:
         _at = min((it.get("at") or 0) for it in learned)
         if _at: days = max(0, int((time.time() - _at) / 86400))
     _title = f"有些东西，\n你放了 {days} 天" if days else "有些东西，\n你一直说以后再看"
-    _body = (f"你的知乎收藏夹里有 {total} 篇，其中 {len(unread)} 篇还没真正读懂。"
-             if favs else f"收藏夹里有 {total} 篇在等你。不是列表，是你自己的认知剖面。")
+    # ★ 2026-11-29 修：演示数据下 learned 已覆盖全部收藏 → unread=0，
+    #   首屏就出现"其中 0 篇还没真正读懂"，等于开场自我否定。
+    #   只在确实有未读时才说未读；否则回到"最久的一篇放了多久"这个事实。
+    if favs:
+        if len(unread) > 0:
+            _body = f"你的知乎收藏夹里有 {total} 篇，其中 {len(unread)} 篇还没被翻开来过。"
+        elif days:
+            _body = f"你的知乎收藏夹里有 {total} 篇，最久的一篇放了 {days} 天。"
+        else:
+            _body = f"你的知乎收藏夹里有 {total} 篇。"
+    else:
+        _body = f"收藏夹里有 {total} 篇在等你。不是列表，是你自己的认知剖面。"
     cards.append({
         "kind": "opening",
         "eyebrow": "COGNITIVE CULTIVATION · 沉浸阅读",
