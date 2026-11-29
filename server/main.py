@@ -2002,10 +2002,67 @@ async def api_next_read():
     if _just_read and _just_read not in _shown:
         _shown = list(_shown) + [_just_read]
     s2 = _nr.summary(learned, favs, qs, exclude=_shown)
+
+    # ★ 2026-11-29（方案 C 收尾）：把「三条路」的偏好接进「下一篇读哪篇」。
+    #   之前偏好只影响层内路线，选文仍然是同一套逻辑 —— 闭环差最后一环。
+    #   规则（都由用户自己选出来，不是我们猜的）：
+    #     wider     → 优先推和你刚读的**不同话题**（破同温层）
+    #     deeper    → 优先推同话题、且你还没读到更深层的那篇
+    #     practical → 优先推标题带操作词的（怎么/如何/步骤/方法/清单/避坑）
+    _vec = SESSION.get("route_vec") or {}
+    _bias = None
+    if _vec:
+        _bias = max(_vec.items(), key=lambda kv: int(kv[1]))[0]
+    _recs = s2.get("recommendations") or []
+    if _bias and len(_recs) > 1:
+        import topics as _tp
+        _last = SESSION.get("last_article_topic") or ""
+        _last_tag = _tp.classify(_last) if _last else ""
+        _op = ("怎么", "如何", "步骤", "方法", "清单", "避坑", "指南", "怎么选")
+        def _score(r):
+            t = (r.get("title") or r.get("topic") or "")
+            tag = _tp.classify(t)
+            if _bias == "wider":
+                return 1 if (tag and _last_tag and tag != _last_tag) else 0
+            if _bias == "deeper":
+                return 1 if (tag and _last_tag and tag == _last_tag) else 0
+            return 1 if any(k in t for k in _op) else 0
+        _recs = sorted(_recs, key=lambda r: -_score(r))
+        s2["recommendations"] = _recs
+        s2["biased_by"] = _bias
+
     # 记住这次推了什么（保留最近 5 条，避免无限膨胀）
     _new_shown = list(dict.fromkeys(
         _shown + [r.get("topic") for r in (s2.get("recommendations") or []) if r.get("topic")]))
     SESSION["next_read_shown"] = _new_shown[-5:]
+    # 把"为什么推这篇"说破（和层内三选一保持同一个原则）
+    try:
+        if s2.get("biased_by") and _recs:
+            _first = _recs[0]
+            _t = (_first.get("title") or _first.get("topic") or "")[:24]
+            # ★ 只能说自己能证明的话：先核对"不同领域/同领域"是不是真的，
+            #   不然又变成一句没兑现的承诺。
+            import topics as _tp2
+            _tag_first = _tp2.classify(_first.get("title") or _first.get("topic") or "")
+            _tag_last = _tp2.classify(_last) if _last else ""
+            _diff = bool(_tag_first and _tag_last and _tag_first != _tag_last)
+            if s2["biased_by"] == "wider":
+                _why = ("你选过「更宽」，这次给你 %s 的领域：《%s》" % (_tag_first or "另一个", _t)
+                        if _diff else
+                        "你选过「更宽」，这次没找到完全不同的领域，这是我能找到最远的一篇：《%s》" % _t)
+            elif s2["biased_by"] == "deeper":
+                _why = ("你选过「更深」，这次给你同领域的更深一篇：《%s》" % _t
+                        if (_tag_first and _tag_first == _tag_last) else
+                        "你选过「更深」，这次给你还没挖到底的那篇：《%s》" % _t)
+            else:
+                _op_hit = any(k in (_first.get("title") or "") for k in
+                              ("怎么", "如何", "步骤", "方法", "清单", "避坑", "指南"))
+                _why = ("你选过「更实」，这篇标题里就有操作：《%s》" % _t if _op_hit
+                        else "你选过「更实」，这次给你一篇能落地的：《%s》" % _t)
+            if _why:
+                s2["why"] = _why
+    except Exception:
+        pass
     return {"ok": True, **s2}
 
 
