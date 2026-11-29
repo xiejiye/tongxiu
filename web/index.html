@@ -6120,12 +6120,34 @@ async function refreshDataSourceBadge(){
              +(oauth?'（凭证已就绪）':'（等赛事发 OAuth 凭证）');
   }
   el_.onclick=async ()=>{
+    // ★ 两种能力必须分开说清楚（2026-11-29）：
+    //   ① 本人账号接入 = Access Secret，读"我自己的"收藏，现在就能用
+    //   ② 访客登录授权 = OAuth，让评委用"他自己的号"登录，要等凭证
+    //   以前把两者混成一个"已授权"，是 UI 撒谎。
+    let caps=null;
+    try{ caps=await api('/api/zhihu/capabilities'); }catch(e){}
+    if(caps && caps.capabilities){
+      const rows=caps.capabilities.map(c=>
+        `<div style="margin:7px 0"><b class="${c.available?'hl-p':''}">${c.available?'✓':'·'} ${esc(c.name)}</b>`
+        +` <span style="color:var(--faint);font-size:12px">${esc(c.tech)}</span><br>`
+        +`<span style="font-size:12.5px;color:${c.available?'var(--dim)':'var(--faint)'}">`
+        +`${c.available?esc(c.effect||''):esc(c.blocks||'')}</span></div>`).join('');
+      await aiSay(`<b>接知乎数据有两件事，别混在一起：</b><br>${rows}`
+        +`<div style="margin-top:8px;font-size:12.5px;color:var(--faint)">`
+        +`现在你能做的是：把收藏粘进来（手动导入），或者配一条 Access Secret 让我直接读你的号。</div>`, 400);
+    }
     let st=null;
     try{ st=await api('/api/zhihu/favorites-status'); }catch(e){}
     const real=st&&st.mode==='real'&&st.count>0;
     if(real){
-      await aiSay(`这是你的<b class="hl-p">真实知乎收藏夹</b>（${st.count} 篇）。<br>我读的是你真正收藏过、真正没读完的东西。<br>`+
-        `<span style="font-size:12.5px;color:var(--dim)">想换一批？点右上角徽章再导入一次。</span>`, 400);
+      // ★ 同样不能说成"已授权"：导入的 ≠ 授权读取的。按来源分开措辞。
+      const _tag = (st.oauth_ready ? '真实知乎收藏夹（已授权）'
+                    : '你导入的 '+st.count+' 篇收藏');
+      const _body = st.oauth_ready
+        ? '我读的是你真正收藏过、真正没读完的东西。'
+        : '这些是你手动粘进来的标题，还不是我从你知乎号里直接读的。';
+      await aiSay(`这是<b class="hl-p">${_tag}</b>。<br>${_body}<br>`
+        +`<span style="font-size:12.5px;color:var(--dim)">想换一批？点右上角徽章再导入一次。</span>`, 400);
       openImportPanel();
     }else{
       await aiSay(`现在用的是<b>演示收藏夹</b>——按知乎真实话题结构预置的几篇文章。<br><br>`+

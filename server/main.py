@@ -2577,6 +2577,84 @@ async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", sta
         return {"ok": False, "error": str(e)[:200]}
 
 
+@app.get("/api/zhihu/capabilities")
+async def zhihu_capabilities():
+    """两种能力必须分开显示——它们的门槛、用途、当前状态完全不同。
+
+    ① 本人账号接入：一条 Access Secret，读**我自己的**收藏/关注/创作。
+       不需要赛事分配 App ID/App Key，现在就能用。
+    ② 访客登录授权：OAuth，让**评委/其他用户**用自己的知乎号登录。
+       需要 App ID/App Key（赛事页面分配）+ 公网 HTTPS 回调。
+
+    之前界面上把这两件事混成一个「已授权」，是错的，也是我之前撒谎的根子。
+    """
+    out = {"ok": True, "capabilities": []}
+    # ① 本人账号（CLI + Access Secret）
+    try:
+        import zhihu_cli as _zc
+        st = _zc.auth_status()
+        out["capabilities"].append({
+            "key": "self_account",
+            "name": "本人账号接入",
+            "tech": "Access Secret + zhihu-cli",
+            "available": bool(st.get("auth_configured")),
+            "status": "已接入" if st.get("auth_configured") else "未配置",
+            "how": "在 developer.zhihu.com/profile 生成 Access Secret → zhihu-cli init",
+            "effect": "读取我自己的知乎收藏夹/关注/创作，用于演示真实数据",
+            "blocks": "没有它只能导入或演示数据",
+        })
+    except Exception as e:
+        out["capabilities"].append({"key": "self_account", "name": "本人账号接入",
+                                    "available": False, "status": f"不可用: {e}"})
+    # ② 访客授权（OAuth）
+    try:
+        import zhihu_auth as _za
+        _ok = _za.oauth_configured()
+        out["capabilities"].append({
+            "key": "visitor_oauth",
+            "name": "访客登录授权",
+            "tech": "OAuth（App ID / App Key）",
+            "available": bool(_ok),
+            "status": "已就绪" if _ok else "等凭证",
+            "how": "赛事页面创建项目后分配 App ID/App Key，配 3 个环境变量",
+            "effect": "让评委/其他用户用自己的知乎号登录，读到他们自己的收藏",
+            "blocks": "没有它，评委只能看演示账号的数据",
+        })
+    except Exception as e:
+        out["capabilities"].append({"key": "visitor_oauth", "name": "访客登录授权",
+                                    "available": False, "status": f"不可用: {e}"})
+    return out
+
+
+@app.post("/api/zhihu/sync-from-cli")
+async def zhihu_sync_from_cli(body: Dict = None):
+    """把「本人账号」的真实收藏拉进当前会话。
+
+    与 OAuth 无关：只用 Access Secret 所属账号，不能切换身份（官方限制）。
+    失败时明确返回原因，绝不把「没登录」说成「收藏 0 篇」。
+    """
+    body = body or {}
+    try:
+        import zhihu_cli as _zc
+    except Exception as e:
+        return {"ok": False, "error": f"模块不可用: {e}"}
+    limit = int(body.get("limit") or 20)
+    r = _zc.recent_favorites(limit=limit)
+    if not r.get("ok"):
+        return {"ok": False, "error": r.get("error"),
+                "code": r.get("code"), "action_url": r.get("action_url"),
+                "hint": r.get("hint") or "需要先配置 Access Secret"}
+    items = r.get("items") or []
+    if not items:
+        return {"ok": False, "error": "接口成功了但没返回收藏",
+                "hint": "可能你的收藏为空，或该账号没有公开收藏"}
+    SESSION["real_favorites"] = items
+    SESSION["fav_from_user"] = True
+    SESSION["fav_source"] = "cli_self_account"
+    return {"ok": True, "count": len(items), "source": "本人账号（Access Secret）",
+            "note": r.get("note"), "sample": [x["title"] for x in items[:3]]}
+
+
 @app.get("/api/zhihu/oauth-readiness")
 async def zhihu_oauth_readiness():
     """OAuth 就绪度自检：告诉运营方「还差哪一项」，而不是只给一个 False。
