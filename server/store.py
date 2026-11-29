@@ -79,6 +79,8 @@ PERSIST_FIELDS = (
     "tree_lit",         # 点亮的技能节点
     "real_favorites",   # OAuth 拉到的真实收藏
     "real_user",
+    "fav_source",       # 收藏来源（cli_self_account / import / oauth / demo）
+    "fav_from_user",    # 是否用户本人真实数据（seed 不得覆盖）
 )
 
 

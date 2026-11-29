@@ -190,7 +190,8 @@ class _SessionProxy:
     #   此前导入真实收藏夹只在内存里，服务一重启就没了 ——
     #   用户辛苦导入的 18 篇真实收藏被清空回演示数据。这是数据丢失级 bug。
     _EAGER = {"xp", "level", "cards", "memory_cards", "knowledge_map",
-              "long_memory", "tree_lit", "real_favorites", "real_user"}
+              "long_memory", "tree_lit", "real_favorites", "real_user",
+              "fav_source", "fav_from_user"}
 
     def __setitem__(self, k, v):
         self._d()[k] = v
@@ -512,6 +513,41 @@ def _turn_suffix(msgs):
     return "〈轮次感〉聊久了收一点：句子更短，累了就说累了。"
 
 
+def _inject_fav_manifest(msgs):
+    """把真实收藏的前 10 条标题写进 system，堵住「篇名张冠李戴」。
+
+    模型只给它标题列表时，它会用「如何建立个人知识体系」这种好像对、
+    但不在用户收藏里的篇名来充数。与其赌 prompt 自觉，不如把清单直接
+    摆进 system，并下一句不许超清单的铁律。
+    """
+    if not msgs:
+        return msgs
+    try:
+        favs = SESSION.get("real_favorites") or []
+        titles = []
+        for f in favs[:10]:
+            t = (f.get("title") or "").strip()
+            if t:
+                titles.append(t[:80])
+        if not titles:
+            return msgs
+        numbered = "".join(f"{i+1}.《{t}》" for i, t in enumerate(titles))
+        block = (
+            f"{chr(10)}【你的收藏清单（真实数据）】你的收藏里有这些"
+            f"（共 {len(favs)} 篇，这里列前 {len(titles)} 篇）："
+            f"{chr(10)}{numbered}"
+            f"{chr(10)}只能从这个清单里念篇名，清单外的一律不许说；"
+            f"不确定就问他「你收藏里想先读哪篇」。"
+        )
+        for m in msgs:
+            if m.get("role") == "system" and "【你的收藏清单" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + block
+                break
+    except Exception:
+        pass
+    return msgs
+
+
 def _apply_mode(msgs):
     """给 system 消息追加场景后缀（幂等）。"""
     if not msgs:
@@ -570,6 +606,7 @@ async def chat(req: ChatReq):
         pass
     msgs = _remember_facts(msgs)
     msgs = _rituals_of_msgs(msgs)
+    msgs = _inject_fav_manifest(msgs)
     msgs = _apply_mode(msgs)
     _is_lover = any(("恋人" in (m.get("content") or "") or "月见" in (m.get("content") or ""))
                     for m in msgs if m.get("role") == "system")
@@ -3300,48 +3337,69 @@ async def zhihu_oauth_readiness():
     }
 
 
-def _auto_sync_once():
+async def _auto_sync_once():
     """首次打开时，若配置了 Access Secret，就把本人真实收藏拉进会话。
 
     2026-11-29 用户连续三次指出的根因：页面打开只显示演示数据，
     三个人格聊的也是演示内容 —— 因为没有自动接入真实收藏。
     以后只要环境里有 secret，第一次访问就自动拉，一次成功即不再拉。
+    与上一版关键差异：**同步拉完再返回**，而不是发一个后台任务就
+    回 source=demo——前者是真实首屏，后者是「刷新几次才有真数据」。
     """
     key = "auto_sync_ok"
     try:
         if SESSION.get(key):
             return
-        SESSION[key] = True   # 先放行：同一会话只试一次，失败不再骚扰接口
+        # 已经有人工导入 / OAuth / 本人账号数据时，自动同步不得覆盖。
+        # 只有「空会话」或「演示数据占位」才需要自动接真实收藏。
+        if SESSION.get("fav_from_user") or SESSION.get("fav_source") in (
+                "import", "cli_self_account", "oauth"):
+            SESSION[key] = True
+            return
+        SESSION[key] = True   # 同一会话只试一次，避免每次状态查询都去打扰 CLI
         if os.environ.get("ZHIHU_ACCESS_SECRET"):
-            import asyncio as _aio
-            _aio.create_task(_prewarm_chain())   # 顺带预热洞察链
-            async def _sync():
-                try:
-                    import zhihu_cli as _zc
-                    r = _zc.recent_favorites(limit=40)
-                    if r.get("ok") and (r.get("items") or []):
-                        SESSION["real_favorites"] = r["items"]
-                        SESSION["fav_source"] = "cli_self_account"
-                        SESSION["fav_from_user"] = True
-                except Exception:
-                    pass
-            _aio.create_task(_sync())
+            try:
+                import zhihu_cli as _zc
+                r = await asyncio.to_thread(_zc.recent_favorites, 40)
+                if r.get("ok") and (r.get("items") or []):
+                    SESSION["real_favorites"] = r["items"]
+                    SESSION["fav_source"] = "cli_self_account"
+                    SESSION["fav_from_user"] = True
+                    # 真实收藏已就位，顺带后台预热洞察链（首屏轮询用）
+                    try:
+                        asyncio.create_task(_prewarm_chain())
+                    except Exception:
+                        pass
+            except Exception:
+                pass
     except Exception:
         pass
 
 
 @app.get("/api/zhihu/favorites-status")
 async def zhihu_favorites_status():
+    """前端查：现在是真实收藏还是演示数据"""
     try:
-        _auto_sync_once()
+        await _auto_sync_once()
     except Exception:
         pass
-    """前端查：现在是真实收藏还是演示数据"""
     real = SESSION.get("real_favorites") or []
+
+    def _brief(f):
+        """只给列表渲染需要的最小字段，原样给真实文本，不做任何加工。"""
+        title = (f.get("title") or "").strip()
+        excerpt = (f.get("excerpt") or "").strip()
+        return {
+            "title": title[:80] or None,
+            "excerpt": excerpt[:120] or None,
+            "days_ago": f.get("days_ago"),
+        }
+
     return {
         "oauth_ready": zhihu_auth.oauth_configured(),
         "mode": "real" if real else "mock",
         "count": len(real),
+        "items": [_brief(f) for f in real],
         "source": SESSION.get("fav_source") or ("import" if real else "demo"),
         "user": SESSION.get("real_user"),
     }
