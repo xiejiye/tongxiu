@@ -16,6 +16,19 @@ ZHIHU_OAUTH_APP_KEY = os.environ.get("ZHIHU_OAUTH_APP_KEY", "")
 ZHIHU_OAUTH_REDIRECT_URI = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "")
 ZHIHU_ACCESS_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
 
+# ★ AI Works 部署用：官方 4.3 明确「秘钥写入文件直接构建，代码不会上传到仓库」。
+#   本地/生产都可以放一个 server/secret_local.py（已在 .gitignore），
+#   内容：ZHIHU_ACCESS_SECRET = "..."
+#   优先级：环境变量 > secret_local.py（环境变量优先，便于本地调试）
+try:
+    import secret_local as _sl  # type: ignore
+    ZHIHU_ACCESS_SECRET = ZHIHU_ACCESS_SECRET or getattr(_sl, "ZHIHU_ACCESS_SECRET", "")
+    ZHIHU_OAUTH_APP_ID = os.environ.get("ZHIHU_OAUTH_APP_ID", "") or getattr(_sl, "ZHIHU_OAUTH_APP_ID", "")
+    ZHIHU_OAUTH_APP_KEY = os.environ.get("ZHIHU_OAUTH_APP_KEY", "") or getattr(_sl, "ZHIHU_OAUTH_APP_KEY", "")
+    ZHIHU_OAUTH_REDIRECT_URI = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "") or getattr(_sl, "ZHIHU_OAUTH_REDIRECT_URI", "")
+except Exception:
+    pass
+
 # 默认指向知乎开放平台；可用环境变量覆盖。
 # 为什么要可覆盖：① 私有化部署 ② 用本地模拟服务端到端验证 OAuth 链路
 #（真凭证到位前，能证明代码路径是对的，而不是"等凭证再说"）

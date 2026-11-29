@@ -1589,10 +1589,24 @@ async def insight_chain_ep(body: Dict = None):
             if _fk in _fc:
                 return _with_sources({"ok": True, **_fc[_fk], "cached": True})
             d = await engine_favorites_chain(favs, backend=(body.get("backend") or "auto"))
+            if not d:
+                # ★ 2026-11-29：默认后端偶尔整轮返回空，但免费后端能出结果。
+                #   不降级的话，用户看到的是"你还没读过两篇"——而其实是他有 40 篇收藏。
+                #   把"模型没给出"和"你没有数据"分开报，别让前者伪装成后者。
+                try:
+                    d = await engine_favorites_chain(favs, backend="free")
+                except Exception:
+                    d = None
             if d:
                 _fc[_fk] = d
                 SESSION["chain_cache"] = dict(list(_fc.items())[-5:])
                 return _with_sources({"ok": True, **d, "cached": False, "cold_start": True})
+        # 有收藏但模型没给出结果 —— 必须说清楚是"这次没生成出来"，不是"你没数据"
+        if len(favs) >= 2:
+            return {"ok": False,
+                    "error": f"读取到 {len(favs)} 篇收藏，但这次没生成出联系，请重试",
+                    "reason": "model_empty",
+                    "count": len(favs)}
         return {"ok": False,
                 "error": "至少读过 2 篇才能发现跨文章的联系",
                 "need": max(0, 2 - len(learned))}

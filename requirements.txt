@@ -1,0 +1,12 @@
+# 认知修炼系统 · 运行依赖
+# AI Works 部署：平台按此文件安装依赖后启动 server/main.py:app
+#
+# 说明（2026-11-29 依官方技术指南 4.3 落实）：
+#   · 官方：「当前代部署暂不支持独立数据库托管」→ 本项目只用 sqlite3（标准库，
+#     单文件、无需托管服务），且 server/data/ 在 .gitignore 中，不进 ZIP。
+#   · 官方：「秘钥写入文件直接构建，代码不会上传到仓库」→ 见 deploy/secret.example.py
+
+fastapi>=0.110
+uvicorn[standard]>=0.27
+httpx>=0.27
+pydantic>=2.5
