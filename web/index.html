@@ -6624,14 +6624,52 @@ async function main(){
   // ★ 2026-11-28：如果这个人格已经有恢复的对话，就不要再播一遍开场。
   //   否则每次刷新都会往历史后面追加一段"你的知乎收藏夹里躺着…"，
   //   对话越刷越长，而且用户以为系统在重复说话。
+  // ★ 2026-11-29：但开场入口（optFav/optHot/首屏CTA）必须始终渲染——
+  //   早退只跳过气泡，不跳过入口，否则用户无处可点。
+  let hasHistory = false;
   try{
     if((PH[persona] || []).length > 0){
+      hasHistory = true;
       enableInput(true);
       try{ refreshDataSourceBadge(); }catch(e){}
       try{ loadLadder(); }catch(e){}
-      return;
+      // 不 return，继续渲染入口按钮
     }
   }catch(e){}
+  
+  if(hasHistory){
+    // 有历史：跳过开场气泡，但渲染入口
+    const msgBox = MS();
+    if(!msgBox) return;
+    // 渲染首屏主入口
+    const cta = el('div','first-cta');
+    cta.innerHTML = `<button class="fc-btn" id="fcImm">
+        <span class="fc-ico">▶</span>
+        <span class="fc-t"><b>30 秒看完我的认知剖面</b>
+        <i>9 屏，刷完你就知道它和普通 AI 问答差在哪</i></span>
+        <span class="fc-go">→</span>
+      </button>`;
+    msgBox.appendChild(cta);
+    const cta2 = el('div', 'first-cta-sub');
+    cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
+      + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>';
+    msgBox.appendChild(cta2);
+    const _fs = document.getElementById('fsStar');
+    if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
+    const _ff = document.getElementById('fsFav');
+    if(_ff) _ff.onclick = async ()=>{ try{ const m={}; try{m=await api('/api/open?persona='+encodeURIComponent(persona));}catch(e){} startFavFlow(m); }catch(e){} };
+    const _fc = document.getElementById('fcImm');
+    if(_fc) _fc.onclick = ()=>{ try{ openImmersion(true); }catch(e){} };
+    // 渲染选项按钮
+    window.src = el('div','opts');
+    const src = window.src;
+    src.innerHTML = `<button class="opt" id="optFav"><span class="num">1</span><span><b>从我的收藏夹学</b><br><span style="font-size:11.5px;color:var(--dim)">那些收藏了但没读完的文章</span></span></button>
+      <button class="opt" id="optHot"><span class="num">2</span><span><b>从知乎热榜学</b><br><span style="font-size:11.5px;color:var(--dim)">今天的全网热议，正在发生</span></span></button>`;
+    msgBox.appendChild(src);
+    document.getElementById('optFav').onclick = async ()=>{ try{ const m={}; try{m=await api('/api/open?persona='+encodeURIComponent(persona));}catch(e){} startFavFlow(m); }catch(e){} };
+    document.getElementById('optHot').onclick = ()=>startHotFlow();
+    return;
+  }
 
   // 开场
   let meta={};
@@ -7745,14 +7783,19 @@ try{ refreshProfileStrip(false); }catch(e){}
 //   理由：官方初审「AI 场景价值」占 40%，而我们最值钱的动作（洞察链）
 //   原本藏在侧栏深处，评委 3 分钟内点不到。现在自动跑一次，直接摆出来。
 //   只在有 ≥3 篇收藏、且本次会话没跑过时触发；失败就静默，不打扰开场。
+// ★ 2026-11-29 二修：只在用户已经开始交互后才显示洞察预告。
+//   如果面板还是空的（全新会话），就不要抢占开场入口的位置。
 async function primeInsightTeaser(){
   try{
     if(sessionStorage.getItem('tx_chain_primed')) return;
+    const box = document.getElementById('msgs-先生');
+    if(!box) return;
+    // ★ 核心修复：面板空的就别往里塞，否则会让开场流程误判"有历史"
+    const existingMsgs = box.querySelectorAll('.msg');
+    if(existingMsgs.length === 0) return;
     const st = await api('/api/zhihu/favorites-status');
     if(!st || (st.count||0) < 3) return;
     sessionStorage.setItem('tx_chain_primed','1');
-    const box = document.getElementById('msgs-先生');
-    if(!box) return;
     const tip = document.createElement('div');
     tip.className = 'system-hint';
     tip.textContent = '正在看你收藏的这 '+st.count+' 篇之间有没有关系…';
