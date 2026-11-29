@@ -5047,17 +5047,28 @@ async function openImmersion(autofill) {
     renderImmersion();
     // ★ 说明条要在沉浸层内部，并且在每次渲染之后补 ——
     //   放在外面会被重新渲染冲掉（实测第一个版本就是这样，等于没标）。
+    // ★ 2026-11-29：不只在"这次自动填了"时标，
+    //   只要当前数据源是演示，就标明 —— 任何时候看演示数据都该知道。
     try{
-      if(_cold && autofill !== false){
-        const st = document.getElementById('immStage');
-        if(st && !document.getElementById('immAutoNote')){
-          const n = document.createElement('div');
-          n.id = 'immAutoNote';
-          n.className = 'imm-auto-note';
-          n.textContent = '这一屏用的是演示数据（你还没有导入自己的收藏）。';
-          st.insertBefore(n, st.firstChild);
-        }
-      }
+      (async ()=>{
+        let _isDemo = false;
+        try{
+          const st = await api('/api/zhihu/favorites-status');
+          _isDemo = (st && st.source === 'demo');
+        }catch(e){}
+        const box = document.getElementById('immStage');
+        if(!box) return;
+        const old = document.getElementById('immAutoNote');
+        if(_isDemo){
+          if(!old){
+            const n = document.createElement('div');
+            n.id = 'immAutoNote';
+            n.className = 'imm-auto-note';
+            n.textContent = '这一屏用的是演示数据（你还没有导入自己的收藏）。';
+            box.insertBefore(n, box.firstChild);
+          }
+        }else if(old){ old.remove(); }
+      })();
     }catch(e){}
   } catch (e) {
     document.getElementById('immStage').innerHTML =
