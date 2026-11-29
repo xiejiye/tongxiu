@@ -108,20 +108,33 @@
   // ★ 2026-11-29：插图换成**真截图**（我作为用户把功能真跑了一遍截下来的），
   //   不再用示意图。脚本生成的 SVG 留在下面作兜底（图片加载失败时用）。
   var IMGS = {
-    persona: {src: 'guide/1-persona.png', alt: '顶部三个人格切换', cap: '点这里切换：先生 / 同伴 / 恋人'},
-    swipe:   {src: 'guide/2-immersion.png', alt: '沉浸式回顾的一屏', cap: '一张卡一屏，底部是计数'},
-    graph:   {src: 'guide/6-starmap.png', alt: '认知星图', cap: '技能连成结构，枢纽被标出来'},
-    ladder:  {src: 'guide/3-ladder.png', alt: '认知阶梯的一层', cap: '每层：层名 + 这句话 + 原文引用'},
-    chat:    {src: 'guide/4-publish.png', alt: '回写知乎的草稿', cap: '生成的草稿可直接复制'},
-    list:    {src: 'guide/5-arch.png', alt: '收藏夹考古时间轴', cap: '最早的一篇埋在哪天'},
-    side:    {src: 'guide/7-sidebar.png', alt: '侧栏（含记忆曲线）', cap: '侧栏：阶梯 / 洞察链 / 记忆曲线'}
+    persona: [
+      {src: 'guide/p-xiansheng.png', cap: '先生：拆你的前提，不直接给答案'},
+      {src: 'guide/p-tongban.png', cap: '同伴：先自曝自己的卡点，再陪你啃'},
+      {src: 'guide/p-yueren.png', cap: '恋人：把道理绑在你们之间的事上'}
+    ],
+    swipe: [
+      {src: 'guide/imm-1.png', cap: '第 1 屏：你收藏了 5 篇，最久 14 天'},
+      {src: 'guide/imm-2.png', cap: '第 2 屏：镜子——平均每 3 天收一篇'}
+    ],
+    insight: [{src: 'guide/insight.png', cap: '侧栏洞察链：两篇其实是同一件事'}],
+    graph: [{src: 'guide/starmap.png', cap: '认知星图：技能连成结构，枢纽被标出'}],
+    ladder: [
+      {src: 'guide/ladder-2.png', cap: 'L2 机制层（Lv3 解锁）'},
+      {src: 'guide/ladder-4.png', cap: 'L4 范式层（Lv6 解锁）—— 我确实是升到 6 级才截到的'}
+    ],
+    chat: [{src: 'guide/publish.png', cap: '回写知乎：生成的草稿可直接复制'}],
+    list: [{src: 'guide/arch.png', cap: '收藏夹考古：时间轴上是你的收藏'}],
+    memory: [{src: 'guide/memory.png', cap: '记忆曲线：哪些技能快忘了'}]
   };
 
   function realShot(key) {
-    var m = IMGS[key];
-    if (!m) return null;
-    return '<figure class="shot"><img src="/' + m.src + '" alt="' + m.alt + '" loading="lazy" '
-      + '<figcaption>' + m.cap + '</figcaption></figure>';
+    var arr = IMGS[key];
+    if (!arr || !arr.length) return null;
+    return arr.map(function (m) {
+      return '<figure class="shot"><img src="/' + m.src + '" alt="' + m.cap + '" loading="lazy">'
+        + '<figcaption>' + m.cap + '</figcaption></figure>';
+    }).join('');
   }
 
   // 覆盖：优先真截图
@@ -133,6 +146,9 @@
   MOCK.ladder = function () { return realShot('ladder') || _mockLadder(); };
   MOCK.chat = function () { return realShot('chat') || _mockChat(); };
   MOCK.list = function () { return realShot('list') || _mockList(); };
+  MOCK.insight = function () { return realShot('insight'); };
+  MOCK.memory = function () { return realShot('memory'); };
+  MOCK.persona = function () { return realShot('persona') || _mockPersona(); };
 
   // 每个功能的详情：步骤 + 解锁说明
   var DETAIL = {
@@ -147,7 +163,7 @@
       unlock: '开始就能用。有收藏时是 5 屏，读过之后会变成 10 屏。'
     },
     '洞察链 · 两篇其实是同一件事': {
-      mock: 'graph',
+      mock: 'insight',
       steps: ['首屏会自动跑一次（约 2 秒）', '也能点侧栏「洞察链」手动触发', '它给出两篇标题 + 它们共同在问的问题'],
       unlock: '收藏 ≥3 篇才出现。少于 3 篇没有可比的东西。'
     },
@@ -172,7 +188,7 @@
       unlock: '读过 ≥2 篇后节点才会连起来。没读过时只有孤立的点。'
     },
     '记忆曲线 · 该复习了': {
-      mock: 'ladder',
+      mock: 'memory',
       steps: ['侧栏「记忆曲线」看待复习队列', '点「一键复习」，选「忘了 / 想起来了 / 很轻松」', '系统按遗忘曲线安排下次复习时间'],
       unlock: '读过 ≥1 篇后出现待复习项。'
     }
