@@ -419,11 +419,21 @@ def _remember_facts(msgs):
                 last_user = m.get("content") or ""
                 break
         facts = SESSION.setdefault("user_facts", [])
-        for f in _extract_facts(last_user):
+        _new_f = _extract_facts(last_user)
+        for f in _new_f:
             if f not in facts:
                 facts.append(f)
         SESSION["user_facts"] = facts[-8:]
         if not facts:
+            return msgs
+        # ★ 2026-11-29：只有在用户**确实在问关于他自己**的时候才注入规则。
+        #   实测灾难：用户问「聊聊这条热榜：肯德基为什么下架吮指原味鸡」，
+        #   先生第一句却是「你没跟我说过你叫什么，我该怎么叫你？」——
+        #   因为这条规则被无差别注入，模型就拿它当了开场白。
+        _self_cue = any(k in last_user for k in
+                        ("我叫", "我是谁", "记得我", "叫什么", "我的名字",
+                         "我最近", "我在准备", "我在学", "我卡在", "我想学"))
+        if not _self_cue:
             return msgs
         body = "；".join(facts)
         for m in msgs:
@@ -431,7 +441,9 @@ def _remember_facts(msgs):
                 m["content"] = (m.get("content") or "") + (
                     chr(10) + "【他亲口说过的事】" + body
                     + chr(10) + "规则：只能引用上面列出的话，不要推断他的身份、经历或计划；"
-                    "没列出来的一律说「你没跟我说过」。")
+                    "没列出来的一律说「你没跟我说过」。"
+                    "注意：这条只在对方问起关于他自己的事时才适用；"
+                    "不要主动去问对方的名字或身份。")
                 break
     except Exception:
         pass

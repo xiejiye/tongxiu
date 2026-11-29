@@ -50,6 +50,24 @@ def inject(msgs: List[Dict], session) -> List[Dict]:
             if hit:
                 break
         if not hit:
+            # ★ 2026-11-29：他说的是《热榜标题》这类不在收藏里的内容。
+            #   实测问题：用户说「聊聊这条热榜：肯德基为什么下架吮指原味鸡」，
+            #   先生却接着讲上一篇的「第一笔储蓄」——因为没注入，模型就漂回旧话题。
+            #   补一条「他刚提到的内容」：就这条回应，且不许假装读过正文。
+            t0 = titles[0].strip()
+            if t0:
+                _is_hot = "热榜" in last
+                blk = ("【他刚提到的" + ("知乎热榜" if _is_hot else "内容") + "】《" + t0 + "》" + NL +
+                       ("这条不在他的收藏夹里——不要说成「你收藏的这篇」。"
+                        if _is_hot else "") +
+                       "规则：就这一条回应，不要跳回之前聊过的话题；"
+                       "尽量在回答里点出它的标题关键词，让他确认你在说他说的那条。"
+                       "你手上没有这条的正文，不要假装读过、不要编造它的观点；"
+                       "可以直接拆解这个话题本身——它在争什么、常见哪几种立场。")
+                for m in msgs:
+                    if m.get("role") == "system" and "【他刚提到的内容】" not in (m.get("content") or ""):
+                        m["content"] = (m.get("content") or "") + NL + blk
+                        break
             return msgs
 
         name = (hit.get("title") or "").strip()
