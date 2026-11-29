@@ -38,9 +38,20 @@ def inject(msgs: List[Dict], session) -> List[Dict]:
             if m.get("role") == "user":
                 last = m.get("content") or ""
                 break
-        if "《" not in last:
-            return msgs
         titles = _REF.findall(last)
+        if not titles:
+            # ★ 2026-11-29：他说「你先讲讲这篇文章讲了什么」时，当轮没有《》。
+            #   回看最近几轮用户消息里的篇名，沿用最近一次提到的那篇。
+            for m in reversed(msgs or []):
+                if m.get("role") != "user":
+                    continue
+                c = m.get("content") or ""
+                if c == last:
+                    continue
+                t = _REF.findall(c)
+                if t:
+                    titles = t
+                    break
         if not titles:
             return msgs
         favs = session.get("real_favorites") or []
@@ -72,6 +83,29 @@ def inject(msgs: List[Dict], session) -> List[Dict]:
 
         name = (hit.get("title") or "").strip()
         excerpt = (hit.get("excerpt") or "").strip()
+
+        # ★ 2026-11-29：收藏里只有标题，但我们**本地文章库里可能是有全文的**
+        #   （演示文章 / 当前正在读的那篇）。
+        #   实测问题：先生对《为什么商场一楼永远卖化妆品，顶楼才是电影院？》
+        #   说「我这边只有标题，没有正文」——可那篇的全文就在 engine.DEMO_ARTICLE 里。
+        if not excerpt:
+            try:
+                import engine as _eng
+                cands = [session.get("article"), getattr(_eng, "DEMO_ARTICLE", None),
+                         getattr(_eng, "DEMO_ARTICLE_2", None)]
+                for a in cands:
+                    if not a:
+                        continue
+                    at = (getattr(a, "title", "") or "").strip()
+                    if not at:
+                        continue
+                    if at == name or (len(name) >= 6 and (name in at or at in name)):
+                        body_txt = (getattr(a, "content", "") or "").strip()
+                        if body_txt:
+                            excerpt = "【正文节选】" + body_txt[:600]
+                            break
+            except Exception:
+                pass
         head = "【他刚点名的那一篇】《" + name + "》"
         if excerpt:
             body = head + NL + "摘要：" + excerpt[:400]
