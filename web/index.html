@@ -7431,6 +7431,20 @@ function foldSideSecondary(){
 }
 try{ foldSideSecondary(); }catch(e){}
 
+// ★ 2026-11-29：侧栏写死「8 屏」，但冷启动（只有收藏、没学过）实际只有 4 屏。
+//   评委点开数一下就会发现对不上。改成按真实屏数显示，桌面和移动抽屉都更新。
+async function syncImmCountLabel(){
+  try{
+    const d = await api('/api/immersion');
+    const n = (d && (d.cards || []).length) || 0;
+    if(!n) return;
+    document.querySelectorAll('.imm-entry-d').forEach(el=>{
+      el.textContent = n + ' 屏，刷完你自己的认知剖面';
+    });
+  }catch(e){}
+}
+try{ setTimeout(()=>{ syncImmCountLabel(); }, 1500); }catch(e){}
+
 // 画像条：启动即画，导入收藏后也会刷新
 try{ refreshProfileStrip(true); }catch(e){}
 

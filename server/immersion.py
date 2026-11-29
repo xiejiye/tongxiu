@@ -247,10 +247,10 @@ def build_stream(session: Dict) -> List[Dict]:
         if _span and _per >= 1:
             _mbody = (f"这 {len(favs)} 篇横跨 {_span} 天——"
                       + f"平均每 {_per:.0f} 天，你就往这里放一篇。"
-                      + chr(10) + "收藏是个动作，读完是个决定；你一直在做前一个。")
+                      + chr(10) + "收藏是个动作，读完是个决定——这两个动作，隔着的就是理解。")
         else:
             _mbody = (f"这 {len(favs)} 篇几乎是一口气收进来的。"
-                      + chr(10) + "收藏是个动作，读完是个决定；你一直在做前一个。")
+                      + chr(10) + "收藏是个动作，读完是个决定——这两个动作，隔着的就是理解。")
         cards.append({
             "kind": "mirror",
             "eyebrow": "第一面镜子 · 节奏",
@@ -286,10 +286,10 @@ def build_stream(session: Dict) -> List[Dict]:
             if _gap_tag and _gap_tag != _top_tag:
                 _body = (f"你收得最多的是「{_top_tag}」（{top[0][1]} 篇），"
                          + chr(10) + f"但一次没打开的最多的，是「{_gap_tag}」。"
-                         + chr(10) + "也就是说：你最想懂的，恰恰是你最不敢碰的那类。")
+                         + chr(10) + "也就是说：你收得最多的那类，和你真正打开的，可能不是同一批。")
             else:
                 _body = (f"收藏夹里最常出现：{top_s}。" + chr(10)
-                         + "收藏是「我以为我想成为的人」；没读完的，才是真相。")
+                         + "收藏是「我以为我想成为的人」；读完的，才是你真的成了的人。")
             cards.append({
                 "kind": "taste",
                 "eyebrow": "你的知乎收藏夹 · 偏好指纹",
