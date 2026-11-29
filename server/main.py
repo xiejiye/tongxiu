@@ -938,6 +938,9 @@ async def demo_seed(body: Dict = None):
          "read_pct": 12 if sd["days_ago"] > 10 else 8}
         for i, sd in enumerate(SEED)
     ]
+        # ★ 标清来源：演示数据不能冒充"用户导入"或"本人账号"
+        SESSION["fav_source"] = "demo"
+        SESSION.pop("fav_from_user", None)
 
     # ★ 认知阶梯：演示数据也要有「爬过的痕迹」
     # 真实用户是读一篇记一层；这里按「两周的真实节奏」铺阶梯：
@@ -1872,6 +1875,7 @@ async def api_immersion():
         # ★ 用户强调"每个用户收藏夹不一样"——real_favorites 存了但没传给
         #   builder，偏好指纹屏就永远不出现（和 long_memory 同类断点）。
         "real_favorites": SESSION.get("real_favorites") or [],
+        "source": SESSION.get("fav_source") or ("import" if (SESSION.get("real_favorites") or []) else "demo"),
     }
     return _im.summary(_im.build_stream(_s))
 
@@ -2847,7 +2851,9 @@ async def persona_context():
 
     return {
         "ok": True,
+        "source": (SESSION.get("fav_source") or ("import" if SESSION.get("real_favorites") else "demo")),
         "has_favorites": True,
+        "source": (SESSION.get("fav_source") or ("import" if SESSION.get("real_favorites") else "demo")),
         "count": len(favs),
         "top_topics": [{"tag": t, "n": n} for t, n in top_topics],
         "oldest": ({

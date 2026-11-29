@@ -5932,14 +5932,24 @@ function openRoute(){
 // ── 认知画像条：把「你自己的数字」放在第一屏 ──────────────────
 // 评委视角：原来第一屏只有一堆气泡，没有可记住的画面。
 // 这里用真实数据做视觉锚点 —— 大号衬线数字 + 发丝线，不靠装饰。
-async function refreshProfileStrip(){
+async function refreshProfileStrip(allowSeed){
   const box = document.getElementById('profileStrip');
   if(!box) return;
-  let count = 0, days = 0, topic = '', sub = '';
+  let count = 0, days = 0, topic = '', sub = '', _isDemo = false;
   try{
-    const pc = await api('/api/persona/context');
+    let pc = await api('/api/persona/context');
+    // ★ 2026-11-29：评委第一次打开时没有任何收藏 → 画像条被隐藏，
+    //   而它恰好是「3 秒看懂这产品」最强的一块。空数据时用演示收藏填上，
+    //   徽章会明确写"演示数据"，不会冒充真实。
+    if(allowSeed && (!pc || !pc.has_favorites)){
+      try{
+        await api('/api/demo/seed', {method:'POST', body:{}});
+        pc = await api('/api/persona/context');
+      }catch(e){}
+    }
     if(pc && pc.has_favorites){
       count = pc.count || 0;
+      _isDemo = (pc.source === 'demo');
       if(pc.oldest && pc.oldest.days_ago) days = pc.oldest.days_ago;
       const tops = pc.top_topics || [];
       if(tops.length){
@@ -5965,7 +5975,12 @@ async function refreshProfileStrip(){
     + item(topic || '—', '', '你的主话题', sub || '')
     // ★ 场景价值一句话：把三个数字连成一个判断，而不是三个孤立指标。
     // ★ 只说自己能证明的：收藏数是真的，"读没读懂"我们判不了，不能替用户下结论。
-    + `<div class="ps-verdict">你在意的其实是「${esc(topic||'这一类问题')}」——这 ${count} 篇是你自己挑的，值得被真正读懂一次。</div>`;
+    // ★ 演示数据不能冒充"你自己挑的"——这是两回事。
+    + `<div class="ps-verdict">你在意的其实是「${esc(topic||'这一类问题')}」——`
+      + (_isDemo
+          ? `这 ${count} 篇是演示收藏；换成你自己的，它会说出你自己的结论。`
+          : `这 ${count} 篇是你自己挑的，值得被真正读懂一次。`)
+      + `</div>`;
 }
 
 // ── 输入框上方的快捷引用（热榜 / 我的收藏按时间排序）────────────
@@ -7349,7 +7364,7 @@ try{
 }catch(e){}
 
 // 画像条：启动即画，导入收藏后也会刷新
-try{ refreshProfileStrip(); }catch(e){}
+try{ refreshProfileStrip(true); }catch(e){}
 
 // ★ 2026-11-29 · 赛道落地：把「你以为不相干的两篇其实是同一件事」提到第一屏。
 //   理由：官方初审「AI 场景价值」占 40%，而我们最值钱的动作（洞察链）
