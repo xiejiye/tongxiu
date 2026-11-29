@@ -6573,8 +6573,18 @@ async function main(){
       const d = await api('/api/next-article',{method:'POST'});
       await aiSay(`这次换一篇：<b>《${esc(d.article.title)}》</b>`,600);
       favCard(await aiSay('',50), d.article.title, d.article.meta);
-      await aiSay('这篇也一样——我先讲给你听，讲完问你问题。',600);
-      stageThree(); // 简化流程：直接重档验证
+      // 这句原本承诺"先讲再问"，但紧接着 pickFavorite 又会问一次同样的话 ——
+      // 承诺重复等于噪音。改成只交接，不重复许诺。
+      await aiSay('那就这篇。',500);
+      // ★ 2026-11-29 修：原来这里直接 stageThree()，讲解从未发生，
+      //   用户看到的是「我先讲给你听」紧跟一个"第三问"——明显在骗人。
+      //   改为走 pickFavorite 的完整链路（先讲，再问）。
+      try{
+        await pickFavorite({title: d.article.title, excerpt:'', days_ago:null, read_pct:0});
+      }catch(e){
+        await aiSay('（这一篇没讲出来，换回原来的流程）',400);
+        stageThree();
+      }
     }catch(e){
       aiSay('（切换文章需要后端支持，当前演示单篇模式）',400);
     }
@@ -6859,17 +6869,22 @@ async function pickFavorite(f){
   await aiSay(wake.replace('讲完，我问你一个问题？','<b>讲完，我问你一个问题？</b>'), 900);
   showBoard();
   showInterrupt(true);
-  addBoardItem('第一步', '选一个概念，试着<b>讲出来</b>');
-  addBoardItem('第二步', '讲到卡壳，<b>回去重看</b>');
-  addBoardItem('第三步', '<b>简化</b>：把术语换成孩子的话');
-  addBoardItem('核心', '教，是最好的学');
-  await aiSay(
-    '三分钟，只讲骨架——<b>费曼学习法就三步</b>：<br>'
-    + '① 选一个概念，试着讲出来<br>'
-    + '② 讲到卡壳，回去重看<br>'
-    + '③ 简化：把术语换成小孩子听得懂的话<br><br>'
-    + '核心是——<b class="hl">教，是最好的学。</b>'
-    + '<span style="color:var(--dim)">「讲给别人听」会强迫你把模糊的地方想清楚。</span>', 1100);
+  // ★ 2026-11-29 修：这段讲解原来写死成「费曼学习法三步」，
+  //   换任何一篇收藏都讲费曼 —— 讲的和问的不是同一篇，最伤信任。
+  //   现在改为按**当前这篇文章**生成（L1 层），拿不到就说实话。
+  let _lec = '';
+  try{
+    const _d1 = await api('/api/ladder/depth', {method:'POST', body:{layer:1}});
+    _lec = (_d1 && (_d1.insight || _d1.one_line) || '').trim();
+  }catch(e){}
+  if(_lec){
+    addBoardItem('这篇在讲什么', esc(_lec.split('。')[0].slice(0,26)));
+    await aiSay('三分钟，只讲骨架——<br>' + esc(_lec), 1100);
+  }else{
+    addBoardItem('提示', '这一篇的讲解这次没生成出来');
+    await aiSay('这一篇的讲解这次没生成出来（模型没响应）。我们直接进验证——'
+                + '答不上来的地方，正好是没读到的地方。', 900);
+  }
   hideBoard();
   showInterrupt(false);
 
@@ -6888,11 +6903,19 @@ async function pickFavorite(f){
   // 实测漏了这一句：pick-article 成功、问答也开始了，但阶梯面板一动不动。
   try { loadLadder(); } catch(e) {}
   try { loadGifts(); } catch(e) {}
-  const qb = await aiSay('可以直接输入，也可以点一个示范回答试试判卷：',500);
-  optsInto(qb, [
-    '因为讲的时候要组织语言，组织不出来就是没懂',
-    '因为教别人很费时间，费时间说明内容难',
-  ], (i,opt)=>submitLight(opt));
+  // ★ 2026-11-29 修：这两个示范回答是写死的费曼内容。
+  //   换别的话题还端出来，就是"讲商场、示范答费曼"。
+  //   只在确实是费曼那篇时才给；其余话题只留输入框。
+  const _isFei = !!(f && f.title && f.title.indexOf('费曼') >= 0);
+  if(_isFei){
+    const qb = await aiSay('可以直接输入，也可以点一个示范回答试试判卷：',500);
+    optsInto(qb, [
+      '因为讲的时候要组织语言，组织不出来就是没懂',
+      '因为教别人很费时间，费时间说明内容难',
+    ], (i,opt)=>submitLight(opt));
+  }else{
+    await aiSay('直接写下你自己的一句话就行——不用长，能说清就够。',500);
+  }
 }
 
 // 热榜学习流程（真实知乎生态）
