@@ -79,7 +79,9 @@ def build_stream(session: Dict) -> List[Dict]:
                       if _oldest else "这些你都收着，" + chr(10) + "还没真正打开"),
             "body": (f"你的知乎收藏夹里躺着 {len(favs)} 篇。"
                      + (f" 其中 {_never} 篇一次都没打开过。" if _never else "")
-                     + (f" 还有 {_half} 篇读了一半。" if _half else "")),
+                     # ★ 2026-11-29：read_pct 是 8~12%，说"读了一半"是假的。
+                     #   改成"开了个头"——这是 read_pct 在 (0,100) 区间唯一能支持的说法。
+                     + (f" 还有 {_half} 篇只开了个头。" if _half else "")),
             "hook": "往下，看看你到底在收藏什么",
         })
         # 收藏夹的"题材指纹"——纯统计，不需要学过
@@ -130,19 +132,25 @@ def build_stream(session: Dict) -> List[Dict]:
             _never = len([f for f in favs
                           if isinstance(f.get("read_pct"), int) and f["read_pct"] <= 5])
             _opened_ratio = _never / max(1, len(favs))
-            if _opened_ratio >= 0.7:
+            # ★ 2026-11-29：读进度全是 None 时，上面三种说法都是编的
+            #   （尤其"你其实读了不少"——我们根本不知道）。先看有没有已知数据。
+            _known = [f for f in favs if isinstance(f.get("read_pct"), int)]
+            if not _known:
+                _read = ""   # 未知就不说；镜子屏已经说过一次，不要相邻两屏重复
+            elif _opened_ratio >= 0.7:
                 _read = "而且七成以上一次都没点开过"
             elif _opened_ratio >= 0.4:
                 _read = "差不多一半只开了个头"
             else:
-                _read = "你其实读了不少，只是没整理"
+                _read = "开了个头就放下了，不是你懒，是没接上"
 
             cards_n.append({
                 "kind": "taste",
                 "eyebrow": "你收藏的东西，有形状",
                 "title": "你收藏的最多的是" + chr(10) + (
                     "回答" if _top[0][0] == "answer" else "专栏文章"),
-                "body": _lean + "。" + chr(10) + _rhythm + "，" + _read + "。"
+                # 2026-11-29：_read 可能为空（读进度未知），不能直接接 "，" 变成「，。」
+                "body": _lean + "。" + chr(10) + _rhythm + ("，" + _read if _read else "") + "。"
                         + chr(10) + " · ".join(f"{k} {v} 篇" for k, v in _top),
                 "hook": "这不是随机列表，是你的兴趣地图",
             })
@@ -153,8 +161,12 @@ def build_stream(session: Dict) -> List[Dict]:
                 "kind": "mirror",
                 "eyebrow": "最久的一篇",
                 "title": f"《{(_worst.get('title') or '')[:22]}》",
+                # ★ 2026-11-29：read_pct 未知（None）时不要打印"0%"——
+                #   那等于断言用户没读过，而接口根本没给这个信息。
                 "body": (f"你收藏它已经 {int(_worst.get('days_ago') or 0)} 天。"
-                         f" 阅读进度 {_worst.get('read_pct') or 0}%。"),
+                         + (f" 阅读进度 {_worst.get('read_pct')}%。"
+                            if isinstance(_worst.get('read_pct'), int)
+                            else " 读到哪一步，知乎接口没告诉我们。")),
                 "hook": "要不要现在就把它读完？",
             })
         # ★ 2026-11-29：末屏不再说"挑那篇你最不敢碰的"这种空话——
@@ -168,7 +180,7 @@ def build_stream(session: Dict) -> List[Dict]:
         if _start and (_start.get("title") or "").strip():
             _t = str(_start.get("title"))[:26]
             _d = int(_start.get("days_ago") or 0)
-            _body = ("你已经知道自己最爱收藏什么、最不敢碰什么了。" + chr(10)
+            _body = ("你已经知道自己最爱收藏什么、最久没动的是哪一篇了。" + chr(10)
                      + f"就从这一篇开始：《{_t}》——你放了 {_d} 天。" + chr(10)
                      + "三分钟，让我陪你把它讲一遍。讲不清的地方，就是你的边界。")
             _hook = "回到上面，就点这一篇"
@@ -225,13 +237,27 @@ def build_stream(session: Dict) -> List[Dict]:
     # ---- 2. 镜子：最老的一篇 ----
     if learned:
         oldest = min(learned, key=lambda x: (x.get("at") or 0))
+        # ★ 2026-11-29 修「第 1 屏和第 2 屏说同一件事」：
+        #   开场已经说了"最久的一篇放了 14 天"，镜子屏又写"你在 14 天前收藏了它"。
+        #   同一件事说两遍，在"每一屏都要升级"的产品里是最扎眼的自我违背。
+        #   改成只有这一屏才有的信息：收藏的节奏（横跨多少天、平均几天收一篇）。
+        _ds2 = sorted(int(f.get("days_ago") or 0) for f in favs) if favs else []
+        _span = (_ds2[-1] - _ds2[0]) if len(_ds2) >= 2 else 0
+        _per = (_span / max(1, len(_ds2) - 1)) if _span else 0
+        if _span and _per >= 1:
+            _mbody = (f"这 {len(favs)} 篇横跨 {_span} 天——"
+                      + f"平均每 {_per:.0f} 天，你就往这里放一篇。"
+                      + chr(10) + "收藏是个动作，读完是个决定；你一直在做前一个。")
+        else:
+            _mbody = (f"这 {len(favs)} 篇几乎是一口气收进来的。"
+                      + chr(10) + "收藏是个动作，读完是个决定；你一直在做前一个。")
         cards.append({
             "kind": "mirror",
-            "eyebrow": "第一面镜子 · 收藏",
-            "title": f"《{(oldest.get('topic') or '')[:22]}》",
-            "body": f"你在 {_fmt_days(oldest.get('at'))} 收藏了它。"
-                    "当时的想法大概是：这个有用，等有空再看。",
-            "hook": "有空是哪天？往下看",
+            "eyebrow": "第一面镜子 · 节奏",
+            "title": f"你平均每 {_per:.0f} 天，" + chr(10) + "就往这里放一篇" if _span and _per >= 1
+                     else "这些是你一口气收进来的",
+            "body": _mbody + chr(10) + f"最早的那篇是《{(oldest.get('topic') or '')[:22]}》。",
+            "hook": "收得快，读得慢吗？往下看",
         })
 
     # ---- 2.5 收藏夹偏好：每个用户的知乎收藏夹都不同 ----

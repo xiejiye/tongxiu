@@ -131,7 +131,10 @@ def _norm_item(it: Dict) -> Dict[str, Any]:
         "type": ctype,
         "excerpt": (it.get("Summary") or it.get("Excerpt") or it.get("excerpt") or "")[:200],
         "days_ago": int(days or 0),
-        "read_pct": 0,
+        # ★ 2026-11-29：知乎接口不返回阅读进度。填 0 会让下游说出
+        #   「40 篇一次都没打开过」「阅读进度 0%」——这是我们编的用户行为。
+        #   未知就是未知，用 None 表示，下游据此闭嘴。
+        "read_pct": None,
     }
 
 
