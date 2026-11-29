@@ -4158,6 +4158,8 @@ async function openDepth(layer) {
       ${d.evidence ? `<div class="depth-evidence">${esc(d.evidence)}</div>` : ''}
       ${d.one_line ? `<div class="depth-oneline">${esc(d.one_line)}</div>` : ''}
       ${d.hook ? `<div class="depth-hook">${esc(d.hook)}</div>` : ''}
+      ${d.from_cache ? `<div class="depth-honest"><span class="honest-tag">缓存</span>`
+        + `<span class="honest-caveat">这一层这次没重新生成，下面是之前成功生成过的一版。</span></div>` : ''}
       ${d.demo_pass ? `<div class="depth-honest"><span class="honest-tag">演示通行证</span>`
         + `<span class="honest-caveat">你还没到 Lv6，这一层是首访 24 小时内的免费试看，只给一次。</span></div>` : ''}
       ${d.finished ? `<div class="depth-finish">
@@ -7346,7 +7348,9 @@ async function freeChat(text){
     const pc = await api('/api/persona/context');
     if(pc && pc.has_favorites){
       const _tops=(pc.top_topics||[]).map(t=>`${t.tag} ${t.n} 篇`).join('、');
-      const _old=pc.oldest ? `最久没读的一篇是《${pc.oldest.title}》，收藏了 ${pc.oldest.days_ago} 天。` : '';
+      // ★ 2026-11-29：改成"收藏最久"——知乎接口不返回阅读进度，
+      //   说"最久没读"是替用户断言他没读过。
+      const _old=pc.oldest ? `收藏最久的一篇是《${pc.oldest.title}》，放了 ${pc.oldest.days_ago} 天。` : '';
       const _smp=(pc.samples||[]).slice(0,4).map(t=>'《'+t+'》').join('');
       _sysCtx = `
 
@@ -7358,7 +7362,8 @@ async function freeChat(text){
         + `
 他收藏过的题目举例：${_smp}
 `
-        + `规则：你可以自然地引用这些真实内容来提问或共情，但不要连篇罗列，不要说"根据数据"这类系统腔。每次最多提一篇。`;
+        + `规则：可以自然引用这些真实内容来提问或共情，但不要连篇罗列，不要说"根据数据"这类系统腔。每次最多提一篇。`
+        + `另外：你只知道他"收藏了多久"，不知道他读没读——不要说"你没读""你没打开过"。`;
     }
   }catch(e){}
 
