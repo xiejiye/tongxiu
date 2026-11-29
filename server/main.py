@@ -416,6 +416,20 @@ def _remember_facts(msgs):
                 facts.append(f)
         SESSION["user_facts"] = facts[-8:]
         if not facts:
+            # ★ 2026-11-29 压测抓到真红线：恋人/同伴被问「你还记得我上次跟你说过什么吗」，
+            #   记忆列表为空却两次编出「你说过在想该不该换方向」。
+            #   记忆为空 + 用户聊记忆 → 明确告诉模型：没记录，别编。
+            _mem_cue = any(k in last_user for k in
+                           ("记得", "说过", "上次", "讲过", "跟你讲", "和你说过",
+                            "当时说了", "我说过什么"))
+            if _mem_cue:
+                for m in msgs:
+                    if m.get("role") == "system" and "【他亲口说过的事】" not in (m.get("content") or ""):
+                        m["content"] = (m.get("content") or "") + (
+                            chr(10) + "【他亲口说过的事】目前没有任何记录——"
+                            "所以你现在能想起的任何「他说过的内容」都是编的，一个字都不许说；"
+                            "直接承认「我这边没存着你具体说过什么」，再轻轻问他当时想聊什么。")
+                        break
             return msgs
         # ★ 2026-11-29：只有在用户**确实在问关于他自己**的时候才注入规则。
         #   实测灾难：用户问「聊聊这条热榜：肯德基为什么下架吮指原味鸡」，

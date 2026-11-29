@@ -2646,7 +2646,9 @@ function resumeThread(id){
 
 // ── 三条对话的持久化 ─────────────────────────────────────────
 // 用户要求：下次回来能接着上次的话题聊，并且能新建对话。
-const THREAD_KEY = 'tx_threads_v1';
+// ★ 2026-11-29 修复：THREAD_KEY 必须包含 client_id，否则所有会话共享历史
+//   导致新会话加载到旧会话的消息 → 开场跳过逻辑触发 → 入口按钮不出现
+function getThreadKey(){ return 'tx_threads_v1_' + clientId(); }
 function saveThreads(){
   try{
     const meta = {};
@@ -2655,12 +2657,12 @@ function saveThreads(){
       const last = arr.length ? arr[arr.length-1].content : '';
       meta[k] = {n: arr.length, last: String(last).slice(0,60), at: Date.now()};
     });
-    localStorage.setItem(THREAD_KEY, JSON.stringify({ph: PH, meta: meta, sum: PH_SUM}));
+    localStorage.setItem(getThreadKey(), JSON.stringify({ph: PH, meta: meta, sum: PH_SUM}));
   }catch(e){}
 }
 function loadThreads(){
   try{
-    const raw = localStorage.getItem(THREAD_KEY);
+    const raw = localStorage.getItem(getThreadKey());
     if(!raw) return false;
     const d = JSON.parse(raw);
     let any = false;
