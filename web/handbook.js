@@ -134,7 +134,7 @@
 
     var cards = FEATURES.map(function (f) {
       var locked = f.unlock.indexOf('Lv') === 0;
-      return '<div class="hb-card">'
+      return '<div class="hb-card" data-t="' + f.t + '">'
         + '<div class="top"><div class="art">' + art(f.art) + '</div>'
         + '<h3>' + f.t + '</h3></div>'
         + '<p>' + f.what + '</p>'
@@ -152,6 +152,28 @@
 
     document.body.appendChild(mask);
     document.body.appendChild(box);
+
+    box.querySelectorAll('.hb-card').forEach(function (c) {
+      c.style.cursor = 'pointer';
+      c.onclick = function () {
+        var t = c.getAttribute('data-t');
+        mask.classList.remove('on');
+        box.classList.remove('on');
+        if (window.__hbOpenDetail) window.__hbOpenDetail(t);
+        else console.warn('handbook-detail.js 未加载');
+      };
+    });
+
+    // 点卡片 → 打开该功能的详细插图
+    box.querySelectorAll('.hb-card').forEach(function (c) {
+      c.style.cursor = 'pointer';
+      c.onclick = function () {
+        var t = c.getAttribute('data-t');
+        mask.classList.remove('on');
+        box.classList.remove('on');
+        if (window.__hbOpenDetail) window.__hbOpenDetail(t);
+      };
+    });
 
     function close() {
       mask.classList.remove('on');
