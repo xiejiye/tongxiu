@@ -7609,7 +7609,10 @@ function surfaceKeyEntries(){
     if(!side || document.getElementById('keyEntries')) return;
     var card = document.getElementById('btnCard');
     var arch = document.getElementById('btnArch');
-    if(!card && !arch) return;
+    // ★ 2026-11-29：星图入口原来在「知识图谱」区块 = 被折叠 → 尺寸 0，点不到。
+    //   星图是评委最想看的可视化之一，必须可见。
+    var sm = document.getElementById('btnStarMap');
+    if(!card && !arch && !sm) return;
     var sec = document.createElement('div');
     sec.className = 'side-sec';
     sec.id = 'keyEntries';
@@ -7617,7 +7620,7 @@ function surfaceKeyEntries(){
       + '<span class="sec-sub">看完能带走的两样东西</span></h3>';
     var row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:6px';
-    [card, arch].forEach(function(b){
+    [sm, card, arch].forEach(function(b){
       if(!b) return;
       b.style.flex = '1'; b.style.minWidth = '0';
       row.appendChild(b);
