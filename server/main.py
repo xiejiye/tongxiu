@@ -3320,8 +3320,42 @@ async def zhihu_oauth_readiness():
     }
 
 
+def _auto_sync_once():
+    """首次打开时，若配置了 Access Secret，就把本人真实收藏拉进会话。
+
+    2026-11-29 用户连续三次指出的根因：页面打开只显示演示数据，
+    三个人格聊的也是演示内容 —— 因为没有自动接入真实收藏。
+    以后只要环境里有 secret，第一次访问就自动拉，一次成功即不再拉。
+    """
+    key = "auto_sync_ok"
+    try:
+        if SESSION.get(key):
+            return
+        SESSION[key] = True   # 先放行：同一会话只试一次，失败不再骚扰接口
+        if os.environ.get("ZHIHU_ACCESS_SECRET"):
+            import asyncio as _aio
+            _aio.create_task(_prewarm_chain())   # 顺带预热洞察链
+            async def _sync():
+                try:
+                    import zhihu_cli as _zc
+                    r = _zc.recent_favorites(limit=40)
+                    if r.get("ok") and (r.get("items") or []):
+                        SESSION["real_favorites"] = r["items"]
+                        SESSION["fav_source"] = "cli_self_account"
+                        SESSION["fav_from_user"] = True
+                except Exception:
+                    pass
+            _aio.create_task(_sync())
+    except Exception:
+        pass
+
+
 @app.get("/api/zhihu/favorites-status")
 async def zhihu_favorites_status():
+    try:
+        _auto_sync_once()
+    except Exception:
+        pass
     """前端查：现在是真实收藏还是演示数据"""
     real = SESSION.get("real_favorites") or []
     return {
