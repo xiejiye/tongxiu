@@ -2780,6 +2780,11 @@ function threadTitle(p){
 // 新建对话：只清空当前这个人格（另两条保留）
 async function newThread(p){
   p = p || persona;
+  // ★ 2026-11-29：开新对话必须把"答题阶段"一起重置。
+  //   否则用户以为在自由聊天，输入却被当成上一题的答案送去判卷 ——
+  //   实测三个人格都回同一句判卷反馈，看起来像人格坏了。
+  try{ if(typeof stage!=='undefined') stage='idle'; }catch(e){}
+  try{ if(typeof hitKeywords!=='undefined') hitKeywords=[]; }catch(e){}
   try{ archiveThread(p); }catch(e){}   // 先存进历史，随时能接上
   PH[p] = [];
   PH_SUM[p] = '';
@@ -6738,7 +6743,9 @@ async function main(){
 }
 
 async function startFavFlow(meta){
-  src.style.display='none';
+  // 2026-11-29：src 在某些状态（新对话后重渲染）可能不存在 —— 直接取属性会抛错，
+  // 表现为点「从我的收藏夹学」整个流程崩掉。
+  try{ if(src && src.style) src.style.display='none'; }catch(e){}
   // 拉收藏夹：优先真实（OAuth 已接通时），否则演示数据
   let favs=[], favMode='mock', loadErr='';
   try{
@@ -6927,7 +6934,9 @@ async function pickFavorite(f){
 
 // 热榜学习流程（真实知乎生态）
 async function startHotFlow(){
-  src.style.display='none';
+  // 2026-11-29：src 在某些状态（新对话后重渲染）可能不存在 —— 直接取属性会抛错，
+  // 表现为点「从我的收藏夹学」整个流程崩掉。
+  try{ if(src && src.style) src.style.display='none'; }catch(e){}
   try{
     const d = await api('/api/zhihu/hot');
     const b = await aiSay('这是今天的<b class="hl-p">知乎热榜</b>（真实数据）。挑一条，我带你拆解：',600);
