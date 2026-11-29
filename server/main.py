@@ -2802,7 +2802,17 @@ async def ladder_route_get():
     #   表现为 GET 500（我第一次就是这么写的）。
     base = ["deeper", "wider", "practical"]
     order = sorted(base, key=lambda k: (-int(vec.get(k, 0)), base.index(k))) if vec else list(base)
-    return {"ok": True, "vec": vec, "order": order,
+    # ★ 2026-11-29：把偏好**明说**出来，而不是默默排序。
+    #   用户看到"因为你上次选了更深"，会觉得被记住，而不是被算法安排。
+    _total = sum(int(v) for v in vec.values())
+    if _total <= 0:
+        _why = "你还没选过——三条路随便挑一条，我会记住。"
+    else:
+        _dom = order[0]
+        _n = int(vec.get(_dom, 0))
+        _why = ("你前 %d 次里选了 %d 次「%s」，所以这次先给你这条路。"
+                % (_total, _n, _ROUTE_LABELS[_dom][0]))
+    return {"ok": True, "vec": vec, "order": order, "why": _why,
             "choices": [{"key": k, "label": _ROUTE_LABELS[k][0],
                          "desc": _ROUTE_LABELS[k][1]} for k in order]}
 
