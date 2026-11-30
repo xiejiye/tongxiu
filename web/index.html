@@ -880,8 +880,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   .ps-lab{letter-spacing:1.4px}
 }
 
-/* 输入框上方的快捷引用条 */
-.composer-tools{display:flex;align-items:center;gap:8px;padding:8px 24px 0;flex-shrink:0}
+/* 输入框上方的快捷引用条：12 chip = 两行 × 6，行内可换行、移动端行内横滚 */
+.composer-tools{display:flex;flex-direction:column;gap:6px;padding:8px 24px 0;flex-shrink:0}
+.ct-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:6px}
 .ct-chip{min-height:36px;padding:0 12px;border-radius:999px;cursor:pointer;font-size:12px;
   border:1px solid var(--line-strong);background:var(--panel-strong);color:var(--dim);
   transition:.18s;white-space:nowrap}
@@ -891,8 +892,48 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ct-chip[disabled]{opacity:.45;cursor:default}
 .ct-chip[disabled]:hover{border-color:var(--line-strong);color:var(--dim)}
 .ct-hint{font-size:11px;color:var(--faint)}
-@media(max-width:720px){.composer-tools{padding:6px 12px 0;overflow-x:auto}}
-@media(min-width:721px){.composer-tools{flex-wrap:wrap;row-gap:6px}}
+@media(max-width:720px){
+  .composer-tools{padding:6px 12px 0;gap:6px}
+  .ct-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .ct-row::-webkit-scrollbar{display:none}
+  .ct-chip{flex-shrink:0}
+}
+/* 搜问题：小搜索框 */
+.ct-search-row{display:flex;gap:8px;padding:2px 4px 8px}
+.ct-search-row input{flex:1;min-width:0;background:var(--panel-strong);border:1px solid var(--line-strong);
+  border-radius:10px;color:var(--text);font-size:12.5px;padding:9px 12px;font-family:inherit;outline:none}
+.ct-search-row input:focus{border-color:var(--p1)}
+.ct-search-go{flex-shrink:0;border:1px solid var(--p1);background:color-mix(in srgb,var(--p1) 14%,transparent);
+  color:var(--p1);border-radius:10px;padding:0 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.ct-search-go[disabled]{opacity:.5;cursor:default}
+.ct-search-st{font-size:11.5px;color:var(--faint);padding:0 4px 6px;line-height:1.6}
+.ct-search-st.err{color:var(--amber)}
+/* 热榜分类 tabs */
+.ct-cats{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px 8px}
+.ct-cat{border:1px solid var(--line-strong);background:transparent;color:var(--dim);border-radius:999px;
+  font-size:11px;padding:4px 10px;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+.ct-cat:hover{border-color:var(--p1);color:var(--p1)}
+.ct-cat.on{border-color:var(--p1);color:var(--p1);background:color-mix(in srgb,var(--p1) 12%,transparent)}
+.ct-cat i{font-style:normal;opacity:.7;margin-left:3px}
+.ct-cat-note{font-size:10.5px;color:var(--faint);padding:0 4px 6px;line-height:1.5}
+/* 金句卡：canvas 分享卡弹层 */
+.qc-overlay{position:fixed;inset:0;z-index:420;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.qc-overlay.show{display:flex}
+.qc-box{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;max-height:92vh;overflow:auto}
+.qc-box canvas{width:min(340px,80vw);height:auto;border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.qc-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.qc-btn{border:1px solid var(--p1);background:color-mix(in srgb,var(--p1) 16%,transparent);color:var(--p1);
+  border-radius:999px;padding:9px 18px;font-size:12.5px;cursor:pointer;font-family:inherit;min-height:38px}
+.qc-btn.ghost{border-color:var(--line-strong);background:transparent;color:var(--dim)}
+.qc-note{font-size:11px;color:var(--faint);text-align:center}
+/* 地图/洞察下的人格起手句 */
+.mm-seed{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;
+  border:1px solid var(--line-strong);border-radius:12px;background:var(--panel-strong)}
+.mm-seed-name{flex-shrink:0;font-weight:700;font-size:12px}
+.mm-seed-line{flex:1;font-size:12.5px;color:var(--dim);line-height:1.6}
+.mm-seed-go{flex-shrink:0;border:none;background:transparent;color:var(--p1);font-size:12px;cursor:pointer;
+  font-family:inherit;padding:4px 6px;white-space:nowrap}
 
 /* 引用选择面板 */
 .ct-pop{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:360;
@@ -2182,13 +2223,25 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <!-- ★ 输入框上方的快捷引用：把热榜 / 自己的收藏直接引用进对话 -->
     <div class="composer-tools" id="composerTools">
-      <button class="ct-chip" id="ctHot">知乎热榜</button>
-      <button class="ct-chip" id="ctFav">我的收藏</button>
-      <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
-      <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
-      <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
-      <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
-      <span class="ct-hint" id="ctHint"></span>
+      <!-- 12 个 chip 分两行，每行 6 个：1440px 下各占一行不排爆，
+           ≤720px 每行横向滚动（见 .ct-row 媒体查询）。 -->
+      <div class="ct-row">
+        <button class="ct-chip" id="ctHot">知乎热榜</button>
+        <button class="ct-chip" id="ctFav">我的收藏</button>
+        <button class="ct-chip" id="ctSearch" title="输入任意问题，搜知乎相关讨论并拆成 2-3 种立场">搜问题</button>
+        <button class="ct-chip" id="ctResume" disabled title="还没有卡点记忆——聊几句，这里会记住你卡在哪">继续上次</button>
+        <button class="ct-chip" id="ctArch" disabled title="还没有收藏——导入后就能考古放了最久没读的那几篇">收藏考古</button>
+        <button class="ct-chip" id="ctQuote" disabled title="还没有已验证的认知锚点——对话里验证通过一条，这里会亮">金句卡</button>
+      </div>
+      <div class="ct-row">
+        <button class="ct-chip" id="ctInsight" disabled title="至少 2 篇收藏（或读过 2 篇）才能找跨文章的联系">今日认知</button>
+        <button class="ct-chip" id="ctHotCat" title="按分类看热榜，你收藏最多的话题排第一">热榜分类</button>
+        <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
+        <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
+        <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
+        <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
+        <span class="ct-hint" id="ctHint"></span>
+      </div>
     </div>
     <div class="input-bar">
       <div class="input-box">
@@ -4555,6 +4608,7 @@ async function showInsightChain(refresh) {
       const _cm = document.getElementById('chainMore');
       if (_cm) _cm.onclick = () => showInsightChain(true);
     }
+    return d;   // 供「今日认知」chip 在卡片下追加人格解读（不改变原有渲染）
   } catch (e) {
     try { kanshanWaiting(false); } catch(e2) {}
     body.innerHTML = `<div class="depth-card">
@@ -4562,6 +4616,7 @@ async function showInsightChain(refresh) {
       <div class="depth-insight">${esc(String(e.message || e))}<br><br>
         <span style="color:var(--faint);font-size:12px">读满 2 篇才能发现跨文章的联系——先去读一篇。</span></div>
     </div>`;
+    return null;
   }
 }
 
@@ -6239,42 +6294,127 @@ function _ctQuote(title, kind){
   _ctClose();
   try{ send(); }catch(e){}    // 直接发出去，用户不用再点一次
 }
-async function ctOpenHot(){
+// ── 热榜分类（P1-2）：标题关键词粗分类，未匹配全归「综合」，热门条目不丢 ──
+// 分类按用户收藏话题分布排序（复用 /api/persona/context 的 top_topics）。
+const CT_CAT_RULES = {
+  '科技': ['AI','ai','人工智能','模型','芯片','算法','机器人','编程','代码','计算机','手机','苹果','华为',
+    '小米','特斯拉','自动驾驶','航天','火箭','卫星','算力','大模型','ChatGPT','GPT','DeepSeek','deepseek',
+    '智能','科技','互联网','软件','系统','安卓','iOS','显卡','CPU','GPU','新能源','电池','光伏','量子',
+    '基因','疫苗','病毒','科学','研究','数学','物理','化学','天文','气候','环保','碳','半导体','光刻'],
+  '商业': ['股','A股','美股','港股','基金','理财','投资','房价','楼市','买房','房贷','利率','央行','降息',
+    '加息','通胀','经济','GDP','财报','营收','利润','上市','IPO','融资','估值','市值','创业','公司','企业',
+    '品牌','门店','加盟','电商','直播','带货','消费','零售','餐饮','奶茶','价格','涨价','降价','工资',
+    '裁员','失业','就业','招聘','职场','加班','社保','公积金','税','关税','贸易','出口','进口','供应链',
+    '制造','工厂','能源','石油','黄金','债','汇率','人民币','美元','比特币','财富','收入','赚钱','生意',
+    '市场','行业','产业','资本','垄断','竞争','份额','首富','富豪'],
+  '人文': ['人生','意义','活着','命运','阶层','普通人','社会','婚姻','结婚','离婚','爱情','分手','父母',
+    '孩子','教育','大学','高考','考研','学生','老师','读书','学习','认知','思维','心理','焦虑','孤独',
+    '抑郁','情绪','幸福','成功','失败','努力','选择','道德','公平','正义','法律','判决','案件','犯罪',
+    '监狱','历史','文化','传统','哲学','宗教','艺术','电影','剧','音乐','小说','诗','文学','博物馆',
+    '考古','战争','和平','外交','政治','政策','政府','官员','民生','养老','医患','健康','养生','运动',
+    '健身','跑步','睡眠','饮食','旅行','旅游','城市','乡村','农村','户口','人口','生育','年轻人','躺平',
+    '内卷','奋斗','梦想','青春','成长','自律','习惯','人性','善良','争议','评价','如何看待','怎么评价','如何评价']
+};
+function ctClassify(title){
+  const t = String(title||'');
+  let best = '', bestN = 0;
+  for(const cat of ['科技','商业','人文']){
+    let n = 0;
+    for(const k of CT_CAT_RULES[cat]){ if(t.includes(k)) n++; }
+    if(n > bestN){ bestN = n; best = cat; }
+  }
+  return bestN > 0 ? best : '综合';
+}
+// 收藏话题 → 三大类 的映射（topics.py 的标签口径），按收藏篇数加权
+function ctCatFit(topTopics){
+  const map = {'AI 与大模型':'科技','编程与技术':'科技','学术与研究':'科技','工具与效率':'科技',
+    '专业与工程':'科技','学业竞赛':'科技',
+    '商业与经营':'商业','财富与投资':'商业','职场与生存':'商业',
+    '社会与人生':'人文','历史与文化':'人文','人物与观点':'人文','教育与成长':'人文',
+    '影视与娱乐':'人文','身心健康':'人文','健康与形象':'人文','美食与生活':'人文','旅行与出行':'人文'};
+  const score = {'科技':0,'商业':0,'人文':0};
+  (topTopics||[]).forEach(t=>{ const c = map[t && t.tag]; if(c) score[c] += (t.n||1); });
+  return score;
+}
+let _ctHotItems = [], _ctHotCat = '综合', _ctHotCats = [], _ctHotFit = {};
+// catMode=true 从「热榜分类」chip 进：默认落在最贴合且有内容的分类；
+// catMode=false 从「知乎热榜」chip 进：默认「综合·全部」，但分类 tab 仍在。
+async function ctOpenHot(catMode){
   const pop = _ctPop();
-  const btn = document.getElementById('ctHot');
-  if(pop.classList.contains('show')){
+  const btn = document.getElementById(catMode ? 'ctHotCat' : 'ctHot');
+  const mode = catMode ? 'hotcat' : 'hot';
+  if(pop.classList.contains('show') && pop.dataset.mode === mode){
     _ctClose(); return;
   }
   _ctClose();
   if(btn) btn.classList.add('on');
+  pop.dataset.mode = mode;
   pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
   try{
-    const d = await api('/api/zhihu/hot');
-    const items = (d.items||[]).slice(0, 8);
-    pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
-      + items.map((it,i)=>`<button class="ct-item" data-i="${i}">${i+1}. ${esc(it.title)}`
-          + `<i>🔥 ${esc(it.hot||'')}</i></button>`).join('');
-    pop.querySelectorAll('.ct-item').forEach(b2=>{
-      // ★ 需求A：选文先过「人格速览层」——三人格各一句，点谁跟谁开聊
-      // stopPropagation：ctQuickPeek 会替换 pop 内容，本按钮随即脱离 DOM，
-      // 冒泡到 document 的「点外面关面板」会误判成外部点击、把刚开的面板关掉
-      b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(items[+b2.dataset.i], 'hot'); };
-    });
+    const [d, pc] = await Promise.all([
+      api('/api/zhihu/hot'),
+      api('/api/persona/context').catch(()=>null)
+    ]);
+    const items = (d.items||[]);
+    _ctHotItems = items;
+    if(!items.length){
+      pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b></div>'
+        + '<div class="ct-empty">热榜暂时没有条目，稍后再试</div>';
+      return;
+    }
+    const fit = ctCatFit(pc && pc.top_topics);
+    const cats = ['科技','商业','人文'].sort((a,b)=>fit[b]-fit[a]);
+    _ctHotCats = cats; _ctHotFit = fit;
+    const has = c => items.some(it=>ctClassify(it.title)===c);
+    _ctHotCat = catMode ? (cats.find(has) || '综合') : '综合';
+    ctRenderHot();
   }catch(e){
     pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b></div>'
       + '<div class="ct-empty">热榜暂时取不到，稍后再试</div>';
   }
 }
+function ctRenderHot(){
+  const pop = document.getElementById('ctPop');
+  if(!pop) return;
+  const items = _ctHotItems;
+  const buckets = {'科技':[],'商业':[],'人文':[],'综合':items};
+  items.forEach(it=>{ const c = ctClassify(it.title); if(c!=='综合') buckets[c].push(it); });
+  const cats = _ctHotCats.length ? _ctHotCats : ['科技','商业','人文'];
+  const order = cats.concat(['综合']);
+  const cur = _ctHotCat;
+  const list = buckets[cur] || [];
+  const fitTxt = (cats[0] && _ctHotFit[cats[0]] > 0)
+    ? ('你收藏里「'+cats[0]+'」最多，排第一 · ') : '';
+  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
+    + '<div class="ct-cats">' + order.map(c=>
+        '<button class="ct-cat'+(c===cur?' on':'')+'" data-c="'+c+'">'
+        + (c==='综合'?'综合·全部':c) + '<i>'+((buckets[c]||[]).length)+'</i></button>').join('') + '</div>'
+    + '<div class="ct-cat-note">'+esc(fitTxt+'按标题关键词粗分类；未匹配的全归「综合」，热门条目不丢。')+'</div>'
+    + (list.length
+        ? list.map((it,i)=>'<button class="ct-item" data-i="'+i+'">'+(i+1)+'. '+esc(it.title)
+            + '<i>🔥 '+esc(it.hot||'')+'</i></button>').join('')
+        : '<div class="ct-empty">这个分类今天没有条目——看「综合·全部」。</div>');
+  pop.querySelectorAll('.ct-cat').forEach(t=>{
+    t.onclick = (e)=>{ e.stopPropagation(); _ctHotCat = t.dataset.c; ctRenderHot(); };
+  });
+  pop.querySelectorAll('.ct-item').forEach(b2=>{
+    // ★ 需求A：选文先过「人格速览层」——三人格各一句，点谁跟谁开聊
+    // stopPropagation：ctQuickPeek 会替换 pop 内容，本按钮随即脱离 DOM，
+    // 冒泡到 document 的「点外面关面板」会误判成外部点击、把刚开的面板关掉
+    b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(list[+b2.dataset.i], 'hot'); };
+  });
+}
 async function ctOpenFav(){
   const pop = _ctPop();
   const btn = document.getElementById('ctFav');
-  if(pop.classList.contains('show')){
+  if(pop.classList.contains('show') && pop.dataset.mode === 'fav'){
     _ctClose(); return;
   }
   _ctClose();
   if(btn) btn.classList.add('on');
+  pop.dataset.mode = 'fav';
   pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>点一篇，先看三个人格怎么说</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
@@ -6445,11 +6585,40 @@ async function ctRefreshGates(){
     ? '把《'+String(CUR_TOPIC.title).slice(0,18)+'》拆成对立立场'
     : '先在热榜/收藏里选一篇，才有立场可拆');
   // 写成知乎回答：有学习记录（技能卡）才亮
+  let _cards = 0;
   try{
     const h = await api('/api/health');
     const n = (h && h.cards) || 0;
+    _cards = n;
     set('ctPub', n>0, n>0 ? '把你学过的写成知乎回答草稿' : '还没有学习记录——先读懂一篇再来写回答');
   }catch(e){ set('ctPub', false, '学习记录暂时取不到'); }
+  // ── 第二批扩功能（P0/P1）的置灰逻辑：无数据才灰，title 说明原因 ──
+  // 收藏考古：有收藏才亮（archaeology 自带 mock 兜底，count 即真实可考古篇数）
+  let _archN = 0;
+  try{
+    const a = await api('/api/favorites/archaeology');
+    _archN = (a && a.ok && a.count) || 0;
+    set('ctArch', _archN>0, _archN>0 ? '挖出放了最久、一直没读的收藏' : '还没有收藏——导入后就能考古');
+  }catch(e){ set('ctArch', false, '收藏状态暂时取不到'); }
+  // 继续上次：有卡点记忆或最近话题才亮
+  try{
+    const r = await api('/api/resume');
+    const on = !!(r && r.has);
+    set('ctResume', on, on
+      ? ('接着聊《'+String(r.topic||'').slice(0,14)+'》'+(r.stuck?' · 记得你卡在哪':''))
+      : '还没有卡点记忆——聊几句，这里会记住你卡在哪');
+  }catch(e){ set('ctResume', false, '断点记忆暂时取不到'); }
+  // 金句卡：有已验证认知锚点才亮
+  try{
+    const a = await api('/api/anchors');
+    const n = (a && a.count) || 0;
+    set('ctQuote', n>0, n>0 ? '用你验证过的 '+n+' 条主张画一张分享卡' : '还没有已验证的认知锚点——对话里验证通过一条，这里会亮');
+  }catch(e){ set('ctQuote', false, '认知锚点暂时取不到'); }
+  // 今日认知：≥2 篇收藏或 ≥2 张技能卡才亮（洞察链冷启动要 ≥2 篇）
+  try{
+    const ok = _archN>=2 || _cards>=2;
+    set('ctInsight', ok, ok ? '看一条你收藏之间的跨文章洞察' : '至少 2 篇收藏（或读过 2 篇）才能找跨文章的联系');
+  }catch(e){ set('ctInsight', false, '洞察链暂时取不到'); }
 }
 function ctDoReview(){
   _ctClose();
@@ -6495,6 +6664,437 @@ async function ctDoMap(){
 function ctDoPub(){
   _ctClose();
   showPublish();
+}
+
+// ── chips 第二批扩功能（P0/P1 六 feature）：全部复用现有端点 ──────────
+// 纪律：每个入口幂等（busy 守卫 / toggle）、try 包裹、无数据置灰 + title 说明。
+// 人格声线只用模板把「真实数据」组装成句子，不编造用户内容（与速览层同原则）。
+
+// 【P0-1 搜个问题】任意问题 → /api/zhihu/breakdown（真实搜索+立场提炼）
+//   → /api/mindmap mode=topic 拆立场地图 → 地图下给一条人格陪聊起手句。
+function ctOpenSearch(){
+  const pop = _ctPop();
+  const btn = document.getElementById('ctSearch');
+  if(pop.classList.contains('show') && pop.dataset.mode === 'search'){ _ctClose(); return; }
+  _ctClose();
+  if(btn) btn.classList.add('on');
+  pop.dataset.mode = 'search';
+  pop.innerHTML = '<div class="ct-pop-h"><b>搜个问题</b><span>搜知乎相关讨论 · 拆成 2-3 种立场</span></div>'
+    + '<div class="ct-search-row"><input id="ctSearchInp" maxlength="60" placeholder="输入任意问题，如：AI 会取代程序员吗？">'
+    + '<button class="ct-search-go" id="ctSearchGo">搜索</button></div>'
+    + '<div class="ct-search-st" id="ctSearchSt">走现有热榜拆解链路：真实全网搜索 + 立场提炼，再拆成立场地图。</div>';
+  pop.classList.add('show');
+  const inp = pop.querySelector('#ctSearchInp');
+  const go = pop.querySelector('#ctSearchGo');
+  setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 80);
+  const run = ()=> ctDoSearch(inp.value);
+  go.onclick = (e)=>{ e.stopPropagation(); run(); };
+  inp.onkeydown = (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); run(); } };
+}
+let _ctSearchBusy = false;
+async function ctDoSearch(raw){
+  const q = String(raw||'').trim();
+  const setSt = (t, err)=>{
+    const s = document.getElementById('ctSearchSt');
+    if(s){ s.className = 'ct-search-st' + (err ? ' err' : ''); s.textContent = t; }
+  };
+  if(_ctSearchBusy) return;
+  if(q.length < 2){ setSt('至少输入 2 个字——完整的问题更好拆。', true); return; }
+  _ctSearchBusy = true;
+  const go0 = document.getElementById('ctSearchGo'); if(go0) go0.disabled = true;
+  setSt('正在搜「'+q.slice(0,24)+'」的知乎相关讨论…（真实搜索 + 立场提炼，约 10-30 秒）');
+  try{
+    const d = await api('/api/zhihu/breakdown', {method:'POST', body:{title:q, query:q}});
+    const stances = (d && d.stances) || [];
+    const n = (d && d.search_count) || 0;
+    // 诚实判据：搜索 0 结果 = 没找到；模型兜底占位（演示占位）不算真立场
+    const real = stances.filter(s=> !String(s && s.summary || '').includes('演示占位'));
+    if(!n || real.length < 2){
+      setSt(!n
+        ? '没搜到「'+q.slice(0,24)+'」的相关讨论——换个说法，或更具体的关键词试试。'
+        : '搜到 '+n+' 条相关结果，但这次没提炼出足够的真实立场——重试一次，或把问题换个问法。', true);
+      return;
+    }
+    setSt('搜到 '+n+' 条相关讨论，提炼出 '+real.length+' 种立场——正在拆立场地图…');
+    const content = (d.background||'') + '\n'
+      + real.map(s=>(s.name||'')+': '+(s.summary||'')+'（来源：'+(s.source||'未知')+'）').join('\n')
+      + '\n' + ((d.sources||[]).map(s=>(s.title||'')+': '+(s.snippet||'')).join('\n'));
+    const r = await api('/api/mindmap', {method:'POST', body:{mode:'topic', title:q, content:content}});
+    try{
+      CUR_TOPIC = {title:q, content:content};
+      const mn = document.getElementById('mmArtName'); if(mn) mn.textContent = q;
+    }catch(e){}
+    _ctClose();
+    renderMindMap(r.mindmap, 'topic');
+    ctMapSeed(q, d);
+    try{ ctRefreshGates(); }catch(e){}
+  }catch(e){
+    setSt('搜索链路暂时不可用（'+(e.message||'网络问题')+'）——问题保留着，点「搜索」重试。', true);
+  }finally{
+    _ctSearchBusy = false;
+    const g = document.getElementById('ctSearchGo'); if(g) g.disabled = false;
+  }
+}
+// 地图下的人格陪聊起手句：用当前人格声线，把拆解结果里的问题/立场组装成一句。
+function ctMapSeed(title, bd){
+  try{
+    const body = document.getElementById('mmBody');
+    const inner = body && body.parentElement;
+    if(!inner) return;
+    const old = document.getElementById('mmSeed'); if(old) old.remove();
+    const p = persona || '先生';
+    const q = (bd && bd.question) || '';
+    const s0 = (bd && bd.stances && bd.stances[0] && bd.stances[0].name) || '';
+    const line = {
+      '先生': q || '先别急着选边——哪个立场的前提，你最拆不动？',
+      '同伴': '我先有点偏「'+(s0||'某一边')+'」，但拿不准——你想站哪边？咱俩一起扒。',
+      '恋人': '不管你选哪边，我都陪你把依据找出来。说说你的第一反应？'
+    }[p] || q;
+    const seed = el('div','mm-seed'); seed.id = 'mmSeed';
+    seed.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+p+'</span>'
+      + '<span class="mm-seed-line">'+esc(line)+'</span>'
+      + '<button class="mm-seed-go">接着聊 →</button>';
+    const tools = inner.querySelector('.mm-tools');
+    inner.insertBefore(seed, tools || null);
+    seed.querySelector('.mm-seed-go').onclick = async ()=>{
+      try{ document.getElementById('mmOverlay').classList.remove('show'); }catch(e){}
+      try{ await aiSay(esc(line), 500); }catch(e){}
+      try{ enableInput(true); }catch(e){}
+    };
+  }catch(e){}
+}
+
+// 【P0-2 断点续读】/api/resume 拿卡点 + 最近话题 → 人格发「上次你卡在《X》的那段——接着说」
+//   并把卡点与话题注入当前人格的对话上下文（下一轮 freeChat 会带上）。
+async function ctDoResume(){
+  _ctClose();
+  const b = document.getElementById('ctResume');
+  if(b && b.disabled) return;
+  let d = null;
+  try{ d = await api('/api/resume'); }catch(e){}
+  if(!d || !d.has){
+    try{ await aiSay('我这边还没存着你上次卡在哪——先聊几句，我就记住了。', 400); }catch(e){}
+    return;
+  }
+  const topic = d.topic || '';
+  const stuck = d.stuck || '';
+  const p = persona || '先生';
+  let line;
+  if(topic && stuck) line = '上次你卡在《'+topic+'》的那段——「'+stuck+'」——接着说。';
+  else if(topic) line = '上次我们读到《'+topic+'》——接着那儿继续。';
+  else line = '上次你说「'+stuck+'」——接着那儿继续。';
+  if(p === '同伴') line = '嘿，'+line+' 我也一直在想这个。';
+  if(p === '恋人') line = line+' 我没忘。';
+  try{
+    if(topic){
+      CUR_TOPIC = {title:topic, content:topic};
+      const mn = document.getElementById('mmArtName'); if(mn) mn.textContent = topic;
+    }
+  }catch(e){}
+  try{ await aiSay(esc(line), 500); }catch(e){}
+  // 注入上下文：把全部卡点 + 最近话题作为一条助手侧备注推进 PH，
+  // 下一轮 freeChat 的 _hist 会带上它（后端 _lover_stuck_points 另有服务端卡点）。
+  try{
+    const ctx = [];
+    if(stuck) ctx.push('卡点：'+stuck);
+    (d.stuck_points||[]).forEach(s=>{ if(s && s !== stuck) ctx.push('他还说过：'+s); });
+    if(topic) ctx.push('最近话题：《'+topic+'》');
+    if(ctx.length){
+      (PH[persona] = PH[persona] || []).push({role:'assistant', content:'（断点上下文 · '+ctx.join('；')+'）'});
+      saveThreads();
+    }
+  }catch(e){}
+  try{ enableInput(true); }catch(e){}
+  try{ ctRefreshGates(); }catch(e){}
+}
+
+// 【P0-3 抽一篇】/api/favorites/archaeology → 放了最久、一直没读的 3 篇（附天数）
+//   → 点一篇走人格速览层（ctQuickPeek）开聊。摘要从 my-favorites 合并，无则诚实说只有标题。
+async function ctOpenArch(){
+  const pop = _ctPop();
+  const btn = document.getElementById('ctArch');
+  if(pop.classList.contains('show') && pop.dataset.mode === 'arch'){ _ctClose(); return; }
+  _ctClose();
+  if(btn) btn.classList.add('on');
+  pop.dataset.mode = 'arch';
+  pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b><span>放了最久、一直没读的——挖出来</span></div>'
+    + '<div class="ct-empty">正在挖…</div>';
+  pop.classList.add('show');
+  try{
+    const [a, f] = await Promise.all([
+      api('/api/favorites/archaeology'),
+      api('/api/zhihu/my-favorites').catch(()=>null)
+    ]);
+    if(!a || !a.ok || !(a.items||[]).length){
+      pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b></div>'
+        + '<div class="ct-empty">'+esc((a && a.error) || '还没有收藏——点顶栏「演示数据」可以导入')+'</div>';
+      return;
+    }
+    const exMap = {};
+    ((f && f.favorites)||[]).forEach(x=>{ if(x && x.title) exMap[x.title] = x.excerpt || ''; });
+    const all = a.items || [];   // 后端已按 days 倒序
+    const unread = all.filter(it=>(it.read_pct||0) < 20);
+    const pick = (unread.length ? unread : all).slice(0, 3);
+    const note = unread.length
+      ? (a.time_known ? '按「放了多久没读完」排序；摘要来自你的收藏，不代表全文。'
+                      : '这些收藏没时间标记——按没读完优先排，天数未知。')
+      : '没有「一直没读」的了——给你放了最久的 3 篇。';
+    const items = pick.map(it=>({
+      title: it.title,
+      days_ago: (typeof it.days === 'number' && it.days > 0) ? it.days : null,
+      excerpt: exMap[it.title] || '',
+      read_pct: it.read_pct || 0,
+      url: it.url || ''
+    }));
+    pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b><span>点一篇，先看三个人格怎么说</span></div>'
+      + '<div class="ct-cat-note">'+esc(note)+'</div>'
+      + items.map((it,i)=>'<button class="ct-item" data-i="'+i+'">'+esc(it.title||'')
+          + '<i>'+(it.days_ago!=null ? '放了 '+it.days_ago+' 天' : '天数未知')
+          + ' · '+(it.read_pct<20 ? '一直没读完' : '已读 '+it.read_pct+'%')+'</i></button>').join('');
+    pop.querySelectorAll('.ct-item').forEach(b2=>{
+      b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(items[+b2.dataset.i], 'fav'); };
+    });
+  }catch(e){
+    pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b></div>'
+      + '<div class="ct-empty">考古暂时挖不动，稍后再试</div>';
+  }
+}
+
+// 【P0-4 金句卡】纯前端 canvas：背景=当前皮肤渐变，内容=已验证主张 + 人格批注
+//   + 产品名 + 知乎昵称占位 + 日期；一键下载 PNG。不调后端生成。
+let _qcList = [], _qcIdx = 0, _qcBusy = false;
+async function ctDoQuote(){
+  _ctClose();
+  if(_qcBusy) return;
+  const b = document.getElementById('ctQuote');
+  if(b && b.disabled) return;
+  _qcBusy = true;
+  try{
+    const d = await api('/api/anchors');
+    _qcList = (d && d.items) || [];
+    if(!_qcList.length){
+      try{ await aiSay('还没有已验证的认知锚点——对话里验证通过一条，再来画卡。', 400); }catch(e){}
+      return;
+    }
+    _qcIdx = 0;
+    let ov = document.getElementById('qcOverlay');
+    if(!ov){
+      ov = el('div','qc-overlay'); ov.id = 'qcOverlay';
+      document.body.appendChild(ov);
+      ov.innerHTML = '<div class="qc-box"><canvas id="qcCanvas" width="900" height="1200"></canvas>'
+        + '<div class="qc-acts"><button class="qc-btn" id="qcDown">下载 PNG</button>'
+        + '<button class="qc-btn ghost" id="qcNext">换一条</button>'
+        + '<button class="qc-btn ghost" id="qcClose">关闭</button></div>'
+        + '<div class="qc-note">卡面由前端 canvas 绘制 · 背景跟随当前皮肤 · 不调后端生成</div></div>';
+      ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+      ov.querySelector('#qcClose').onclick = ()=> ov.classList.remove('show');
+      ov.querySelector('#qcNext').onclick = ()=>{ _qcIdx = (_qcIdx+1) % _qcList.length; qcDraw(); };
+      ov.querySelector('#qcDown').onclick = qcDownload;
+    }
+    ov.classList.add('show');
+    qcDraw();
+  }catch(e){
+    try{ await aiSay('锚点暂时取不到，稍后再试。', 400); }catch(_){}
+  }finally{ _qcBusy = false; }
+}
+function qcClamp(s, n){ s = String(s||''); return [...s].length > n ? [...s].slice(0,n-1).join('')+'…' : s; }
+function qcLum(hex){
+  const m = String(hex).trim().match(/^#?([0-9a-f]{6})$/i);
+  if(!m) return 0;
+  const n = parseInt(m[1],16);
+  return (0.2126*((n>>16)&255) + 0.7152*((n>>8)&255) + 0.0722*(n&255)) / 255;
+}
+function qcWrap(ctx, text, maxW){
+  const out = [];
+  let line = '';
+  for(const ch of String(text||'')){
+    if(ch === '\n'){ out.push(line); line = ''; continue; }
+    const test = line + ch;
+    if(ctx.measureText(test).width > maxW && line){ out.push(line); line = ch; }
+    else line = test;
+  }
+  if(line) out.push(line);
+  return out;
+}
+function qcNote(p, it){
+  const t = qcClamp(it.topic || '这篇', 18);
+  return {
+    '先生': '带走它之前，先问自己：它在什么前提下会失效？',
+    '同伴': '这句我也抄进笔记了——下次卡在《'+t+'》，就翻它出来。',
+    '恋人': '你说出这句的样子，我记得。慢慢来，我们接着读。'
+  }[p] || '这是你亲自验证过的主张。';
+}
+function qcDraw(){
+  const cv = document.getElementById('qcCanvas');
+  if(!cv) return;
+  const it = _qcList[_qcIdx] || {};
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const cs = getComputedStyle(document.documentElement);
+  const gv = (k, fb)=>{ const v = (cs.getPropertyValue(k)||'').trim(); return v || fb; };
+  const p1 = gv('--p1','#7c8cff'), p2 = gv('--p2','#a78bfa');
+  const bg = gv('--bg','#0b0e1a'), bg2 = gv('--bg2','#111527');
+  const light = qcLum(bg) > 0.6;
+  const ink = light ? '#1c1917' : '#ffffff';
+  const sub = light ? 'rgba(28,25,23,.55)' : 'rgba(255,255,255,.5)';
+  const sub2 = light ? 'rgba(28,25,23,.8)' : 'rgba(255,255,255,.82)';
+  // 背景 = 当前皮肤双色渐变
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,bg); g.addColorStop(1,bg2);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // 皮肤色光晕（浅色皮肤减淡，避免把宣纸染黑）
+  const glow = (x,y,r,c)=>{
+    const rg = ctx.createRadialGradient(x,y,0,x,y,r);
+    rg.addColorStop(0,c); rg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
+  };
+  ctx.globalAlpha = light ? 0.16 : 0.3;
+  glow(W*0.85, H*0.1, W*0.7, p1);
+  glow(W*0.08, H*0.92, W*0.6, p2);
+  ctx.globalAlpha = 1;
+  // 顶部皮肤渐变饰条
+  const ag = ctx.createLinearGradient(0,0,W,0);
+  ag.addColorStop(0,p1); ag.addColorStop(1,p2);
+  ctx.fillStyle = ag; ctx.fillRect(0,0,W,10);
+  const pad = 76;
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  // 产品名
+  ctx.fillStyle = p1; ctx.font = '600 30px Georgia,"Noto Serif SC",serif';
+  ctx.fillText('认知修炼系统', pad, 62);
+  ctx.fillStyle = sub; ctx.font = '22px sans-serif';
+  ctx.fillText('COGNITIVE CULTIVATION · 已验证锚点', pad, 104);
+  // 已验证的认知主张（自动换行）
+  ctx.fillStyle = ink; ctx.font = '700 50px Georgia,"Noto Serif SC",serif';
+  const lines = qcWrap(ctx, String(it.claim||''), W - pad*2);
+  let y = 200;
+  lines.slice(0,8).forEach(ln=>{ ctx.fillText(ln, pad, y); y += 70; });
+  // 来源话题
+  if(it.topic){
+    ctx.fillStyle = sub; ctx.font = '26px sans-serif';
+    ctx.fillText('—— 《'+qcClamp(it.topic,26)+'》', pad, y + 16);
+    y += 60;
+  }
+  // 当前人格的一句批注
+  const p = persona || '先生';
+  ctx.fillStyle = p1; ctx.font = '600 28px sans-serif';
+  ctx.fillText(p + ' · 批注', pad, y + 36);
+  ctx.fillStyle = sub2; ctx.font = '29px sans-serif';
+  const nl = qcWrap(ctx, qcNote(p, it), W - pad*2);
+  let ny = y + 82;
+  nl.slice(0,4).forEach(ln=>{ ctx.fillText(ln, pad, ny); ny += 44; });
+  // 底部：知乎昵称占位 + 日期
+  const d = new Date();
+  const ds = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  ctx.fillStyle = sub; ctx.font = '26px sans-serif';
+  ctx.fillText('知乎 @你的昵称', pad, H - 96);
+  ctx.textAlign = 'right'; ctx.fillText(ds, W - pad, H - 96); ctx.textAlign = 'left';
+  ctx.fillStyle = ag; ctx.globalAlpha = 0.6;
+  ctx.fillRect(pad, H - 46, W - pad*2, 3);
+  ctx.globalAlpha = 1;
+}
+function qcDownload(){
+  try{
+    const cv = document.getElementById('qcCanvas');
+    if(!cv) return;
+    const a = document.createElement('a');
+    a.download = '认知金句卡-' + Date.now() + '.png';
+    a.href = cv.toDataURL('image/png');
+    document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){
+    try{ aiSay('导出失败——浏览器拦了 canvas 下载，换个浏览器试试。', 400); }catch(_){}
+  }
+}
+
+// 【P1-1 今日认知】缓存秒出（/api/insight/ready）；无缓存显示「正在从你的收藏里找…」
+//   并轮询 ready，后台触发 /api/insight/chain 生成。下面给一句当前人格声线的解读。
+let _ctInsBusy = false;
+async function ctDoInsight(){
+  _ctClose();
+  if(_ctInsBusy) return;
+  const b = document.getElementById('ctInsight');
+  if(b && b.disabled) return;
+  _ctInsBusy = true;
+  const ov = document.getElementById('depthOverlay');
+  const body = document.getElementById('depthBody');
+  const ribbon = document.getElementById('depthRibbon');
+  if(!ov || !body){ _ctInsBusy = false; return; }
+  const close = document.getElementById('depthClose');
+  if(close) close.onclick = ()=> ov.classList.remove('show');
+  const acts = document.getElementById('depthActions');
+  if(acts) acts.innerHTML = '';
+  try{
+    let r = null;
+    try{ r = await api('/api/insight/ready'); }catch(e){}
+    if(r && r.ready){
+      // 有缓存：POST chain 命中缓存秒回，走现有渲染链路
+      const d = await showInsightChain();
+      ctInsightNote(d || r);
+      return;
+    }
+    if(ribbon) ribbon.textContent = 'INSIGHT · 今日认知';
+    body.innerHTML = '<div class="depth-card"><div class="depth-layer" id="ctInsStage">正在从你的收藏里找…</div>'
+      + '<div class="depth-insight" style="color:var(--dim)">找两篇「其实是同一件事」的——找到就秒出在这里。</div>'
+      + '<div class="wait-bar"><i></i></div></div>';
+    ov.classList.add('show');
+    // 两路竞速，谁先拿到结果用谁：
+    //  ① POST /api/insight/chain —— 命中缓存（收藏键或 learned 键）秒回，没缓存等模型；
+    //  ② 轮询只读 /api/insight/ready —— 后台预热把收藏键缓存填上时秒出。
+    // 只轮询 ready 会漏掉 learned≥2 时的 learned 键缓存，故必须带上 ①。
+    const chainP = api('/api/insight/chain', {method:'POST', body:{}}).catch(()=>null);
+    const readyP = (async()=>{
+      for(let i=0;i<40;i++){
+        await sleep(2500);
+        if(!ov.classList.contains('show')) return null;   // 用户关了面板就停
+        try{ const rr = await api('/api/insight/ready'); if(rr && rr.ready) return rr; }catch(e){}
+        const stg = document.getElementById('ctInsStage');
+        if(stg && i === 6) stg.textContent = '还在比对骨架——这条比较难找…';
+      }
+      return null;
+    })();
+    const d = await Promise.race([chainP, readyP]);
+    if(!ov.classList.contains('show')) return;
+    if(d && (d.a || d.b || d.shared_structure)){
+      const dd = await showInsightChain();   // 此刻已有缓存，秒回渲染
+      ctInsightNote(dd || d);
+    }else if(d && d.fallback){
+      body.innerHTML = '<div class="depth-card"><div class="depth-layer">今日认知</div>'
+        + '<div class="depth-insight">这次没能从你的收藏里算出关系（模型没响应）。<br><br>'
+        + '<span style="color:var(--dim)">先给你一条通用观察，<b>注意它不是从你的收藏来的</b>：</span><br><br>'
+        + esc(d.generic||'') + '</div></div>';
+    }else{
+      body.innerHTML = '<div class="depth-card"><div class="depth-layer">今日认知</div>'
+        + '<div class="depth-insight">这次没能从你的收藏里算出跨文章联系（模型没响应，不是你没数据）。<br><br>'
+        + '<span style="color:var(--faint);font-size:12px">稍后再点一次，或先读一篇再回来。</span></div></div>';
+    }
+  }catch(e){
+    try{
+      body.innerHTML = '<div class="depth-card"><div class="depth-layer">今日认知</div>'
+        + '<div class="depth-insight">洞察链暂时不可用，稍后再试。</div></div>';
+      ov.classList.add('show');
+    }catch(_){}
+  }finally{ _ctInsBusy = false; }
+}
+// 洞察卡下的人格化解读：复用洞察结果 + 当前人格声线模板（零额外模型调用）。
+function ctInsightNote(d){
+  try{
+    if(!d) return;
+    const body = document.getElementById('depthBody');
+    if(!body) return;
+    const old = document.getElementById('ctInsNote'); if(old) old.remove();
+    const p = persona || '先生';
+    const struct = String(d.shared_structure || d.shared_question || '').trim();
+    const core = struct ? struct.slice(0,40) : '这两篇';
+    const line = {
+      '先生': '先别急着点头。「'+core+'」——把这个前提抽掉，它还成立吗？',
+      '同伴': '我懂了——原来那两篇是一件事。下次读新文章，我先问：这骨架眼熟吗？',
+      '恋人': '你把这两篇连起来的那一刻，眼睛是亮的。记住这个感觉。'
+    }[p] || '';
+    if(!line) return;
+    const note = el('div','mm-seed'); note.id = 'ctInsNote';
+    note.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+p+'</span>'
+      + '<span class="mm-seed-line">'+esc(line)+'</span>';
+    body.appendChild(note);
+  }catch(e){}
 }
 
 // ── 收藏夹导入 ───────────────────────────────────────────────
@@ -8075,13 +8675,20 @@ try{
 
 // 快捷引用按钮绑定（热榜 / 我的收藏）
 try{
-  const _ch=document.getElementById('ctHot'); if(_ch) _ch.onclick=ctOpenHot;
+  const _ch=document.getElementById('ctHot'); if(_ch) _ch.onclick=()=>ctOpenHot(false);
   const _cf=document.getElementById('ctFav'); if(_cf) _cf.onclick=ctOpenFav;
   // 需求B：扩功能 chips（置灰逻辑由 ctRefreshGates 按真实数据刷新）
   const _crv=document.getElementById('ctReview'); if(_crv) _crv.onclick=ctDoReview;
   const _cq=document.getElementById('ctQuiz'); if(_cq) _cq.onclick=ctDoQuiz;
   const _cm=document.getElementById('ctMap'); if(_cm) _cm.onclick=ctDoMap;
   const _cp=document.getElementById('ctPub'); if(_cp) _cp.onclick=ctDoPub;
+  // P0/P1 第二批：搜问题/继续上次/收藏考古/金句卡/今日认知/热榜分类
+  const _cs=document.getElementById('ctSearch'); if(_cs) _cs.onclick=ctOpenSearch;
+  const _crs=document.getElementById('ctResume'); if(_crs) _crs.onclick=ctDoResume;
+  const _ca=document.getElementById('ctArch'); if(_ca) _ca.onclick=ctOpenArch;
+  const _cqc=document.getElementById('ctQuote'); if(_cqc) _cqc.onclick=ctDoQuote;
+  const _ci=document.getElementById('ctInsight'); if(_ci) _ci.onclick=ctDoInsight;
+  const _chc=document.getElementById('ctHotCat'); if(_chc) _chc.onclick=()=>ctOpenHot(true);
   ctRefreshGates();
   setInterval(()=>{ try{ ctRefreshGates(); }catch(e){} }, 60000);
   document.addEventListener('click',(e)=>{

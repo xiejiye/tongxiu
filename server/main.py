@@ -3370,6 +3370,67 @@ async def memory_get():
             "history_len": len(SESSION.get("history") or [])}
 
 
+@app.get("/api/resume")
+async def resume_state():
+    """断点续读（chip「继续上次」）：卡点记忆 + 最近话题。
+
+    零模型调用、只读。来源全是既有机制，不新增记忆逻辑：
+    - SESSION["stuck_points"]：_lover_stuck_points 从他亲口的话里抽的卡点
+    - long_memory.stuck_point：memory_extract 提炼的长期卡点
+    - 最近话题：learned 最新锚点的话题 > open_questions > 当前文章标题
+    前端据此决定 chip 亮/灰，并把卡点与话题注入对话。
+    """
+    pts = [str(p).strip() for p in (SESSION.get("stuck_points") or [])
+           if str(p).strip()]
+    lm = SESSION.get("long_memory") or {}
+    mem_stuck = (lm.get("stuck_point") or "").strip()
+    topic = ""
+    learned = SESSION.get("learned") or []
+    if learned:
+        _last = max(learned, key=lambda x: x.get("at") or 0)
+        topic = (_last.get("topic") or "").strip()
+    if not topic:
+        _oq = SESSION.get("open_questions") or []
+        if _oq:
+            topic = (_oq[-1].get("topic") or "").strip()
+    # 当前文章标题只在「他真的聊过」时才算上次话题——
+    # 否则每个新会话都有默认文章，chip 会永远亮，违背「无记录置灰」。
+    if not topic and (SESSION.get("history") or []):
+        _a = SESSION.get("article")
+        topic = (getattr(_a, "title", "") or "").strip() if _a else ""
+    last_user = ""
+    for h in reversed(SESSION.get("history") or []):
+        if h.get("role") == "user" and (h.get("content") or "").strip():
+            last_user = (h.get("content") or "").strip()[:80]
+            break
+    stuck = pts[-1] if pts else mem_stuck
+    return {"ok": True, "has": bool(stuck or topic),
+            "stuck_points": pts[-3:], "memory_stuck": mem_stuck,
+            "stuck": stuck, "topic": topic, "last_user": last_user}
+
+
+@app.get("/api/anchors")
+async def anchors_list():
+    """已验证的认知锚点（chip「金句卡」用）：只暴露 learned 里有主张的条目。
+
+    零模型调用、只读；卡面由前端 canvas 绘制，后端不参与生成。
+    按时间倒序，最新验证的排前面。
+    """
+    learned = SESSION.get("learned") or []
+    items = []
+    for it in learned:
+        claim = (it.get("one_line") or "").strip()
+        if not claim:
+            continue
+        items.append({"topic": (it.get("topic") or "").strip(),
+                      "claim": claim,
+                      "insight": (it.get("insight") or "").strip(),
+                      "layer": it.get("layer") or 1,
+                      "at": it.get("at") or 0})
+    items.sort(key=lambda x: -(x["at"] or 0))
+    return {"ok": True, "count": len(items), "items": items[:12]}
+
+
 @app.post("/api/persona")
 async def set_persona(body: Dict):
     p = body.get("persona", "先生")
