@@ -2309,11 +2309,138 @@ async def review_stats():
     return spaced.stats(cards)
 
 
+# ── 玩法④「温故知新」（play4 Sprint3：到期卡 → 回原文重述 → FSRS 只读复用）──
+# 复习不是「点一下记得/忘了」：到期卡必须回原文重述，命中才推进 FSRS。
+# 红线：spaced.py 公式零改动（只读复用）；原文只来自持有文本
+# （卡片内置节选 → 当前篇目正文 → 收藏摘要），都没有就诚实请用户补一段；
+# 重述不中 → 零惩罚（卡不动、lapses 不增、不写负记录），提示再看一眼原文再来。
+# 不触碰 auto_sync / 收藏元数据 / 回写判据；demo 三态同路径（MOCK 摘要兜底）。
+
+def _rv_norm_title(s):
+    return str(s or "").strip().strip("《》").strip()
+
+
+def _rv_title_match(a, b):
+    """认篇：topic 提取会截断（20 字）、技能名取标题前缀——用前缀匹配（同打捞）。"""
+    a, b = _rv_norm_title(a), _rv_norm_title(b)
+    if not a or not b:
+        return False
+    return a == b or a.startswith(b) or b.startswith(a)
+
+
+def _rv_claim_entry(card):
+    """这张卡对应的 learned 条目（用户当初亲口说的那句 claim）。找不到返回 None。"""
+    try:
+        skill = str(card.get("skill") or "")
+        art = str(card.get("article") or "")
+        for it in reversed(SESSION.get("learned") or []):
+            if not str(it.get("one_line") or "").strip():
+                continue
+            t = str(it.get("topic") or "")
+            if _rv_title_match(t, skill) or _rv_title_match(t, art):
+                return it
+            # 自由对话卡：skill 是 claim 前 12 字（topic=通用认知，认不上标题）
+            if art == "自由对话" and skill and str(it.get("one_line")).startswith(skill):
+                return it
+    except Exception:
+        pass
+    return None
+
+
+def _rv_excerpt(card):
+    """原文节选溯源（零模型，只回持有文本）：内置节选 → 当前篇目正文 → 收藏摘要。
+
+    返回 (节选, 来源标记, 当前篇目对象或 None)；都没有 → ("", "", None)。
+    """
+    ex = str(card.get("excerpt") or "").strip()
+    if ex:
+        return ex, str(card.get("excerpt_from") or "card"), None
+    art_title = _rv_norm_title(card.get("article"))
+    try:
+        art = SESSION.get("article")
+        if art is not None and _rv_title_match(getattr(art, "title", ""), art_title):
+            paras = [str(p).strip() for p in (getattr(art, "paragraphs", []) or [])
+                     if str(p).strip()]
+            if paras:
+                return chr(10).join(paras[:2])[:400], "article", art
+    except Exception:
+        pass
+    try:
+        # 真实收藏优先；demo 态走 MOCK 摘要（同路径，诚实标注由前端 source.note 承担）
+        for favs in (SESSION.get("real_favorites") or [], zhihu_auth.MOCK_FAVORITES):
+            for f in favs or []:
+                if _rv_title_match(f.get("title"), art_title):
+                    ex = str(f.get("excerpt") or "").strip()
+                    if ex:
+                        return ex[:400], "favorite", None
+    except Exception:
+        pass
+    return "", "", None
+
+
+@app.post("/api/review/narrate")
+async def review_narrate(body: Dict = None):
+    """温故开场：到期卡 → 原文节选 + 你当初的 claim（零模型、不占预算）。
+
+    都没有原文时诚实返回 need_text——请用户补一段原文（只进这张卡的节选，
+    绝不回写收藏元数据）。解析到的节选缓存进卡，下次温故直接用内置节选；
+    只新增 excerpt/excerpt_from 两个字段，FSRS 状态字段一个不碰。
+    """
+    body = body or {}
+    skill = str(body.get("skill") or "").strip()
+    cards = SESSION.get("memory_cards") or []
+    idx = next((i for i, c in enumerate(cards) if c.get("skill") == skill), -1)
+    if idx < 0:
+        raise HTTPException(404, "card not found")
+    card = cards[idx]
+    # 用户补原文（诚实兜底）：只在卡还没有节选时收，收了就认这段
+    supplied = str(body.get("text") or "").strip()[:600]
+    if len(supplied) >= 10 and not str(card.get("excerpt") or "").strip():
+        card["excerpt"] = supplied
+        card["excerpt_from"] = "user"
+        SESSION["memory_cards"] = cards
+    excerpt, origin, art = _rv_excerpt(card)
+    if excerpt and not str(card.get("excerpt") or "").strip():
+        try:
+            card["excerpt"] = excerpt
+            card["excerpt_from"] = origin
+            SESSION["memory_cards"] = cards
+        except Exception:
+            pass
+    it = _rv_claim_entry(card)
+    claim = str((it or {}).get("one_line") or "")
+    src = None
+    try:
+        import source as _rvsrc
+        if art is not None:
+            src = _rvsrc.build_source(art, 1, excerpt)
+        elif excerpt:
+            src = {"available": True,
+                   "title": _rv_norm_title(card.get("article")),
+                   "quote": excerpt,
+                   "note": ("你补进来的原文段 · 只展示持有文本" if origin == "user"
+                            else "来自你收藏的摘要 · 只展示持有文本")}
+    except Exception:
+        pass
+    return {"ok": True, "skill": skill,
+            "article": str(card.get("article") or ""),
+            "excerpt": excerpt, "excerpt_from": origin if excerpt else "",
+            "need_text": not excerpt,
+            "message": ("" if excerpt else
+                        "这张卡还没接上原文——补一段原文给我（把你当初读的那段贴进来），我再陪你温故。"),
+            "claim": claim, "source": src,
+            "health": spaced.card_health(card)}
+
+
 @app.post("/api/review/submit")
 async def review_submit(body: Dict):
     """提交一次复习结果
     body: {skill: "以教促学", rating: 1-4}
     rating: 1=忘了 2=勉强 3=想起来了 4=很轻松
+    ★ 玩法④「温故知新」：带 rephrase 字段时走「回原文重述」判据——
+      命中才按 good 推进 FSRS，并把今天这句新话更新回锚点 claim；
+      不中零惩罚（卡不动、lapses 不增），提示再看一眼原文再来。
+      不带 rephrase 的旧 rating 语义原样保留（不破坏既有调用方）。
     """
     skill = (body.get("skill") or "").strip()
     rating = int(body.get("rating", 3))
@@ -2326,6 +2453,54 @@ async def review_submit(body: Dict):
         raise HTTPException(404, "card not found")
 
     old_card = cards[idx]
+
+    # ── 玩法④：回原文重述判据（复用 _validate_rephrase / _salvage_match，零模型）──
+    rv_mode = "rephrase" in body
+    rv_it = None
+    rv_claim = ""
+    if rv_mode:
+        rephrase = str(body.get("rephrase") or "").strip()
+        rv_it = _rv_claim_entry(old_card)
+        rv_claim = str((rv_it or {}).get("one_line") or "")
+        excerpt = str(old_card.get("excerpt") or "").strip()
+        if not excerpt:
+            excerpt, _org, _a = _rv_excerpt(old_card)
+            if excerpt:
+                try:
+                    old_card["excerpt"] = excerpt
+                    old_card["excerpt_from"] = _org
+                    SESSION["memory_cards"] = cards
+                except Exception:
+                    pass
+        if not excerpt:
+            # 审批口径：不绕过「回原文」——没有原文节选就不开判（claim 不算原文）
+            return {"ok": False, "passed": False, "need_text": True,
+                    "message": "这张卡还没接上原文——先补一段原文，再来讲一遍。",
+                    "stats": spaced.stats(cards)}
+        if len(rephrase) < 4:
+            return {"ok": False, "passed": False,
+                    "message": "用今天的话再讲一遍（至少 4 字）——看着原文讲，不是背。",
+                    "stats": spaced.stats(cards)}
+        _rv_ok = (_validate_rephrase(rv_claim, rephrase)
+                  or _salvage_match(excerpt, rephrase)
+                  or _salvage_match(rv_claim, rephrase))
+        if not _rv_ok:
+            # 零惩罚：不推进 FSRS、不记 lapse、不写任何负记录
+            return {"ok": False, "passed": False,
+                    "message": "这句还没接住原文那个点——再看一眼原文，换个说法再来。"
+                               "这次不记任何惩罚，卡片原样等你。",
+                    "stats": spaced.stats(cards)}
+        # 幂等防抖：同卡同句 5 秒内重复提交 → 回放上次结果，不重复推进 FSRS
+        _rv_key = skill + "|" + rephrase
+        _rv_last = SESSION.get("_rv_last") or {}
+        if (_rv_last.get("key") == _rv_key
+                and _time_mod.time() - float(_rv_last.get("at") or 0) < 5):
+            _rp = dict(_rv_last.get("resp") or {})
+            _rp["replayed"] = True
+            _rp["stats"] = spaced.stats(cards)
+            return _rp
+        rating = 3  # 讲对 = good：稳定度↑间隔↑（FSRS 公式只读复用）
+
     new_card = spaced.review_card(old_card, rating)
     cards[idx] = new_card
     SESSION["memory_cards"] = cards
@@ -2336,7 +2511,7 @@ async def review_submit(body: Dict):
         xp_gain = 5
         _lv = _add_xp(xp_gain)
 
-    return {
+    resp = {
         "ok": True,
         "skill": skill,
         "card": new_card,
@@ -2344,6 +2519,34 @@ async def review_submit(body: Dict):
         "xp_gain": xp_gain,
         "stats": spaced.stats(cards),
     }
+
+    if rv_mode:
+        resp["passed"] = True
+        resp["claim_updated"] = False
+        # 今天这句新话更新回对应锚点（复用 learned 条目，/api/anchors 随即可见）
+        try:
+            if rv_it is not None:
+                rv_it["one_line_prev"] = str(rv_it.get("one_line") or "")
+                rv_it["one_line"] = rephrase[:100]
+                rv_it["reviewed"] = True
+                rv_it["review_at"] = int(_time_mod.time())
+                rv_it["at"] = _time_mod.time()
+                SESSION["learned"] = SESSION.get("learned") or []
+                resp["claim_updated"] = True
+                resp["quote"] = {"topic": str(rv_it.get("topic") or ""),
+                                 "claim": rephrase[:100]}
+        except Exception:
+            pass
+        try:
+            _rl = SESSION.setdefault("review_log", [])
+            _rl.append({"skill": skill, "rephrase": rephrase[:100],
+                        "at": int(_time_mod.time())})
+            SESSION["review_log"] = _rl[-50:]
+        except Exception:
+            pass
+        SESSION["_rv_last"] = {"key": _rv_key, "at": _time_mod.time(),
+                               "resp": resp}
+    return resp
 
 
 @app.get("/api/knowledge-map")
@@ -3682,6 +3885,8 @@ async def anchors_list():
                       "triple": bool(it.get("triple")),
                       # 玩法② 增量字段：三师会审来源（只读暴露）
                       "verdict": bool(it.get("verdict")),
+                      # 玩法④ 增量字段：今日温故重述通过（只读暴露）
+                      "reviewed": bool(it.get("reviewed")),
                       "at": it.get("at") or 0})
     items.sort(key=lambda x: -(x["at"] or 0))
     return {"ok": True, "count": len(items), "items": items[:12]}

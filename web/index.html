@@ -1769,6 +1769,29 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .mem-actions button:hover{border-color:var(--p1);color:var(--fg)}
 .mem-actions button.good{border-color:color-mix(in srgb,var(--green) 40%,transparent);color:var(--green)}
 .mem-actions button:disabled{opacity:.4;cursor:not-allowed}
+/* 玩法④ 温故知新：回原文重述形态（play4 Sprint3） */
+#memPanel.rv-open{max-height:480px}
+.rv-slot{margin-top:6px}
+.rv-intro{font-size:11px;color:var(--dim);margin:4px 0;line-height:1.5}
+.rv-src{font-size:11px;line-height:1.6;padding:8px 10px;border-left:3px solid var(--p1);
+  background:var(--panel);border-radius:6px;margin:6px 0;white-space:pre-wrap}
+.rv-src-note{font-size:10px;color:var(--faint);margin-top:4px;white-space:normal}
+.rv-src-note a{color:var(--p1)}
+.rv-form textarea{width:100%;box-sizing:border-box;min-height:56px;resize:vertical;
+  font-size:12px;line-height:1.5;padding:6px 8px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel);color:var(--fg);font-family:inherit}
+.rv-acts{display:flex;gap:6px;margin-top:6px}
+.rv-acts button{flex:1;padding:6px 0;border-radius:6px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-size:11px;cursor:pointer;font-family:inherit}
+.rv-acts button.good{border-color:color-mix(in srgb,var(--green) 40%,transparent);color:var(--green)}
+.rv-acts button:disabled{opacity:.4;cursor:not-allowed}
+.rv-hint{font-size:11px;line-height:1.5;margin-top:6px;color:#fbbf24}
+.rv-result{margin:8px 0;padding:10px;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--green) 35%,transparent);background:var(--panel-strong)}
+.rv-result-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700}
+.rv-result-close{cursor:pointer;color:var(--faint);font-weight:400}
+.rv-result-nums{font-size:11px;color:var(--dim);margin:4px 0;line-height:1.6}
+.rv-claim-old{font-size:10px;color:var(--faint);margin-top:4px;line-height:1.5}
 
 /* 个人知识地图 */
 .km-stat{display:flex;gap:10px;margin-bottom:16px}
@@ -4218,10 +4241,11 @@ async function renderMemory(){
   });
   html += '</div>';
 
-  // 待复习卡片：每张显示 R 值和复习按钮
+  // ★ 玩法④「温故知新」：到期卡不再是「点一下记得/忘了」——
+  //   必须回原文重述，命中才推进 FSRS（审批口径：纯按钮记忆不做）。
   if(due && due.count > 0){
-    html += '<div class="mem-due-list"><div class="mem-due-title">现在复习（越靠前越危险）</div>';
-    due.due.slice(0,4).forEach(c=>{
+    html += '<div class="mem-due-list"><div class="mem-due-title">现在温故（越靠前越危险）· 回原文重述，讲对才升</div>';
+    due.due.slice(0,6).forEach(c=>{
       const rpct = Math.round(c.retrievability*100);
       html += `<div class="mem-card">
         <div class="mem-card-head">
@@ -4230,34 +4254,139 @@ async function renderMemory(){
         </div>
         <div class="mem-card-prev">${esc(String(c.article||'').slice(0,18))} · ${c.elapsed_days}天前</div>
         <div class="mem-actions">
-          <button data-r="1" data-s="${esc(c.skill||'')}">忘了</button>
-          <button data-r="3" data-s="${esc(c.skill||'')}" class="good">想起来了</button>
-          <button data-r="4" data-s="${esc(c.skill||'')}">很轻松</button>
+          <button class="good rv-go" data-s="${esc(c.skill||'')}" data-r="${c.retrievability}">📖 回原文重述</button>
         </div>
+        <div class="rv-slot"></div>
       </div>`;
     });
     html += '</div>';
   }
 
+  // 今日温故结果横幅（重述通过后即时展示留存回升，可画金句卡）
+  if(window._rvResult){
+    const rr = window._rvResult;
+    html += `<div class="rv-result">
+      <div class="rv-result-head"><span>📖 今日温故 · ${esc(rr.skill||'')}</span><span class="rv-result-close">✕</span></div>
+      <div class="rv-result-nums">留存 ${Math.round((rr.before||0)*100)}% → <b style="color:var(--green)">${Math.round((rr.after||0)*100)}%</b> · 稳定性 ${rr.stability} 天 · 下次复习 <b>${rr.interval} 天</b>后</div>
+      ${rr.oldClaim?`<div class="rv-claim-old">你当初说：「${esc(String(rr.oldClaim).slice(0,60))}」${rr.claimUpdated?' —— 锚点已更新为今天这句':''}</div>`:''}
+      <div class="rv-acts"><button class="good rv-quote">画「今日温故」金句卡</button></div>
+    </div>`;
+  }
+
   holder.innerHTML = html;
 
-  holder.querySelectorAll('.mem-actions button').forEach(btn=>{
-    btn.onclick = async ()=>{
-      const skill = btn.dataset.s, rating = Number(btn.dataset.r);
-      btn.disabled = true;
-      try{
-        const r = await api('/api/review/submit',{method:'POST',
-          body:JSON.stringify({skill, rating})});
-        const iv = r.card.interval_days;
-        aiSay(rating===1
-          ? `没关系，「${skill}」会很快再出现——<b>忘记是记忆的一部分</b>，复习间隔已缩回 ${iv} 天。`
-          : `记得！「${skill}」下次复习在 <b>${iv} 天</b>后。`, 600);
-        renderMemory();
-      }catch(e){
-        btn.disabled = false;
-      }
+  // 温故结果横幅接线
+  const rrClose = holder.querySelector('.rv-result-close');
+  if(rrClose) rrClose.onclick = ()=>{ window._rvResult = null; renderMemory(); };
+  const rrQuote = holder.querySelector('.rv-quote');
+  if(rrQuote) rrQuote.onclick = ()=>{ try{ ctDoQuote(); }catch(e){} };
+
+  // 到期卡 → 展开「回原文重述」形态（再点收起；防抖守卫在 rvOpen 内）
+  holder.querySelectorAll('.rv-go').forEach(btn=>{
+    btn.onclick = ()=>{
+      const card = btn.closest('.mem-card');
+      const slot = card && card.querySelector('.rv-slot');
+      if(!slot) return;
+      if(slot.innerHTML){ rvClose(slot); return; }
+      rvOpen(btn.dataset.s, Number(btn.dataset.r)||0, slot);
     };
   });
+}
+
+// ── 玩法④「温故知新」：回原文重述（narrate 出示原文 → 重述 → submit 判定）──
+let _rvBusy = false;
+async function rvOpen(skill, rBefore, slot){
+  if(_rvBusy || !slot) return;
+  _rvBusy = true;
+  const holder = document.getElementById('memPanel');
+  try{
+    slot.innerHTML = '<div class="rv-hint">翻原文中…</div>';
+    if(holder) holder.classList.add('rv-open');
+    const d = await api('/api/review/narrate',{method:'POST',body:JSON.stringify({skill})});
+    rvRenderForm(skill, rBefore, slot, d||{});
+  }catch(e){
+    slot.innerHTML = '<div class="rv-hint">原文暂时取不到，再点一次试试。</div>';
+  }finally{ _rvBusy = false; }
+}
+function rvClose(slot){
+  try{ slot.innerHTML = ''; }catch(e){}
+  const holder = document.getElementById('memPanel');
+  if(holder && !holder.querySelector('.rv-form')) holder.classList.remove('rv-open');
+}
+function rvRenderForm(skill, rBefore, slot, d){
+  const p = document.documentElement.dataset.persona || '先生';
+  const intro = (window.REVIEW_OPEN && window.REVIEW_OPEN[p])
+    ? window.REVIEW_OPEN[p](skill) : '看着原文，用今天的话再讲一遍。';
+  let h = '<div class="rv-intro">'+esc(intro)+'</div>';
+  // 诚实兜底：卡片/篇目/收藏都没有原文 → 请用户补一段（不编正文）
+  if(d.need_text && !d.excerpt){
+    h += '<div class="rv-hint">'+esc(d.message||'补一段原文给我')+'</div>'
+      + '<div class="rv-form"><textarea class="rv-text" placeholder="把你当初读的那段原文贴进来（至少 10 字）"></textarea>'
+      + '<div class="rv-acts"><button class="good rv-supply">补上原文</button>'
+      + '<button class="rv-cancel">先不复习</button></div>'
+      + '<div class="rv-hint rv-supply-hint" style="display:none"></div></div>';
+    slot.innerHTML = h;
+    const sh = slot.querySelector('.rv-supply-hint');
+    slot.querySelector('.rv-supply').onclick = async ()=>{
+      if(_rvBusy) return;
+      const t = (slot.querySelector('.rv-text').value||'').trim();
+      if([...t].length < 10){ sh.style.display=''; sh.textContent='再补长一点（至少 10 字）——一段就够。'; return; }
+      _rvBusy = true;
+      try{
+        const d2 = await api('/api/review/narrate',{method:'POST',body:JSON.stringify({skill, text:t})});
+        rvRenderForm(skill, rBefore, slot, d2||{});
+      }catch(e){ sh.style.display=''; sh.textContent='没存上，再试一次。'; }
+      finally{ _rvBusy = false; }
+    };
+    slot.querySelector('.rv-cancel').onclick = ()=>rvClose(slot);
+    return;
+  }
+  const srcNote = (d.source && d.source.note) ? d.source.note
+    : (d.excerpt_from==='user' ? '你补进来的原文段 · 只展示持有文本' : '持有文本 · 只展示原文');
+  const trace = (d.source && d.source.trace_url) ? d.source.trace_url : '';
+  h += '<div class="rv-src">'+esc(d.excerpt||'')
+    + '<div class="rv-src-note">'+esc(srcNote)
+    + (trace ? ' · <a href="'+esc(trace)+'" target="_blank" rel="noopener">回知乎原文</a>' : '')
+    + '</div></div>'
+    + '<div class="rv-form"><textarea class="rv-re" placeholder="不看旧答案——看着上面这段，用今天的话再讲一遍（至少 4 字）"></textarea>'
+    + '<div class="rv-acts"><button class="good rv-send" disabled>讲完了，判一判</button>'
+    + '<button class="rv-cancel">收起</button></div>'
+    + '<div class="rv-hint rv-send-hint" style="display:none"></div></div>';
+  slot.innerHTML = h;
+  const ta = slot.querySelector('.rv-re');
+  const send = slot.querySelector('.rv-send');
+  const hint = slot.querySelector('.rv-send-hint');
+  ta.oninput = ()=>{ send.disabled = _rvBusy || [...ta.value.trim()].length < 4; };
+  slot.querySelector('.rv-cancel').onclick = ()=>rvClose(slot);
+  send.onclick = async ()=>{
+    if(_rvBusy) return;
+    const text = ta.value.trim();
+    if([...text].length < 4) return;
+    _rvBusy = true; send.disabled = true;   // 防抖：判定期间不可再点
+    try{
+      const r = await api('/api/review/submit',{method:'POST',body:JSON.stringify({skill, rephrase:text})});
+      if(r && r.ok && r.passed){
+        window._rvResult = {skill, before:rBefore,
+          after:(r.health&&r.health.retrievability)||0,
+          interval:(r.card&&r.card.interval_days)||0,
+          stability:(r.card&&r.card.stability)||0,
+          oldClaim:d.claim||'', newClaim:text, claimUpdated:!!r.claim_updated};
+        try{ renderMemory(); }catch(e){}      // 记忆曲线即时刷新
+        try{ ctRefreshGates(); }catch(e){}    // chip 到期数即时刷新
+        try{ aiSay('📖 温故知新——「'+esc(skill)+'」讲对了，下次复习在 <b>'+((r.card&&r.card.interval_days)||0)+' 天</b>后。', 500); }catch(e){}
+      }else{
+        // 未通过：零惩罚，原文还在，换个说法再来
+        hint.style.display='';
+        hint.textContent = (r && r.message) || '还没接住——再看一眼原文再来。';
+        send.disabled = false;
+      }
+    }catch(e){
+      hint.style.display='';
+      hint.textContent = '提交没成功，再试一次（卡片没动）。';
+      send.disabled = false;
+    }finally{ _rvBusy = false; }
+  };
+  try{ ta.focus(); }catch(e){}
 }
 
 // 个人知识地图：跨文章聚合，按领域聚类
@@ -7267,6 +7396,15 @@ function ctDoReview(){
   try{ renderMemory(); }catch(e){}
   const mp = document.getElementById('memPanel');
   const sec = mp && mp.closest('.side-sec');
+  // ★ 玩法④：记忆曲线被折进「更多工具」→ 先展开折叠再滚到面板（桌面端）
+  try{
+    const more = sec && sec.closest('.side-more');
+    if(more && more.style.display === 'none'){
+      more.style.display = '';
+      const t = more.parentNode.querySelector('.side-more-t');
+      if(t) t.textContent = '收起更多工具  ⌃';
+    }
+  }catch(e){}
   if(sec && sec.offsetParent){
     sec.scrollIntoView({behavior:'smooth', block:'center'});
   }else{

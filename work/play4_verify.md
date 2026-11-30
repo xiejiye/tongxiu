@@ -178,3 +178,65 @@
      - persona_diff 判据词表补「究竟/却忽略/窒息/亲密与义务」等（模型等价措辞,机制未变）→ 7/7
      - play3 B·未泄露判据':程序提示带前半句时要求不含后半;模型自然发挥不算泄露 → 36/36
 - 终态基线：stress 9/9 · diff 7/7 · free 6/6 · launcher 40/40 · quickpeek 31/31 · play3 36/36 · play4 S1 48/48 · play4 S2 14/14
+
+## Sprint3 温故知新（P2 玩法④，2026-11-30）
+
+> 范围：严格按 play4_plan Sprint3 —— 只做「回原文重述」微挑战，FSRS 公式零改动（只读复用）。
+> 验证脚本：work/play4_s3_test.py（52/52，tmp/play4_s3_run2.txt）。
+
+### 1. 改动清单
+
+| 文件 | 改动 |
+|---|---|
+| server/main.py | /api/review/narrate（到期卡→原文节选+旧claim，零模型）；/api/review/submit 增 rephrase 可选分支（命中才按 good 推进 FSRS + 更新锚点 claim；不中零惩罚）；_rv_norm_title/_rv_title_match/_rv_claim_entry/_rv_excerpt 四个纯函数；/api/anchors 增 reviewed 只读字段 |
+| web/index.html | 复习面板「回原文重述」形态（rvOpen/rvRenderForm/rvClose + 今日温故结果横幅 + 金句卡复用）；到期卡移除纯按钮记忆（忘了/想起来了/很轻松）；ctDoReview 展开「更多工具」折叠；CSS |
+| web/persona-text.js | window.REVIEW_OPEN 三人格陪读开场（先生/阿修/月见） |
+| work/play4_s3_test.py | 52 项真跑验证（httpx 直驱 + Playwright UI） |
+
+### 2. 核心机制与红线
+
+- 原文溯源三档（只回持有文本）：卡片内置节选 → 当前篇目正文 → 收藏摘要（真实优先、MOCK 兜底）；都无 → 诚实 need_text「补一段原文给我」，用户补的只进卡节选、绝不回写收藏元数据。
+- 判据复用 _validate_rephrase / _salvage_match（零模型、零新增开销）；命中→rating=good 走 spaced.review_card（stability↑ interval↑）；不中→卡字段全等、lapses 不增、stats 不变（零惩罚）。
+- 审批口径：不绕过「回原文」——无原文节选不开放判定（claim 不算原文）；纯按钮记忆已从 UI 移除。
+- FSRS 公式零改动：git diff server/spaced.py 为空（测试内断言）。
+- 幂等防抖：同卡同句 5 秒内重复提交回放上次结果（replayed），不重复推进；前端 _rvBusy 守卫 + 判定期间置灰。
+- 旧 rating 语义保留：不带 rephrase 的既有调用方（e2e/judge_qa）原样可用。
+- 收藏元数据零回写：my-favorites + favorites-status 前后快照全等（mode=real 不变）。
+
+### 3. 真跑验证（52/52）
+
+后端直驱 32 项 + UI 全程 20 项，全绿。关键证据：
+- 模拟过期→到期队列非空→narrate 出示原文（三档各一条断言）+ 旧 claim + source 可溯。
+- 无关重述判不过：卡字段全等、lapses 0→0、stats 不变、提示「不记任何惩罚」。
+- 命中重述判过：stability 12.244→23.117、interval 12→23 天、R→1.0、平均留存 0.699→0.731、该卡离队。
+- claim 更新为今天这句，/api/anchors 可见 reviewed 标记；今日温故金句卡 canvas nonzeroSamples=10800。
+- 无原文诚实 need_text→补原文→转重述形态→判过；补的原文只进卡节选。
+- 空到期 chip 置灰；到期非空点亮；三陪读文案差异特征词；零 JS 错误。
+- 截图：tmp/play4_r_panel.png / play4_r_form.png / play4_r_fail.png / play4_r_done.png / play4_r_quote.png / play4_r_supply.png。
+
+### 4. 套件不破（基线复跑）
+
+| 套件 | 结果 | 日志 |
+|---|---|---|
+| work/persona_stress.py | 9/9 通过 | tmp/suite_play4_s3.txt |
+| work/persona_diff_test.py | 7/7 通过 | tmp/suite_play4_s3.txt |
+| work/free_chat_test.py | 6/6 通过 | tmp/suite_play4_s3.txt |
+| work/launcher_test.py | 40/40 通过 | tmp/suite_play4_s3.txt |
+| work/quickpeek_test.py | 31/31 通过 | tmp/suite_play4_s3.txt |
+| work/play3_test.py | 36/36 通过（耗时 102s） | tmp/suite_play4_s3b.txt |
+| work/play4_test.py（S1） | 48/48 通过（耗时 73s） | tmp/suite_play4_s3b.txt |
+| work/play4_s2_test.py（S2） | 14/14 通过 | tmp/suite_play4_s3b.txt |
+
+终态基线：stress 9/9 · diff 7/7 · free 6/6 · launcher 40/40 · quickpeek 31/31 · play3 36/36 · play4 S1 48/48 · S2 14/14 · **S3 52/52**。
+
+### 4.1 首轮修假红（判定零改动，只修测试对环境的脆弱假设）
+
+首轮 50/52 + 1 处截图超时（tmp/play4_s3_run1.txt），三处根因均非机制问题：
+- 「收藏摘要档」断言过严：新会话默认当前篇目即费曼（DEMO_ARTICLE），narrate 按优先级走「当前篇目档」是正确行为 → 断言改为接受 article/favorite 档，另加一条「非当前篇目（风险分层）走收藏摘要档」专断言。
+- 幂等回放断言时序：首提与重提之间隔了 3 次 API 调用（>5s 防抖窗）→ 重提紧跟首提（模拟真实双击），回放命中 reps 不变。
+- 空到期态：页面冷启动沉浸流会自动种演示数据 → UI 先 /api/reset 再断言 chip 置灰。
+- 截图超时：记忆曲线被折进「更多工具」（display:none）→ ctDoReview 补「先展开折叠再滚到面板」（桌面端），移动端抽屉分支保留。此为复习入口接线的真实修复（原来桌面点 chip 会落到隐藏面板）。
+
+### 5. 重启规程
+
+PEB 读取运行进程 env 取 ZHIHU_ACCESS_SECRET 到 tmp 临时 env（用后即删、不打印）→ powershell Stop-Process 停 uvicorn → server 目录 source 后 nohup 启动 → sleep 16 → /api/health 200。本轮两次后端改动均按此完整重启。
