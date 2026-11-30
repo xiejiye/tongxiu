@@ -399,6 +399,103 @@ def _sir_fallback_question(last_q: str) -> str:
     return pool[i]
 
 
+# ── P2.4 人格对话度量：与 /api/event 同一套「只计数、不存内容」哲学 ──────
+# 机制触发点（锚点/兜底/升层/抽卡/交接）由后端在触发处计数；
+# 前端动作埋点仍走 /api/event。/api/persona/stats 把两者合并成可查面板。
+# 验收口径（对应方案 C3.2 / H1 / H2）：
+#   信息密度 = anchors_offered / turns × 10（目标 ≥2）
+#   验证成功率 = anchors_verified / (anchors_verified + verify_fails)（目标 ≥0.7）
+#   推进率 = promotions / anchors_verified（目标 ≥0.2）
+#   模板感率 = template_hits / replies（兜底句原样出现=模板化，目标 ≤0.2）
+#   脑补数 = fabrication_flags（收口目标 = 0）
+def _pm_bump(key, n=1):
+    """机制计数器：只累加，不存对话内容（与 track_event 同边界）。"""
+    try:
+        pm = SESSION.setdefault("persona_metrics", {})
+        pm[key] = int(pm.get(key, 0)) + n
+        SESSION["persona_metrics"] = pm
+    except Exception:
+        pass
+
+
+# 模板探测样本：兜底句池的静态副本（探测用，不参与生成）。
+# 判据同 H2「兜底句原样出现=模板化」：无论是程序补的还是模型自己背出来的。
+_TEMPLATE_LINES = (
+    ["——就从这篇开始？",
+     "——读的时候先想这一个问题：它哪句话最不像是真的？",
+     "——这篇你打算一口气读完，还是先读第一段？"]
+    + [s for pool in _SIR_FALLBACK.values() for s in pool]
+    + ["（这句话，是不是和你上次卡的那个地方是同一件事？我记得你当时也这么说过。）",
+       "（你把让你累的那句念给我听，我帮你看是不是踩到旧伤疤了。）",
+       "（烦的时候别硬读。但你告诉我，它哪个字让你烦——烦的地方往往就是该懂的地方。）",
+       "（我当时也卡这儿。咱俩把这句的主语圈出来？我怀疑它主语换了三次。）",
+       "（这段我第一遍读过去，完全没串起来。你念给我听，我帮你看哪句接不上。）",
+       "（我上次读到这儿就走神了。咱俩一人一句，对着念？）"]
+)
+
+
+def _ungrounded_memory_claim(full, msgs):
+    """P2 收口探测：无依据的「我记得你…」宣称。分两类言语行为，判据不同：
+
+    ① **言语宣称**（你说过/我记得你之前说…）——P1 §3.2 要收口的正是这类：
+       模型把收藏清单脑补成用户说过的话。依据只能是上文里他真说过的话
+       （≥2 条用户消息才有历史可引）或规则式记录（user_facts/stuck_points/
+       rituals）；**收藏清单不算依据**（「收藏过」≠「说过想读」）。
+       判据词表与 persona_stress 的 _claim 一致（你上次说/你说过/你提到过/
+       你之前提过/你之前说），另加「我记得你…说/提/讲」。
+    ② **收藏宣称**（我记得你收过《X》）——真实收藏清单是合法依据，
+       但点名的篇目必须在清单里；清单外 = 编造收藏，同样计数。
+    只探测计数，不改写已流出的文本；预防靠注入规则 + 兜底句池门控。
+    """
+    try:
+        import re as _re_mem
+        t = full or ""
+        _speech = _re_mem.search(
+            r"我记得你[^。？！\n]{0,8}(说|提|讲)|我还记得你[^。？！\n]{0,8}(说|提|讲)"
+            r"|你(之前|上次|当时)(说|提|讲)过|你说过想", t)
+        _favclaim = _re_mem.search(r"我记得你收(过|藏)|你收藏过|你收过", t)
+        if not _speech and not _favclaim:
+            return False
+        user_texts = [(m.get("content") or "") for m in (msgs or [])
+                      if m.get("role") == "user"]
+        records = ((SESSION.get("user_facts") or [])
+                   + (SESSION.get("stuck_points") or [])
+                   + (SESSION.get("rituals") or []))
+        # 比对前做标点归一（同 insight.queue_add 的 norm）——用户说
+        # 「我不懂X」时往往不带标题末尾的问号，标点不该打断接地判定。
+        def _norm(s):
+            return _re_mem.sub(r"[^\w\u4e00-\u9fa5]", "", s or "")
+        claimed = _re_mem.findall(r"《([^》]+)》", t)
+        if _speech:
+            # 言语宣称：篇名必须在他亲口话或记录里出现过
+            if claimed:
+                _u = [_norm(u) for u in user_texts]
+                _r = [_norm(r) for r in records]
+                grounded = any(
+                    _norm(c) and (any(_norm(c) in u for u in _u)
+                                  or any(_norm(c) in r for r in _r))
+                    for c in claimed)
+                if not grounded:
+                    return True
+            # 没点名篇目但宣称记得他说过话：单轮 + 无任何记录 → 无依据
+            if len(user_texts) < 2 and not records:
+                return True
+            return False
+        # 只有收藏宣称：真实收藏清单是合法依据，篇名必须在清单里
+        if claimed:
+            _favs = [_norm(f.get("title") or "")
+                     for f in (SESSION.get("real_favorites") or [])]
+            grounded = any(
+                _norm(c) and any(_norm(c) in ft or ft in _norm(c)
+                                 for ft in _favs if ft)
+                for c in claimed)
+            if not grounded:
+                return True
+        return False
+    except Exception:
+        return False
+
+
 def session_stats() -> Dict:
     return {"active_sessions": len(_SESSIONS), "max": _SESSION_MAX, "ttl_s": _SESSION_TTL}
 
@@ -738,6 +835,12 @@ def _inject_fav_manifest(msgs):
             f"{chr(10)}{numbered}"
             f"{chr(10)}只能从这个清单里念篇名，清单外的一律不许说；"
             f"不确定就问他「你收藏里想先读哪篇」；挑和刚说的话最相关的一到两篇，别只念前两篇。"
+            # ★ P2 收口（P1 §3.2 漂移路径）：模型把收藏清单脑补成
+            #   「我记得你之前说想读那篇」——用户没说过这句。
+            #   清单只证明「收藏过」，不证明「说过想读」。原有篇名校验规则不动。
+            f"{chr(10)}清单只说明他收藏过这些篇，不代表他说过想读、读过或喜欢哪篇——"
+            f"不许把清单里的篇名说成「你之前说/你上次说/我记得你说」；"
+            f"只有【上文】里他亲口说过的才算他说过。"
         )
         for m in msgs:
             if m.get("role") == "system" and "【你的收藏清单" not in (m.get("content") or ""):
@@ -826,6 +929,76 @@ def _apply_mode(msgs):
     return msgs
 
 
+def _persona_handoff(msgs):
+    """P2.3 人格切换带状态：新人格知道他已站到第几层，别重复爬同一层。
+
+    只在有真实认知状态（learned 里有验证通过的锚点）且人格真的换了时注入；
+    〈交接〉标记幂等。层级语义复用 ladder.DEPTH_LAYERS，不另起一套。
+    """
+    try:
+        _sys = ""
+        for m in msgs or []:
+            if m.get("role") == "system":
+                _sys = m.get("content") or ""
+                break
+        # ★ 探测人格前剥掉自己注入过的〈交接〉后缀——后缀里提到上一个
+        #   人格的名字（「先生」/恋人），幂等重入时会把当前人格误判，
+        #   污染 last_free_persona（单测实测踩到）。
+        _sys = _sys.split(chr(10) + "〈交接〉")[0]
+        who = ("先生" if "「先生」" in _sys else
+               ("同伴" if ("同桌" in _sys or "阿修" in _sys) else
+                ("恋人" if ("月见" in _sys or "恋人" in _sys) else "")))
+        if not who:
+            return msgs
+        prev = SESSION.get("last_free_persona") or ""
+        SESSION["last_free_persona"] = who
+        if not prev or prev == who:
+            return msgs
+        learned = SESSION.get("learned") or []
+        if not learned:
+            return msgs
+        last = learned[-1]
+        import ladder as _ld2
+        lay = max(1, min(4, int(last.get("layer") or 1)))
+        topic = (last.get("topic") or "")[:24]
+        suf = (f"〈交接〉他刚从「{prev}」那边过来。他在「{topic}」上已经站到"
+               f"第{lay}层（{_ld2.DEPTH_LAYERS[lay]['name']}），"
+               f"用自己的话复述通过过：「{(last.get('one_line') or '')[:40]}」。"
+               f"别让他重复爬已经站住的层，从这一层往深处接；"
+               f"也别把「层」这个字说出口。")
+        for m in msgs:
+            if m.get("role") == "system" and "〈交接〉" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + chr(10) + suf
+                _pm_bump("handoffs")
+                break
+    except Exception:
+        pass
+    return msgs
+
+
+def _sys_marker_guard(msgs):
+    """P2 收口衔接：系统记录标记（💡✅🎯🎴🔗🤔）只由程序输出。
+
+    实测（p2_live t16）：模型看到历史里的 ✅/🎯/🎴 格式会模仿，甚至编出
+    「商场已记到第2层」这种没发生的系统记录（真实阶梯里该话题只有 1 个 L1）。
+    锚点机制启动后注入一条规则，标记幂等；不改 P0 锚点机制本身。
+    """
+    try:
+        if not (SESSION.get("learned") or SESSION.get("pending_anchor")
+                or int(SESSION.get("free_chat_turns", 0)) >= 4):
+            return msgs
+        for m in msgs or []:
+            if m.get("role") == "system" and "系统记录动作" not in (m.get("content") or ""):
+                m["content"] = (m.get("content") or "") + (
+                    chr(10) + "💡✅🎯🎴🔗🤔 开头的行是系统记录动作，不是你说的话："
+                    "你不许模仿这些符号，也不许自称「已记录/已抽卡/记到第N层」——"
+                    "记录由系统完成，你只管聊。")
+                break
+    except Exception:
+        pass
+    return msgs
+
+
 @app.post("/api/chat")
 async def chat(req: ChatReq):
     """通用流式聊天（人格切换等）"""
@@ -847,6 +1020,8 @@ async def chat(req: ChatReq):
     msgs = _lover_stuck_points(msgs)
     msgs = _inject_fav_manifest(msgs)
     msgs = _apply_mode(msgs)
+    msgs = _persona_handoff(msgs)
+    msgs = _sys_marker_guard(msgs)
     _is_lover = any(("恋人" in (m.get("content") or "") or "月见" in (m.get("content") or ""))
                     for m in msgs if m.get("role") == "system")
 
@@ -857,6 +1032,14 @@ async def chat(req: ChatReq):
             _buf.append(piece)
             yield piece
         _full = "".join(_buf)
+        # P2.4 量仪表：轮次 / 字数 / 脑补探测（只计数，不存内容）
+        _pm_bump("turns")
+        if _full.strip():
+            _pm_bump("replies")
+            _pm_bump("reply_chars", len(_full))
+        if _ungrounded_memory_claim(_full, msgs):
+            _pm_bump("fabrication_flags")
+        _tpl_hit = False
         if _is_lover:
             try:
                 _save_ritual(_full.replace(chr(10), " "))
@@ -938,6 +1121,8 @@ async def chat(req: ChatReq):
                     _cited.append(_pick)
                     SESSION["cited_titles"] = _cited[-20:]
                     _cited_now = True
+                    _pm_bump("fallback_cite")
+                    _tpl_hit = True
                     if _who == "同伴":
                         yield "（对了，你收藏里那篇《" + _pick + "》，我一直想跟你一起啃。）"
                     else:
@@ -947,6 +1132,8 @@ async def chat(req: ChatReq):
                 r"(没|未)(有)?(跟你说过|跟我说过|说过|读过|看过|提过|提到|告诉|知道)|不(记得|知道|编|再编)"
                 r"|(先说|说个)(篇名|标题)|(念|发|贴)给我|说说看", _full))
             if "先生" in _sys_all and "？" not in _full and "?" not in _full and not _refusal:
+                _pm_bump("fallback_sir")
+                _tpl_hit = True
                 # ★ 2026-11-29 修复：推荐完文章被硬接「你凭什么觉得它对」，
                 #   绕口令一般突兀。按回复内容选择匹配的轻问句：
                 #   - 推荐/挑篇类 → 问「就从这篇开始？」
@@ -967,14 +1154,25 @@ async def chat(req: ChatReq):
                 #   这里做兜底：缺"我"就补一句只属于她的收尾。
                 if "我" not in _full:
                     import random as _rnd2
-                    yield _rnd2.choice([
+                    _pm_bump("fallback_lover")
+                    _tpl_hit = True
+                    _lpool = [
                         "（这句话，是不是和你上次卡的那个地方是同一件事？我记得你当时也这么说过。）",
                         "（你把让你累的那句念给我听，我帮你看是不是踩到旧伤疤了。）",
                         "（烦的时候别硬读。但你告诉我，它哪个字让你烦——烦的地方往往就是该懂的地方。）",
-                    ])
+                    ]
+                    # ★ P2 收口：第一句带「我记得你当时也这么说过」——只有
+                    #   stuck_points 里真有他亲口说的卡点时才许用，否则这句
+                    #   本身就是程序在脑补（P1 §3.2 同源风险）。句池文案不改，
+                    #   只门控候选资格。
+                    if not (SESSION.get("stuck_points") or []):
+                        _lpool = _lpool[1:]
+                    yield _rnd2.choice(_lpool)
             elif ("同桌" in _sys_all or "阿修" in _sys_all) and not _cited_now:
                 _self = ("我", "咱")
                 if not any(k in _full for k in _self):
+                    _pm_bump("fallback_buddy")
+                    _tpl_hit = True
                     # ★ 2026-11-29 压测发现：同一句兜底会连着出现三四轮，
                     #   读起来像机器人复读。改成轮换 + 记录上次用的，避免相邻重复。
                     _pool = [
@@ -989,6 +1187,14 @@ async def chat(req: ChatReq):
         except Exception:
             pass
 
+        # P2.4 模板探测：兜底句原样出现在回复里（程序补的或模型自己背的）
+        # 都算一次模板化 —— 判据同 H2「兜底句原样出现=模板化」。
+        try:
+            if _tpl_hit or any(s in _full for s in _TEMPLATE_LINES):
+                _pm_bump("template_hits")
+        except Exception:
+            pass
+
         # ★ P0.7: 每 5 轮对话产出一个认知锚点
         try:
             # 先检查是否有待验证的锚点（上一轮产出的）
@@ -998,6 +1204,7 @@ async def chat(req: ChatReq):
                 
                 if _validate_rephrase(anchor.get("claim", ""), user_rephrase):
                     # 验证通过：写入 learned
+                    _pm_bump("anchors_verified")
                     import time as _t
                     import ladder as _ld
                     _learned = SESSION.setdefault("learned", [])
@@ -1040,17 +1247,64 @@ async def chat(req: ChatReq):
                                          "你已用自己的话复述通过，纳入间隔复习。"],
                                 "tree_name": _skill,
                                 "tags": ["自由对话"],
+                                # ★ P2.1 稀有度=认知层级（前端 RARITIES 下标）：
+                                #   L1→精修 / L2→罕见 / L3→史诗 / L4→传说。
+                                #   不随机 —— 同 badges.py「稀有度由难度自然产生」。
+                                "rare": max(1, min(4, int(_lay))),
                             })
                             SESSION["cards"] = _cds
+                        else:
+                            # 同话题卡已存在：稀有度只升不降（跟着最高层走）
+                            for _c in SESSION.get("cards") or []:
+                                if _c.get("title") == _art + " · 对话锚点":
+                                    _c["rare"] = max(int(_c.get("rare") or 0),
+                                                     max(1, min(4, int(_lay))))
                     except Exception:
                         pass
                     yield f"\n\n✅ 认知锚点已记录：{anchor['claim'][:30]}..."
                     if _promoted:
+                        _pm_bump("promotions")
                         yield (f"\n🎯 你在「{anchor['topic']}」上已经有 {_same_n + 1} 个认知点了，"
                                f"这个记到了第 {_lay} 层。下次聊它，我会问你更深一层的问题。")
+                    # ★ P2.1 锚点触发抽卡：每验证通过 1 个锚点抽 1 张，
+                    #   稀有度=层级（不随机）。pending_anchor 弹出后本分支
+                    #   不会再进，天然幂等。
+                    try:
+                        _rare = max(1, min(4, int(_lay)))
+                        _rname = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}[_rare]
+                        _draws = SESSION.setdefault("anchor_draws", [])
+                        _draws.append({"topic": anchor["topic"], "layer": _lay,
+                                       "rare": _rare, "rarity": _rname,
+                                       "at": int(_t.time())})
+                        SESSION["anchor_draws"] = _draws[-30:]
+                        _pm_bump("draws")
+                        yield f"\n🎴 锚点抽卡：「{anchor['topic'][:16]}」认知卡 · {_rname}"
+                    except Exception:
+                        pass
+                    # ★ P2.2 锚点洞察链：两个**不同话题**都有了验证通过的锚点
+                    #   → 后台把线连上（复用 engine_insight_chain 与既有缓存键），
+                    #   /api/insight/chain 秒开。每对只触发一次（幂等）。
+                    try:
+                        import insight as _ins2
+                        _cand = _ins2.anchor_chain_candidates(_learned)
+                        if _cand:
+                            _pair = "|".join(sorted(_cand[-2:]))
+                            _done = SESSION.get("anchor_chain_pairs") or []
+                            if _pair not in _done:
+                                _done.append(_pair)
+                                SESSION["anchor_chain_pairs"] = _done[-20:]
+                                _pm_bump("chain_triggers")
+                                yield (f"\n🔗 「{_cand[-2][:16]}」和「{_cand[-1][:16]}」你都站住脚了——"
+                                       f"这两篇背后可能是同一条结构，我去把线连上，"
+                                       f"一会儿在洞察链里看。")
+                                import asyncio as _aio2
+                                _aio2.create_task(_anchor_chain_bg(list(_learned)))
+                    except Exception:
+                        pass
                     SESSION.pop("pending_anchor")
                 else:
                     # 未通过：给提示，不直接失败
+                    _pm_bump("verify_fails")
                     yield f"\n\n🤔 你刚才讲的，好像还没抓住核心。再想想：{anchor['why_key']}？"
                     # 给一次机会，不清除 pending_anchor
             
@@ -1061,6 +1315,7 @@ async def chat(req: ChatReq):
                 anchor = _extract_anchor_from_turns(msgs + [{"role": "assistant", "content": _full}])
                 if anchor and anchor.get("claim"):
                     # 产出锚点，进入验证轮
+                    _pm_bump("anchors_offered")
                     yield f"\n\n💡 你刚才说的「{anchor['claim'][:40]}...」，这其实是个认知点。"
                     yield f"你能用自己的话，把「{anchor['why_key']}」讲一遍吗？"
                     yield "（讲得出来才算真懂，这个我当年也栽过。）"
@@ -3423,6 +3678,30 @@ async def _prewarm_chain():
         return {"ok": False, "reason": f"{type(e).__name__}"}
 
 
+async def _anchor_chain_bg(learned):
+    """P2.2 后台洞察链：自由对话锚点凑齐两个话题后自动连线。
+
+    缓存键与 /api/insight/chain 的 learned 键完全一致，算好后那边秒开。
+    asyncio.create_task 会拷贝当前上下文（_CID 会话绑定不丢），
+    与 _prewarm_chain 同一模式。失败静默：洞察是锦上添花，不能崩对话。
+    """
+    try:
+        import hashlib as _hl3
+        key = _hl3.md5(("|".join(str(x.get("topic", ""))
+                                 for x in learned[:8])).encode()).hexdigest()[:10]
+        cache = SESSION.get("chain_cache") or {}
+        if key in cache:
+            return
+        d = await engine_insight_chain(learned, backend="free")
+        if d:
+            cache[key] = d
+            SESSION["chain_cache"] = dict(list(cache.items())[-5:])
+            SESSION["last_chain"] = d
+            _pm_bump("chain_ready")
+    except Exception:
+        pass
+
+
 @app.get("/api/insight/ready")
 async def insight_ready():
     """只读缓存，绝不触发模型 —— 前端轮询用这个，保证秒回。"""
@@ -3525,6 +3804,66 @@ async def track_event(body: Dict):
 async def track_summary():
     """看当前会话里各事件次数 —— 演示当天可直接观察动线。"""
     return {"ok": True, "events": SESSION.get("events") or {}}
+
+
+@app.get("/api/persona/stats")
+async def persona_stats():
+    """P2.4 度量面板：人格对话「真能提高认知」的可查证据。
+
+    与 /api/event 埋点合并设计：counters 是后端机制触发计数（锚点/兜底/
+    升层/抽卡/交接/脑补探测），events 是前端动作埋点，同一会话同一口径。
+    验收口径（方案 C3.2 / H1 / H2）：
+      info_density   每 10 轮产出锚点数 ≥2
+      verify_rate    复述通过率 ≥0.7
+      promotion_rate 升层次数/验证通过锚点 ≥0.2
+      template_rate  兜底句原样出现率 ≤0.2
+      fabrication_flags 脑补数 = 0（P2 收口）
+    """
+    try:
+        pm = SESSION.get("persona_metrics") or {}
+        learned = SESSION.get("learned") or []
+        turns = int(pm.get("turns", 0))
+        replies = int(pm.get("replies", 0))
+        offered = int(pm.get("anchors_offered", 0))
+        verified = int(pm.get("anchors_verified", 0))
+        fails = int(pm.get("verify_fails", 0))
+        promos = int(pm.get("promotions", 0))
+        tpl = int(pm.get("template_hits", 0))
+        chars = int(pm.get("reply_chars", 0))
+
+        def _rate(a, b):
+            return round(a / b, 3) if b else None
+
+        layers = []
+        for x in learned:
+            try:
+                layers.append(max(1, min(4, int(x.get("layer") or 1))))
+            except (TypeError, ValueError):
+                layers.append(1)
+        return {
+            "ok": True,
+            "counters": dict(pm),
+            "derived": {
+                "info_density": round(offered / turns * 10, 2) if turns else None,
+                "verify_rate": _rate(verified, verified + fails),
+                "promotion_rate": _rate(promos, verified),
+                "template_rate": _rate(tpl, replies),
+                "avg_reply_chars": round(chars / replies, 1) if replies else None,
+                "anchors_learned": len(learned),
+                "avg_layer": round(sum(layers) / len(layers), 2) if layers else None,
+                "pending_anchor": 1 if SESSION.get("pending_anchor") else 0,
+            },
+            "events": SESSION.get("events") or {},
+            "draws": (SESSION.get("anchor_draws") or [])[-5:],
+        }
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}"}
+
+
+@app.get("/api/persona/metrics")
+async def persona_metrics_alias():
+    """方案 P2.4 点名的 /api/persona/metrics：与 /api/persona/stats 同一数据。"""
+    return await persona_stats()
 
 
 @app.get("/api/ui-pref")

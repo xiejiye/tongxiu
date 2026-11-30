@@ -3157,8 +3157,10 @@ function starRow(rare){
   const full='★'.repeat(rare+1), empty='☆'.repeat(4-rare);
   return `<div class="card-stars" style="color:${RARITIES[rare].color}">${full}${empty}</div>`;
 }
-function addCard(title, rows){
-  const rare = cardRarity();
+function addCard(title, rows, rareIdx){
+  // ★ P2.1 锚点抽卡：服务端按认知层级定稀有度（rare 字段）时优先用它，
+  //   不再随机 —— 稀有度=难度，不是手气。普通卡仍走 cardRarity()。
+  const rare = (typeof rareIdx==='number' && RARITIES[rareIdx]) ? rareIdx : cardRarity();
   const R = RARITIES[rare];
   const mk = () => {
     const c = el('div','skillcard');
@@ -3943,7 +3945,8 @@ async function restoreFromServer(){
   if(holder){
     holder.innerHTML = '';
     d.cards.forEach(c=>{
-      try{ addCard(c.title || '技能卡', c.rows || []); }catch(e){}
+      try{ addCard(c.title || '技能卡', c.rows || [],
+                   (typeof c.rare==='number' ? c.rare : null)); }catch(e){}
     });
   }
 
@@ -6000,6 +6003,8 @@ function flashPersonaMark(p){
   m.classList.add('run');
 }
 async function setPersona(p){
+  // P2.4 埋点合并：人格切换动作进 /api/event 计数（/api/persona/stats 可查）
+  try{ window.track && window.track('persona_switch'); }catch(e){}
   flashPersonaMark(p);
   persona=p;
   document.documentElement.dataset.persona=p;
@@ -7417,6 +7422,9 @@ async function send(){
 // 自由对话：用户随便说一句，人格真的回他。
 // 走 /api/chat（后端通用聊天，同一套人格 system prompt + 模型链）。
 async function freeChat(text){
+  // P2.4 埋点合并：自由对话轮次也进 /api/event 计数（只记动作，不记内容），
+  // /api/persona/stats 的 events 里可查。
+  try{ window.track && window.track('free_chat_send'); }catch(e){}
   const thinking = await aiSay('', 300);
   const bub = thinking.querySelector('.bubble');
   // 首字实测 6~14s（免费链），必须有即时反馈，否则像卡死
@@ -7507,6 +7515,18 @@ async function freeChat(text){
     bub.textContent = '我没接住这句。换个说法？或者点下面的收藏夹，挑一篇我带你读。';
   }else{
     bub.textContent = reply;
+  }
+  // ★ P2.1 锚点抽卡：后端验证通过会按层级抽卡（回复里带 🎴）。
+  //   前端用服务端稀有度重建技能卡，并把卡面弹出来 —— 认知增长变成可见奖励。
+  if(reply.indexOf('🎴')>=0){
+    try{
+      await restoreFromServer();
+      const d = await api('/api/cards');
+      const cs = (d && d.cards) || [];
+      const c = cs[cs.length-1];
+      if(c){ showCardOverlay(c.title||'认知卡', c.rows||[], false,
+                             (typeof c.rare==='number' ? c.rare : null)); }
+    }catch(e){}
   }
   enableInput(true);
 }

@@ -114,6 +114,28 @@ def build_gap_prompt(learned: List[Dict]) -> str:
 {{"gaps":[{{"topic":"12字内","why_needed":"30字内","current_view":"25字内","after":"25字内"}}]}}"""
 
 
+def anchor_chain_candidates(learned: List[Dict]) -> List[str]:
+    """P2.2：自由对话锚点里，哪些话题已经够格连成一条洞察链。
+
+    判据保守（宁缺毋滥，同 validate_chain 的哲学）：
+    - 只数验证通过的锚点（verified=True）——没复述过的不算站住脚
+    - 话题非空、非「通用认知」占位
+    - ≥2 个**不同话题**才返回（跨篇洞察，不是同篇重复）
+
+    Returns:
+        按出现顺序去重的话题列表；不足两个话题时返回 []。
+    """
+    seen = []
+    for it in (learned or []):
+        if not it.get("verified"):
+            continue
+        tp = (it.get("topic") or "").strip()
+        if not tp or tp == "通用认知" or tp in seen:
+            continue
+        seen.append(tp)
+    return seen if len(seen) >= 2 else []
+
+
 # ============ 问题队列 ============
 
 def parse_questions(text: str) -> List[str]:
