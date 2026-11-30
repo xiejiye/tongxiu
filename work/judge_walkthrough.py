@@ -256,6 +256,9 @@ def main():
             record("24.认知星图点枢纽", nodes >= 10 and detail, f"{nodes}节点 详情={detail}")
             page.evaluate("closeStarMap()"); page.wait_for_timeout(400)
             # 25. 认知名片（真实数据）
+            # play5 S1 起「认知名片」收进侧栏「03 进阶工具」折叠区，先展开再点
+            page.evaluate("(()=>{const tb=document.getElementById('toolsBody'); if(tb && tb.style.display==='none') document.getElementById('toolsToggle')?.click();})()")
+            page.wait_for_timeout(400)
             page.click("#btnCard", timeout=4000); page.wait_for_timeout(2200)
             card = page.evaluate("""(()=>{const s=document.getElementById('cardArt').querySelector('svg');
                 return s?s.textContent:'';})()""")

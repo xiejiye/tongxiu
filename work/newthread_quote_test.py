@@ -87,6 +87,11 @@ def main():
         first = pg.evaluate("""(()=>{const p=document.getElementById('ctPop');
           const it=p?.querySelector('.ct-item'); if(!it) return null;
           const t=it.textContent.slice(0,30); it.click(); return t;})()""")
+        pg.wait_for_timeout(1500)
+        # d9e6eb7 起选文先过「人格速览层」：点收藏条 → 三人格速览 → 点谁以谁开聊。
+        # 这里点「同伴」人格行，带着这篇进现有 chat 链路（_ctQuote 发出第一句）。
+        pg.evaluate("""(()=>{const r=document.querySelector('#ctPop .qp-row[data-p="同伴"]');
+          if(r && !r.disabled) r.click();})()""")
         pg.wait_for_timeout(4000)
         check("点收藏可引用进对话", first is not None, str(first)[:40])
         self_sent = pg.evaluate("""(()=>{const e=document.getElementById('msgs-同伴');

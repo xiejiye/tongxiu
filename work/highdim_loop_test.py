@@ -31,7 +31,12 @@ with sync_playwright() as pw:
     titles=[]
     for rnd in range(3):
         pg.evaluate(f"openExtensions({2+rnd})")
-        pg.wait_for_timeout(2500)
+        # 与 loop_stress 同口径：固定 2.5s 会在渲染完成前读到上一轮卡片，
+        # 误判成「延伸方向不更新」。改为等本轮卡片真正渲染出来（占位文案消失）。
+        for _w in range(25):
+            pg.wait_for_timeout(600)
+            if pg.locator('#depthBody .ext-card').count() > 0:
+                break
         cards=pg.locator("#depthBody .ext-card")
         n=cards.count()
         chk(f"第{rnd+1}轮延伸有方向", n>=2, f"{n} 个延伸方向")

@@ -301,11 +301,15 @@ def main():
         _persona_radii = {}
         for _p, _want in (("先生", "8px"), ("同伴", "20px"), ("恋人", "26px")):
             _got = pg.evaluate("""(async(p)=>{
-              try{ if(typeof setPersona==='function') setPersona(p); }catch(e){}
-              await new Promise(r=>setTimeout(r,600));
+              try{ if(typeof setPersona==='function') await setPersona(p); }catch(e){}
+              await new Promise(r=>setTimeout(r,900));
               try{ await aiSay('形态测试', 40); }catch(e){}
               await new Promise(r=>setTimeout(r,400));
-              const bs=[...document.querySelectorAll('.bubble')];
+              // 只在「当前激活面板」内取最后一个气泡：三条对话线各有自己的面板，
+              // 全文档 querySelectorAll('.bubble') 的末位是 DOM 里最后一条面板（恋人）
+              // 的历史气泡，不是本人格刚发的那条 —— 会误判成三人格同圆角。
+              const pane=window.activePane();
+              const bs=[...pane.querySelectorAll('.bubble')];
               const last=bs[bs.length-1];
               return last?getComputedStyle(last).borderRadius:'-';
             })""", _p)
@@ -448,6 +452,9 @@ def main():
 
         # 认知名片：真实数据 + 深色主题按钮
         try:
+            # play5 S1 起「认知名片」收进侧栏「03 进阶工具」折叠区，先展开再点
+            pg2.evaluate("(()=>{const tb=document.getElementById('toolsBody'); if(tb && tb.style.display==='none') document.getElementById('toolsToggle')?.click();})()")
+            pg2.wait_for_timeout(400)
             pg2.click("#btnCard")
             pg2.wait_for_timeout(2000)
             cd=pg2.evaluate("""(()=>{const s=document.getElementById('cardArt').querySelector('svg');
@@ -462,6 +469,10 @@ def main():
         except Exception as e:
             check("认知名片可用", False, str(e)[:50])
         # ★ 用户要求：时刻紧扣知乎平台——开场白必须点明知乎收藏夹
+        # 开场白渲染在「先生」面板；前面的差异化走查可能已切到恋人人格，
+        # 直接读 activePane() 会读到恋人面板（没有开场白）而误判。先切回先生再读。
+        pg.evaluate("(async()=>{try{await setPersona('先生');}catch(e){}})()")
+        pg.wait_for_timeout(900)
         _open_txt = pg.evaluate("window.activePane().innerText")
         check("开场紧扣知乎平台",
               "知乎认知修炼系统" in _open_txt and "知乎收藏夹" in _open_txt,

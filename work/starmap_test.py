@@ -137,6 +137,9 @@ with sync_playwright() as pw:
     dp.evaluate(f"fetch('/api/demo/seed',{{method:'POST',headers:{{'Content-Type':'application/json','X-Client-Id':'{CID}card'}},body:'{{}}'}})")
     dp.wait_for_timeout(1500)
     dp.evaluate("restoreFromServer()"); dp.wait_for_timeout(1500)
+    # play5 S1 起「认知名片」收进侧栏「03 进阶工具」折叠区，先展开再点（入口仍可达）
+    dp.evaluate("(()=>{const tb=document.getElementById('toolsBody'); if(tb && tb.style.display==='none') document.getElementById('toolsToggle')?.click();})()")
+    dp.wait_for_timeout(400)
     dp.click("#btnCard"); dp.wait_for_timeout(2000)
     try:
         with dp.expect_download(timeout=20000) as _di:

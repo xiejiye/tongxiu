@@ -60,6 +60,9 @@ with sync_playwright() as pw:
 
     # 5. 抽屉里的三个新入口可达（沉浸/星图/名片/导览）
     # 抽屉里的 clone id 都加了 mob_ 前缀（renderDrawer 的克隆机制）
+    # play5 S1 起「认知名片」收进抽屉「进阶工具」折叠区，先展开再验可达（入口仍可达）
+    pg.evaluate("(()=>{const tb=document.getElementById('mob_toolsBody'); if(tb && tb.style.display==='none') document.getElementById('mob_toolsToggle')?.click();})()")
+    pg.wait_for_timeout(400)
     for sel in ["mob_btnImmersion","mob_btnStarMap","mob_btnCard"]:
         r=pg.evaluate(f"""(()=>{{const e=document.getElementById('{sel}');
           if(!e) return null; const b=e.getBoundingClientRect();

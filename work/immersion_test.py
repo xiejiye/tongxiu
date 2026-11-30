@@ -55,7 +55,10 @@ with sync_playwright() as pw:
               text:btn.innerText};
     })()""")
     chk("入口存在且可见", e.get("ok") and e.get("visible"), f"高 {e.get('h')}px")
-    chk("入口够大能点准", e.get("h",0) >= 70, f"{e.get('h')}px（需 >=70）")
+    # play5 S1 侧栏三区整理后，#btnImmersion 由大卡片改为紧凑侧栏行；
+    # 大入口移到开场白里的「30 秒看完我的认知剖面」CTA。判据对齐项目触控底线 36px
+    # （与 visual_audit/mobile_walkthrough 同口径），不再写死旧大卡片的 70px。
+    chk("入口够大能点准", e.get("h",0) >= 36, f"{e.get('h')}px（需 >=36，触控底线）")
 
     # 2. 打开沉浸流
     pg.click("#btnImmersion")

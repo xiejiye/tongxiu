@@ -2944,11 +2944,31 @@ async def ladder_extensions(body: Dict):
             _kept.append(it)
             if _t:
                 _new.append(_t)
-        if _kept:
-            if "items" in r:
-                r["items"] = _kept
-            elif "dirs" in r:
-                r["dirs"] = _kept
+        if not _kept:
+            # ★ 2026-12-01 修「延伸方向原地打转」的真正根因：原来 _kept 为空时
+            #   不替换 r["items"]，等于把「全部已推过」的原列表原样返回 → 用户
+            #   看到上一轮的角度（实测 layer3 三个标题全在 _seen 里仍被返回）。
+            #   去重的承诺是「绝不推已推过的角度」，空兜底必须给「保证没推过」
+            #   的新方向，而不是回退旧列表。用本地规则生成（标题模板化，天然
+            #   不同于模型角度），再按 _seen 过滤；层数入题让多轮兜底也互异。
+            _lb = f"第{min(4, layer + 1)}层"
+            _local = [
+                {"title": f"{title} 的底层原理是什么（{_lb}）", "angle": "更底层",
+                 "why": "从会用它到知道它为什么有效", "overturns": "「照做就行」的默认假设",
+                 "hook": "知其然，更要知其所以然", "layer": layer},
+                {"title": f"把 {title} 的思路用到别的领域（{_lb}）", "angle": "跨领域",
+                 "why": "同一结构换个场景会暴露新边界", "overturns": "「这个方法只属于这个领域」",
+                 "hook": "换个场景，同一招还灵吗", "layer": layer},
+                {"title": f"{title} 在什么情况下会失效（{_lb}）", "angle": "反例",
+                 "why": "知道边界才算真懂", "overturns": "「它总是有效」的乐观",
+                 "hook": "找到它失灵的那一刻", "layer": layer},
+            ]
+            _kept = [it for it in _local if it["title"] not in _seen]
+            _new = [it["title"] for it in _kept]
+        if "items" in r:
+            r["items"] = _kept
+        elif "dirs" in r:
+            r["dirs"] = _kept
         # ★ 2026-11-29 关键修复：要把**这次模型返回的所有标题**都记进 _seen，
         #   而不只是"保留下来的"。否则当全部都被过滤时，_seen 不变 →
         #   下次 prompt 一模一样 → 命中响应缓存 → 永远返回同一批，

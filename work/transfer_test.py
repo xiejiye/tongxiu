@@ -82,6 +82,9 @@ with sync_playwright() as pw:
     # 成绩回流到认知名片：两套体验打通
     pg.evaluate("document.getElementById('depthClose').click()")
     pg.wait_for_timeout(300)
+    # play5 S1 起「认知名片」收进侧栏「03 进阶工具」折叠区，先展开再点（入口仍可达）
+    pg.evaluate("(()=>{const tb=document.getElementById('toolsBody'); if(tb && tb.style.display==='none') document.getElementById('toolsToggle')?.click();})()")
+    pg.wait_for_timeout(400)
     pg.click("#btnCard"); pg.wait_for_timeout(2000)
     card=pg.evaluate("""[...document.querySelectorAll('#cardArt text')]
       .map(t=>t.textContent).filter(t=>t.includes('范式迁移'))""")

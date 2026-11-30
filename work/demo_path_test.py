@@ -150,6 +150,9 @@ def main():
 
         # ---------- 5. 洞察链（两件事是同一件） ----------
         t0 = time.time()
+        # play5 S1 起「洞察链」收进侧栏「03 进阶工具」折叠区，先展开再点（入口仍可达）
+        pg.evaluate("(()=>{const tb=document.getElementById('toolsBody'); if(tb && tb.style.display==='none') document.getElementById('toolsToggle')?.click();})()")
+        pg.wait_for_timeout(400)
         pg.click("#btnChain")
         chain = ""
         for _ in range(30):
