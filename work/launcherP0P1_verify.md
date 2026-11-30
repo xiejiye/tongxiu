@@ -151,4 +151,5 @@ launch_search_map.png / launch_insight.png。
 
 ## 6. 提交
 
-bash work/gitpush.sh 提交并推送（见 git log）。
+bash work/gitpush.sh 提交并推送成功：`608a5fb`
+（feat(web): chips 第二批六功能 + 12chip 两行布局；feat(server): 只读 /api/resume 与 /api/anchors 最小接线；test: launcher_test 40/40，套件全绿）。
