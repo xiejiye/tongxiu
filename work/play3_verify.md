@@ -9,7 +9,7 @@
 |---|---|
 | `server/main.py` | 玩法 B：`_split_anchor_insight` / `_salvage_match` 两个纯函数 + 锚点验证分支纠偏态 + 话题冷却；玩法 C：`/api/triple/start`、`/api/triple/answer`；`/api/anchors` 增量暴露 `salvaged/rare/triple` 只读字段 |
 | `web/index.html` | 玩法 A：chips 核心/进阶分组 + `ctApplyUnlock/ctUnlockTip/ctMoreExpand` + freeChat 锚点即时刷新 + refreshProfileStrip 种数据后衔接刷新；玩法 C：quickpeek 挑战按钮 + `qpTripleStart/tripleAnswer` + send() 三连拦截 + CSS |
-| `work/launcher_test.py` | 布局断言演进到新契约（玩法 A  intentional 改变布局，见 §4.3），检查项数不变（40） |
+| `work/launcher_test.py` | 布局断言演进到新契约（玩法 A 有意改变布局，见 §4.3），检查项数不变（40） |
 | `work/play3_test.py` | 新增：三玩法真跑验证（Playwright + httpx 直驱） |
 
 语法纪律：`ast.parse(server/main.py)` ✅；内联脚本抽 `tmp/inline_check.js` 后 `node --check` ✅（每轮改后复验）。
@@ -136,4 +136,5 @@ QUICKPEEK_RESULT 31/31
 
 ## 8. 提交
 
-（git 提交号见下方补记）
+- `f196324` feat(play3): 玩法A chips梯队解锁 / 玩法B 锚点纠偏再试 / 玩法C 三连读法挑战 + play3_test 36/36 + 套件全绿（已推送 xiejiye/tongxiu main）
+- 本补记提交：docs(work): play3_verify 补提交哈希
