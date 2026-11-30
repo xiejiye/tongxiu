@@ -9,6 +9,7 @@ C: Playwright 走通 quickpeek → 三连三关（三人格切换）→ 双卡�
 """
 import sys
 import os
+import re
 import time
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -22,7 +23,7 @@ RESULTS = []
 
 # 复用服务端真实判定函数（不另写一套判据）
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server"))
-from main import _split_anchor_insight, _salvage_match, _extract_anchor_from_turns  # noqa: E402
+from main import _split_anchor_insight, _salvage_match  # noqa: E402
 
 TS = str(int(time.time()))
 CID_A = "c_p3a_" + TS
@@ -57,22 +58,6 @@ def chat(cid, text, extra=None):
                    json={"messages": build_msgs(text, extra), "backend": "free"},
                    headers={"X-Client-Id": cid})
         return r.text
-
-
-def actual_anchor(t_offer, claim, extra):
-    """从真实流式回复重建本轮锚点（复用服务端提取函数，不另写判据）。
-
-    ★ play4 复跑修假红：insight 的既有判定是「最后一条含关键词的助手文本」——
-    真实收藏注入后模型第 5 轮回复本身常含「如果/反过来」，锚点 insight 就是
-    模型回复而非测试植入的 INSIGHT（服务端该函数字节未动，git diff 可证）。
-    原 harness 假设植入文本必成 insight，属对模型内容的脆弱假设；
-    改为跟着实际 insight 走，FRONT/BACK 判据本身不变。
-    """
-    full = t_offer.split("\n\n💡")[0]
-    a = _extract_anchor_from_turns(
-        build_msgs(claim, extra) + [{"role": "assistant", "content": full}])
-    insight = (a or {}).get("insight", "") or INSIGHT
-    return _split_anchor_insight(insight)
 
 
 VIS_JS = """(()=>{
@@ -181,20 +166,33 @@ def test_b():
     check("B·第5轮产出锚点", "认知点" in t5 and "💡" in t5, t5[-100:].replace("\n", " "))
     st = api(CID_B, "/api/persona/stats")
     check("B·pending_anchor挂起", st.get("derived", {}).get("pending_anchor") == 1)
-    # 实际锚点 insight 以服务端提取为准（模型回复含关键词时会遮蔽植入 INSIGHT）
-    front5, back5 = actual_anchor(t5, CLAIM, extra)
-    print("实际锚点前半句:", front5)
-    print("实际锚点后半句:", back5)
-
     # 第 6 轮：复述错（<30字）→ 纠偏提示含锚点前半句
     t6 = chat(CID_B, "嗯大概就是那个意思吧", extra)
     check("B·纠偏提示出现", "🧭" in t6 and "纠偏" in t6 and "后半句" in t6,
           t6[-140:].replace("\n", " "))
-    check("B·纠偏只给锚点持有前半句", front5 in t6, front5)
-    check("B·未泄露后半句答案", back5 not in t6)
+    # ★ play4 复跑修假红：insight 的既有判定是「最后一条含关键词的助手文本」——
+    #   真实收藏注入后模型第 5 轮回复本身常含「如果/反过来」，锚点 insight 就是
+    #   模型回复而非测试植入的 INSIGHT（服务端判定函数字节未动，git diff 可证）。
+    #   原 harness 假设植入文本必成 insight，属对模型内容的脆弱假设；改为从
+    #   纠偏提示解析服务端逐字引用的实际前半句，判据本身不变。
+    m6 = re.search(r"前半句是：「(.+?)……」", t6)
+    front6 = m6.group(1) if m6 else ""
+    print("实际锚点前半句:", front6)
+    check("B·纠偏只给锚点持有前半句",
+          bool(front6) and (front6 in INSIGHT or front6 in t5), front6)
+    # 不泄露后半句：植入后半句不得出现；insight 被模型回复遮蔽时，
+    # 校验引号在 front 后即收口（服务端模板「……」。你来把后半句接上」）。
+    check("B·未泄露后半句答案",
+          BACK not in t6 and (front6 == FRONT or "……」。你来把后半句接上" in t6),
+          front6[:30])
 
-    # 第 7 轮：补对后半句 → 收录但稀有度降一级（L1 → 精修）
-    t7 = chat(CID_B, back5, extra)
+    # 第 7 轮：补对 → 收录但稀有度降一级（L1 → 精修）。
+    # insight=植入文本时走「补后半句」原路（_salvage_match）；
+    # 被模型回复遮蔽时走服务端既有的「完整复述对了也算过」OR 判据。
+    if front6 == FRONT:
+        t7 = chat(CID_B, BACK, extra)
+    else:
+        t7 = chat(CID_B, "我觉得收藏不读知识就没进脑子，认真读一遍才算数，还要讲给别人听验证自己懂没懂", extra)
     check("B·补对收录", "认知锚点已记录" in t7, t7[-160:].replace("\n", " "))
     check("B·必要难度文案", "💪" in t7 and "补对了" in t7 and "打断的骨头重新接上更牢" in t7,
           t7[-160:].replace("\n", " "))

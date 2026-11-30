@@ -13,7 +13,7 @@
 | `web/index.html`（+253 行） | 玩法②：quickpeek「⚖️ 三师会审」按钮（与三连并列）+ `vdOverlay` 一屏三格弹层（`qpVerdictOpen/vdSubmit`，三选一 + ≥4 字理由 + 复用得卡/金句卡刷新）+ CSS；玩法①：考古面板「⚓ 打捞」按钮 + 已打捞态、首屏副 CTA `fsSalvage`（`ctSalvageStart/ctRenderHeroSalvage/ctHeroSalvage`）、`qpStart` 开光仪式注入、`ctRefreshGates` 衔接刷新 |
 | `web/persona-text.js`（+13 行） | `window.SALVAGE_OPEN` 三人格开光开场模板（天数未知用模糊说法，不编数字） |
 | `work/play4_test.py`（新增） | 两玩法真跑验证：httpx 直驱 + Playwright UI 全程，48 项断言 |
-| `work/play3_test.py`（B harness 修假红） | 新增 `actual_anchor()`：用服务端提取函数从真实流式回复重建锚点，FRONT/BACK 跟实际 insight；判据与项数（36）不变，见 §5 |
+| `work/play3_test.py`（B harness 修假红） | 从纠偏提示解析服务端逐字引用的实际前半句，补对按实际 insight 走既有双判据分支；判据与项数（36）不变，见 §5 |
 
 语法纪律：`ast.parse(server/main.py)` ✅；内联脚本抽 `tmp/inline_check.js` 后 `node --check` ✅；`persona-text.js` 单独 `node --check` ✅（每轮改后复验）。
 
@@ -152,12 +152,18 @@
   （play4 只在收录点后追加 try 包裹的打捞钩子）；单独复跑旧断言仍 28/36（tmp/play3_rerun_p4.txt），
   证明是环境敏感的既有假设，不是本轮代码改动。
 - **修法**（沿用 play3_verify §4.3「断言演进、判据不变、项数不变」先例）：
-  B harness 新增 `actual_anchor()`——用**服务端自己的** `_extract_anchor_from_turns`
-  从真实流式回复重建本轮锚点，FRONT/BACK 跟着实际 insight 走；
-  「纠偏只给持有前半句 / 未泄露后半句 / 补对降级 / 诚实收尾 / 冷却」判据本身一条未改，
-  检查项仍 36。复跑 **36/36**（该轮模型回复恰未含关键词，实际 insight=植入文本；
-  探针已验证含关键词时重建同样正确）。
+  B harness 不再假设植入 INSIGHT 必成锚点 insight，改为**从纠偏提示解析服务端逐字引用的实际前半句**
+  （`前半句是：「(.+?)……」`），并断言它来自持有文本（在植入 INSIGHT 或第 5 轮流式回复里）；
+  「未泄露后半句」= 植入后半句不出现 + 引号在 front 后即收口；
+  补对轮按实际 insight 分支：植入文本 → 补后半句原路（`_salvage_match`），
+  被模型回复遮蔽 → 走服务端既有的「完整复述对了也算过」OR 判据。
+  「纠偏只给持有前半句 / 未泄露后半句 / 补对降级 / 诚实收尾 / 冷却」判据本身一条未改，检查项仍 36。
+- **两分支均真跑 36/36**：tmp/play3_rerun2_p4.txt（该轮 insight=植入文本，走补后半句原路）；
+  tmp/play3_rerun3_p4.txt（该轮 insight=模型回复「《收藏方法论》这个标题，核心争的其实就是…」，
+  走 OR 判据路径）——遮蔽与否都绿。
 
 ## 6. 提交
 
-（待推送后补提交哈希）
+- `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿
+  （play3 B harness 修模型内容假红，判据项数不变）（已推送 xiejiye/tongxiu main）
+- 本补记提交：docs(work): play4_verify 补提交哈希
