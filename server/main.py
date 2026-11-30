@@ -293,11 +293,18 @@ def _extract_anchor_from_turns(msgs):
     if not user_texts or not ai_texts:
         return None
     
-    # 提取用户主张的关键词规则
-    claim_keywords = ["我觉得", "我认为", "应该", "就是", "其实", "因为", "所以"]
+    # ★ 2026-11-30 补强：原来只认「我觉得/就是/因为…」，实测用户说
+    #   「我的理解是：收藏不读等于知识没进脑子」根本命不中 → 锚点永不触发。
+    #   扩词 + 放宽为「≥12 字的非疑问陈述句也算主张」（避免永远问不出锚点）。
+    import re as _re_anchor
+    claim_keywords = ["我觉得", "我认为", "应该", "就是", "其实", "因为", "所以",
+                      "我的理解", "我的想法", "说到底", "说白了", "换句话说",
+                      "意思是", "我想通了", "不对劲", "说明"]
     user_claim = None
     for txt in reversed(user_texts):
-        if any(k in txt for k in claim_keywords) and len(txt) >= 10:
+        _has_sw = any(k in txt for k in claim_keywords)
+        _is_stm = len(txt) >= 12 and not txt.strip().endswith(("？", "?", "吗"))
+        if (_has_sw or _is_stm) and len(txt) >= 8:
             user_claim = txt[:100]  # 取前 100 字
             break
     
