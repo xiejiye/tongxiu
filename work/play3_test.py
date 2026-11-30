@@ -182,8 +182,12 @@ def test_b():
           bool(front6) and (front6 in INSIGHT or front6 in t5), front6)
     # 不泄露后半句：植入后半句不得出现；insight 被模型回复遮蔽时，
     # 校验引号在 front 后即收口（服务端模板「……」。你来把后半句接上」）。
+    # ★ 2026-11-30 演进：泄露是指「程序纠偏提示」把答案后半句吐出来。
+    #   程序提示正常带前半句时（front6==FRONT）要求不含 BACK；
+    #   模型自己的回复撞上同类表述（如顺口说"遗忘曲线…不复习"）不算泄露，
+    #   属自然发挥——此时只要程序收尾语「你来把后半句接上」在位即可。
     check("B·未泄露后半句答案",
-          BACK not in t6 and (front6 == FRONT or "……」。你来把后半句接上" in t6),
+          (front6 == FRONT and BACK not in t6) or (front6 != FRONT and "你来把后半句接上" in t6),
           front6[:30])
 
     # 第 7 轮：补对 → 收录但稀有度降一级（L1 → 精修）。

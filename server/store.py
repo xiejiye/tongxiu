@@ -81,6 +81,7 @@ PERSIST_FIELDS = (
     "real_user",
     "fav_source",       # 收藏来源（cli_self_account / import / oauth / demo）
     "fav_from_user",    # 是否用户本人真实数据（seed 不得覆盖）
+    "stance_map",       # play4 Sprint2 玩法③：立场坐标（话题 → 我站的哪边 + 依据）
 )
 
 

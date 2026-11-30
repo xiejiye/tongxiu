@@ -189,9 +189,11 @@ class _SessionProxy:
     # ★ 2026-11-28：补 real_favorites / real_user。
     #   此前导入真实收藏夹只在内存里，服务一重启就没了 ——
     #   用户辛苦导入的 18 篇真实收藏被清空回演示数据。这是数据丢失级 bug。
+    # ★ play4 Sprint2：stance_map（玩法③ 立场坐标）也是认知资产 ——
+    #   刷新/重启后立场地图上「你站这里」不能丢，故并入即时落盘字段。
     _EAGER = {"xp", "level", "cards", "memory_cards", "knowledge_map",
               "long_memory", "tree_lit", "real_favorites", "real_user",
-              "fav_source", "fav_from_user"}
+              "fav_source", "fav_from_user", "stance_map"}
 
     def __setitem__(self, k, v):
         self._d()[k] = v
@@ -1560,29 +1562,48 @@ async def rescue_articles(body: Dict):
     return {"gap": gap, "picks": out}
 
 
-@app.post("/api/publish-draft")
-async def publish_draft(body: Dict):
-    """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎"""
-    a = SESSION["article"]
-    my_understanding = (body.get("understanding") or "").strip()
-    blind_spot = (body.get("blind_spot") or "").strip()
-    quote = (body.get("quote") or "").strip()
-
-    # ★ 2026-11-29 修：什么都没学时也会生成 608 字"我的亲身经历"，
-    #   里面有"有次同事问我…"这种凭空细节。署用户的名发出去就是编造，
-    #   官方规则明确要求原创、不得编造。没有原料就不生产。
-    if not my_understanding and not blind_spot:
+# ── 回写知乎：判据 + 生产核心（玩法③「立场对撞」复用同一处判据）──────────
+# ★ 2026-11-29 修：什么都没学时也会生成 608 字"我的亲身经历"，
+#   里面有"有次同事问我…"这种凭空细节。署用户的名发出去就是编造，
+#   官方规则明确要求原创、不得编造。没有原料就不生产。
+# ★ play4 Sprint2：判据抽成 _publish_gate —— /api/publish-draft 与
+#   玩法③ /api/stance/commit 共用这一处（立场对撞只复用、绝不绕开）：
+#   没写下自己的理解 / 依据，就不生成草稿。
+def _publish_gate(my_understanding, blind_spot):
+    """回写判据（原判据一字未改）：返回 None = 放行，返回 dict = 拒绝生产。"""
+    if not (my_understanding or "").strip() and not (blind_spot or "").strip():
         return {"ok": False, "need": "understanding",
                 "error": "先读一层、写下你自己的一句话，我再帮你写成回答。",
                 "hint": "不是替你编一篇，是把你真说过的话写成能发出去的样子。"}
+    return None
 
-    prompt = f"""你在帮一个知乎用户把「刚学会的东西」写成一篇能发到知乎的回答。
 
-【原文】《{a.title}》
-{quote if quote else a.para(3) or ''}
+_PUB_TAIL_Q = "你们有没有那种收藏了很久、一直没敢打开的文章？"
+
+
+def _pub_complete(draft, tail_q=""):
+    """截断检测（原逻辑不变）：结尾没有句末标点 = 被切断了。
+
+    补齐比撒谎好 —— 让草稿能直接发，而不是留个半句话。
+    """
+    if draft and draft[-1] not in "。！？…」』）)":
+        _Q = tail_q or _PUB_TAIL_Q
+        if not draft.rstrip().endswith(("？", "?")):
+            draft = draft.rstrip().rstrip("，,、；;：: ") + "。"
+            if _Q not in draft:
+                draft = draft + chr(10) + chr(10) + _Q
+    return draft
+
+
+def _pub_fav_prompt(title, src, understanding, blind_spot):
+    """学习回写 prompt（2026-11-29 版逐字保留，不改一句）。"""
+    return f"""你在帮一个知乎用户把「刚学会的东西」写成一篇能发到知乎的回答。
+
+【原文】《{title}》
+{src}
 
 【这位用户自己的理解】
-{my_understanding if my_understanding else '（他刚学会，还没写出自己的话）'}
+{understanding if understanding else '（他刚学会，还没写出自己的话）'}
 
 【AI 指出的他的盲区】
 {blind_spot if blind_spot else '（暂无）'}
@@ -1597,24 +1618,33 @@ async def publish_draft(body: Dict):
 
 只输出回答正文，不要任何解释或前缀。"""
 
-    try:
-        # max_tokens 给足：600 字中文约 1200 token，但模型常在结尾多写半段
-        # 实测 2048 时草稿断在「不过，「能讲清」」——半句话挂在末尾，用户不敢发
-        text = await budget.call([{"role": "user", "content": prompt}], task="publish",
-                                 requested=body.get("backend", "auto"), max_tokens=3072)
-        draft = (text or "").strip()
-        if len(draft) < 60:
-            raise ValueError("too short")
-        # 截断检测：结尾没有句末标点 = 被切断了
-        # 补齐比撒谎好 —— 让草稿能直接发，而不是留个半句话
-        if draft and draft[-1] not in "。！？…」』）)":
-            _Q = "你们有没有那种收藏了很久、一直没敢打开的文章？"
-            if not draft.rstrip().endswith(("？", "?")):
-                draft = draft.rstrip().rstrip("，,、；;：: ") + "。"
-                if _Q not in draft:
-                    draft = draft + chr(10) + chr(10) + _Q
-    except Exception:
-        draft = f"""我以前也是收藏了几十篇「以后再看」，然后就没有以后了。
+
+def _pub_stance_prompt(title, src, side_label, evidence):
+    """立场回写 prompt：写回的是「热榜话题上我站的那边」，不是一篇收藏文章。"""
+    return f"""你在帮一个知乎用户把「他在热榜话题上站定的立场」写成一篇能发到知乎的回答。
+
+【话题】{title}
+{src}
+
+【他站的那一边】{side_label}
+
+【他自己写下的依据】
+{evidence}
+
+写一篇 400-600 字的知乎回答草稿，要求：
+1. 第一人称，像真人在认真讲清自己的理由，不喊口号、不骂反方
+2. 把他那句依据讲透（原意不许改，只能说得更准）
+3. 承认反方最有力的一点，再说清自己为什么还是站这边
+4. 结尾留一个能引发讨论的问题，不要总结陈词
+5. 不要小标题，不要「首先/其次/最后」，就是一段流畅的中文
+6. 不要提到「AI」「这篇文章」这类元话术
+
+只输出回答正文，不要任何解释或前缀。"""
+
+
+def _pub_fav_fallback(quote, blind_spot):
+    """模型不可用时的降级草稿（原降级文本逐字保留）。"""
+    return f"""我以前也是收藏了几十篇「以后再看」，然后就没有以后了。
 
 最近试了个笨办法：读完不复述一遍，就不许自己收藏新的。就这么一条，把我卡住了——原来我以为「看懂了」，其实只是「看过了」。{('原文那句「' + quote + '」，我当时划了线就过去了，真让我讲给别人听，讲到一半就卡壳。') if quote else ''}
 
@@ -1625,14 +1655,59 @@ async def publish_draft(body: Dict):
 现在我的收藏夹短了很多，但每一篇都能讲出来。
 
 你们有没有那种收藏了很久、一直没敢打开的文章？"""
-        draft = draft.strip()
 
-    return {
-        "title": a.title,
-        "draft": draft,
-        "char_count": len(draft),
-        "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "favorite",
-    }
+
+async def _publish_draft_build(title, src, understanding, blind_spot, backend="auto",
+                               fallback="", tail_q="", mode="favorite", side_label=""):
+    """生产草稿（判据不在这里 —— 在 _publish_gate，调用前必须先过闸）。
+
+    mode="favorite"：学习回写，prompt 与 2026-11-29 版逐字一致；
+    mode="stance"：立场回写（写回热榜立场），只换 prompt 语境，补齐/降级判据相同。
+    """
+    if mode == "stance":
+        prompt = _pub_stance_prompt(title, src, side_label, understanding)
+    else:
+        prompt = _pub_fav_prompt(title, src, understanding, blind_spot)
+    degraded = False
+    try:
+        # max_tokens 给足：600 字中文约 1200 token，但模型常在结尾多写半段
+        # 实测 2048 时草稿断在「不过，「能讲清」」——半句话挂在末尾，用户不敢发
+        text = await budget.call([{"role": "user", "content": prompt}], task="publish",
+                                 requested=backend, max_tokens=3072)
+        draft = (text or "").strip()
+        if len(draft) < 60:
+            raise ValueError("too short")
+        draft = _pub_complete(draft, tail_q)
+    except Exception:
+        degraded = True
+        draft = (fallback or "").strip()
+    return {"title": title, "draft": draft, "char_count": len(draft),
+            "degraded": degraded}
+
+
+@app.post("/api/publish-draft")
+async def publish_draft(body: Dict):
+    """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎"""
+    a = SESSION["article"]
+    my_understanding = (body.get("understanding") or "").strip()
+    blind_spot = (body.get("blind_spot") or "").strip()
+    quote = (body.get("quote") or "").strip()
+
+    _gate = _publish_gate(my_understanding, blind_spot)
+    if _gate:
+        return _gate
+
+    try:
+        _para = (a.para(3) or "")
+    except Exception:
+        _para = ""
+    _r = await _publish_draft_build(
+        title=a.title, src=(quote if quote else _para),
+        understanding=my_understanding, blind_spot=blind_spot,
+        backend=body.get("backend", "auto"),
+        fallback=_pub_fav_fallback(quote, blind_spot))
+    return {**_r,
+            "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "favorite"}
 
 
 @app.get("/api/cards")
@@ -3905,6 +3980,273 @@ async def verdict_choose(body: Dict = None):
         reward = {"error": "锚点收录失败"}
     return {"ok": True, "done": True, "reward": reward,
             "quote": {"topic": st["title"], "claim": reason[:100]}}
+
+
+# ── 玩法③「立场对撞」（play4 Sprint2：选边 → 2 轮攻防 → 收束 → 立场坐标 → 回写草稿）
+# 只做编排，不重造轮子：
+#   · 选边的立场名来自 /api/zhihu/brief|breakdown **已返回**的真实立场（没有就按标题措辞）；
+#   · 攻防复用 /api/zhihu/stance-judge（多轮苏格拉底追问，那个端点一字未改）；
+#   · 回写复用 /api/publish-draft 的判据（_publish_gate，同一处代码、绝不跳过）
+#     与生产（_publish_draft_build，mode="stance" 只换语境 prompt）。
+# 三人格差异只放在**收束仪式**：先生压到不可再拆的那句 / 阿修自曝犹豫陪你收敛成可发布句 /
+# 月见把立场锚到旧事 —— 由当前人格决定收束句，不用通用模板。
+# 全程安静：不发积分、不产卡片、不弹排行榜、不进 learned；中途退出不记负分（这里只追加记录）。
+
+_STANCE_SIDES = ("pro", "con", "neutral")
+_STANCE_ROUNDS = 2
+_STANCE_PERSONA_NAME = {"先生": "先生", "同伴": "阿修", "恋人": "月见"}
+
+
+def _stance_core(title):
+    """剥掉问句外壳，得到可站边的短话题（只用标题，不编观点）。"""
+    t = str(title or "").strip()
+    for p in ("如何看待", "怎么看待", "如何评价", "怎么评价", "如何理解", "为什么", "关于"):
+        if t.startswith(p):
+            t = t[len(p):].strip()
+    for s in ("？", "?", "。", "！", "!", "，", ","):
+        t = t.replace(s, "")
+    return (t[:22] or str(title or "这个话题")[:22]).strip()
+
+
+def _stance_sides(title, stances):
+    """三选一（正 / 反 / 中立）：文案按话题与已返回的真实立场名生成，不写死同一套。
+
+    立场名只取 brief/breakdown 已返回的 stances（真实搜索/提炼来的）；
+    没有立场名时只用话题核心重述标题，不编观点（诚实底线）。
+    """
+    core = _stance_core(title)
+    names = []
+    for st in (stances or []):
+        if isinstance(st, dict):
+            n = str(st.get("name") or "").strip()
+        else:
+            n = str(st or "").strip()
+        if n and n not in names:
+            names.append(n[:16])
+    if len(names) >= 2:
+        pro_label = "我站「" + names[0] + "」"
+        con_label = "我站「" + names[1] + "」"
+    elif len(names) == 1:
+        pro_label = "我站「" + names[0] + "」"
+        con_label = "我站反面：" + core + "没那么简单"
+    else:
+        pro_label = "我站「" + core + "」这一边"
+        con_label = "我站反面：" + core + "没那么简单"
+    neutral_label = "两边我都不全站：" + core + "得看前提"
+    return [
+        {"key": "pro", "label": pro_label,
+         "hint": "选这边就把理由写成一句能被反问的话——攻防会拿它当靶子"},
+        {"key": "con", "label": con_label,
+         "hint": "站另一头不是唱反调：说清「哪一点」让你过不去"},
+        {"key": "neutral", "label": neutral_label,
+         "hint": "中立也要有依据：写清你在什么前提下站哪边"},
+    ]
+
+
+def _stance_closing(persona, label, evidence):
+    """收束仪式：三个人格各一句（不是通用模板），只引用他站的那边与他写的依据。"""
+    ev = (evidence or "").strip()[:60]
+    lbl = (label or "这一边").strip()[:24]
+    if persona == "同伴":
+        return ("老实说我也犹豫过站哪边。你到头来选的这头，最让你信的是「" + ev
+                + "」——咱就把它写成一段能发出去的话，别人回你的时候你不至于被问住。")
+    if persona == "恋人":
+        return ("你为这个立场争了两轮，它大概不只是观点了——「" + ev
+                + "」这句，是不是戳到你以前某件旧事？说出来，我把它写成你能发出去的话。")
+    return ("你守的是「" + lbl + "」。先把情绪拿掉：刚才你最站得住的那句是「" + ev
+            + "」——它成立的前提是什么？前提一变，你还站这边吗？"
+              "这就是你写回知乎那段的骨头。")
+
+
+def _stance_fallback(topic, label, evidence):
+    """模型不可用时的降级草稿：只用话题 + 他自己写的依据重述，不编场景、不编数据。"""
+    ev = (evidence or "").strip()
+    lbl = (label or "这一边").strip()
+    return ("关于「" + topic + "」，我站「" + lbl + "」。" + chr(10) + chr(10)
+            + "理由就一句：" + ev + chr(10) + chr(10)
+            + "这句我说得出口，也经得起反问——因为它不是捡来的观点，"
+              "是我在两轮追问里被逼出来的那句。" + chr(10) + chr(10)
+            + "你们碰到这种事，会站哪一边？")
+
+
+@app.post("/api/stance/start")
+async def stance_start(body: Dict = None):
+    """开一场立场对撞：三边可选（正/反/中立），文案按话题生成。
+
+    幂等：同一话题重复点开 → 复用未提交的那一场（不重置已经记下的依据）。
+    """
+    body = body or {}
+    title = str(body.get("title") or "").strip()[:120]
+    if not title:
+        return {"ok": False, "error": "没有话题，开不了立场对撞"}
+    sides = _stance_sides(title, body.get("stances") or [])
+    cur = SESSION.get("stance") or {}
+    if cur.get("topic") == title and not cur.get("committed"):
+        st = cur
+        st["sides"] = sides
+        resumed = True
+    else:
+        st = {"topic": title,
+              "excerpt": str(body.get("excerpt") or "").strip()[:600],
+              "sources": (body.get("sources") or [])[:4],
+              "sides": sides, "side": "", "label": "",
+              "turns": [], "rounds": 0, "committed": False,
+              "at": int(_time_mod.time())}
+        resumed = False
+    SESSION["stance"] = st
+    return {"ok": True, "topic": title, "sides": sides, "resumed": resumed,
+            "rounds": int(st.get("rounds") or 0),
+            "committed": bool(st.get("committed")),
+            "total_rounds": _STANCE_ROUNDS}
+
+
+@app.post("/api/stance/turn")
+async def stance_turn(body: Dict = None):
+    """记下用户在攻防里亲手打出的一句依据（后端记账，回写判据只认这里存下的原文）。
+
+    中途退出不产生任何负分/失败记录：这里只追加，不碰 XP / learned / 卡片。
+    """
+    body = body or {}
+    st = SESSION.get("stance")
+    if not st:
+        return {"ok": False, "error": "没有进行中的立场对撞——先选边"}
+    if st.get("committed"):
+        return {"ok": False, "done": True, "error": "这场对撞已经收束并写回了"}
+    text = str(body.get("text") or "").strip()
+    if len(text) < 2:
+        return {"ok": False, "error": "再多说一句——我要的是你的依据"}
+    side = str(body.get("side") or st.get("side") or "").strip()
+    if side and side not in _STANCE_SIDES:
+        return {"ok": False, "error": "立场只有三边可选：正 / 反 / 中立"}
+    if not st.get("side"):
+        if not side:
+            return {"ok": False, "error": "先选一边：正 / 反 / 中立"}
+        st["side"] = side
+        st["label"] = next((s.get("label") or "" for s in (st.get("sides") or [])
+                            if s.get("key") == side), side)
+    turns = st.setdefault("turns", [])
+    turns.append({"side": st.get("side") or side, "text": text[:300],
+                  "at": int(_time_mod.time())})
+    st["turns"] = turns[-8:]
+    st["rounds"] = len(st["turns"])
+    SESSION["stance"] = st
+    return {"ok": True, "side": st.get("side"), "label": st.get("label"),
+            "rounds": st["rounds"],
+            "need_more": max(0, _STANCE_ROUNDS - st["rounds"]),
+            "total_rounds": _STANCE_ROUNDS}
+
+
+@app.post("/api/stance/commit")
+async def stance_commit(body: Dict = None):
+    """收束：写立场坐标（进立场地图）+ 生成可发知乎的立场回答草稿。
+
+    判据：原判据只复用、不跳过 —— 没有亲口写下的依据 → 不生成草稿（_publish_gate）。
+    幂等：同一场重复提交 → 回放上次结果（already=True），不重复调模型。
+    安静：不发积分、不产卡片、不进 learned（立场是你自己的产权，不是打卡分）。
+    """
+    body = body or {}
+    st = SESSION.get("stance")
+    if not st:
+        return {"ok": False, "error": "没有进行中的立场对撞——先选边"}
+    if st.get("committed") and st.get("result"):
+        _prev = dict(st["result"])
+        _prev["already"] = True
+        return _prev
+
+    turns = [t for t in (st.get("turns") or []) if (t.get("text") or "").strip()]
+    evidence = str(body.get("evidence") or "").strip()
+    if not evidence:
+        # 没单独写一句 → 用攻防里他亲口说过的那几句（也是他自己写的，不是我编的）
+        evidence = "；".join((t.get("text") or "") for t in turns)[:300]
+
+    _gate = _publish_gate(evidence, "")
+    if _gate:
+        _gate = dict(_gate)
+        _gate.update({
+            "need": "stance_evidence",
+            "gate": "publish-draft.understanding",
+            "error": "你还没写下自己的依据——先站定，再写回知乎。",
+            "hint": "不是我替你编一篇，是你真说过的那句，写成能发出去的样子。",
+            "turns": len(turns),
+        })
+        return _gate
+
+    persona = str(body.get("persona") or SESSION.get("persona") or "先生").strip()
+    if persona not in _STANCE_PERSONA_NAME:
+        persona = "先生"
+    topic = str(st.get("topic") or "").strip()
+    label = str(st.get("label") or "").strip() or "这一边"
+    closing = _stance_closing(persona, label, evidence)
+
+    src = ""
+    for _s in (st.get("sources") or [])[:3]:
+        src += ("- [" + str(_s.get("site") or "") + "] " + str(_s.get("title") or "")
+                + "：" + str(_s.get("snippet") or "")[:120] + chr(10))
+    src = src or (st.get("excerpt") or "")
+
+    try:
+        _r = await _publish_draft_build(
+            title=topic, src=src, understanding=evidence, blind_spot="",
+            backend=body.get("backend", "auto"), mode="stance", side_label=label,
+            fallback=_stance_fallback(topic, label, evidence),
+            tail_q="你们碰到这种事，会站哪一边？")
+    except Exception as e:
+        return {"ok": False, "error": "草稿生成失败：" + str(e)[:80]}
+
+    coord = {"topic": topic, "side": st.get("side"), "label": label,
+             "evidence": evidence[:200], "rounds": len(turns),
+             "persona": persona,
+             "persona_name": _STANCE_PERSONA_NAME.get(persona, persona),
+             "at": int(_time_mod.time()),
+             "draft_chars": int(_r.get("char_count") or 0)}
+    sm = SESSION.setdefault("stance_map", {})
+    sm[topic] = coord
+    SESSION["stance_map"] = sm
+
+    result = {"ok": True, "topic": topic, "stance": coord, "closing": closing,
+              "persona": persona, "draft": _r.get("draft") or "",
+              "char_count": int(_r.get("char_count") or 0),
+              "degraded": bool(_r.get("degraded")),
+              "stance_count": len(sm), "already": False}
+    st["committed"] = True
+    st["evidence"] = evidence[:300]
+    st["result"] = dict(result)
+    SESSION["stance"] = st
+    return result
+
+
+@app.get("/api/stance/closing")
+async def stance_closing(persona: str = ""):
+    """收束仪式（零模型）：按**当前人格**给这一场立场的收尾句。
+
+    先生压到不可再拆的那句 / 阿修自曝犹豫陪你收敛成可发布句 / 月见把立场锚到旧事——
+    由人格决定，不是通用模板；只引用他自己写下过的那句依据。
+    """
+    st = SESSION.get("stance") or {}
+    p = (persona or SESSION.get("persona") or "先生").strip()
+    if p not in _STANCE_PERSONA_NAME:
+        p = "先生"
+    ev = str(st.get("evidence") or "").strip()
+    if not ev:
+        turns = [t for t in (st.get("turns") or []) if (t.get("text") or "").strip()]
+        ev = (turns[-1].get("text") or "") if turns else ""
+    if not ev:
+        return {"ok": False, "error": "先写一句你的依据，收束才有的收"}
+    return {"ok": True, "persona": p,
+            "persona_name": _STANCE_PERSONA_NAME.get(p, p),
+            "closing": _stance_closing(p, st.get("label") or "", ev),
+            "topic": st.get("topic") or "", "has_evidence": True}
+
+
+@app.get("/api/stance/map")
+async def stance_map(topic: str = ""):
+    """立场坐标：话题 → 我站的哪边 + 我最站得住的一句（立场地图上画「你站这里」）。"""
+    sm = SESSION.get("stance_map") or {}
+    t = (topic or "").strip()
+    if t:
+        return {"ok": True, "topic": t, "stance": sm.get(t) or None,
+                "count": len(sm)}
+    return {"ok": True, "items": sm, "count": len(sm)}
 
 
 @app.post("/api/persona")

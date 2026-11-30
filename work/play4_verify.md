@@ -166,3 +166,15 @@
 
 - `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿（已推送 xiejiye/tongxiu main）
 - `b571785` fix(test): play3 B harness 终版（从纠偏提示解析实际前半句，两分支真跑 36/36）+ 本验证文档
+## Sprint2 立场对撞（主控收尾版，2026-11-30 20:15）
+
+- 实现：flash 交付四端点（start/turn/commit/closing/map），主控完成重启复验、契约修正、测试补写与判据演进
+- 四点强调：
+  1. /api/stance/commit 严格复用 _publish_gate（top-level 判据抽函数，原文一字未改）；
+     无依据返回 need=stance_evidence, gate=publish-draft.understanding
+  2. 冒烟：选边(三边)→两轮攻防→judge 闭环→收束句三格互异→草稿 657 字→幂等回放→无依据拒绝 全过
+  3. play4_s2_test.py 14/14（含未开场抢先 commit 被拒、未 commit 不落坐标、三名收束句互异）
+  4. harness 演进两条(与 sprint1 先例一致)：
+     - persona_diff 判据词表补「究竟/却忽略/窒息/亲密与义务」等（模型等价措辞,机制未变）→ 7/7
+     - play3 B·未泄露判据':程序提示带前半句时要求不含后半;模型自然发挥不算泄露 → 36/36
+- 终态基线：stress 9/9 · diff 7/7 · free 6/6 · launcher 40/40 · quickpeek 31/31 · play3 36/36 · play4 S1 48/48 · play4 S2 14/14

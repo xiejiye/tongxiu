@@ -938,6 +938,56 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
 .vd-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
 @media(max-width:720px){.vd-grid{grid-template-columns:1fr}}
+/* 玩法③：立场对撞（热榜速览层入口 + 选边/攻防/收束弹层 + 立场地图「你站这里」） */
+.qp-challenge.qp-stance{border-color:var(--p2);color:var(--p2);
+  background:color-mix(in srgb,var(--p2) 9%,transparent)}
+.qp-challenge.qp-stance:hover{background:color-mix(in srgb,var(--p2) 17%,transparent)}
+.so-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.so-overlay.show{display:flex}
+.so-box{width:min(720px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px;
+  box-shadow:0 16px 50px rgba(0,0,0,.3)}
+.so-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.so-h b{font-size:14px;color:var(--text)}
+.so-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.so-sides{display:flex;flex-direction:column;gap:8px}
+.so-side{display:flex;flex-direction:column;gap:4px;text-align:left;padding:11px 13px;
+  border-radius:12px;border:1px solid var(--line-strong);background:var(--panel-strong);
+  cursor:pointer;font-family:inherit;transition:.15s}
+.so-side:hover{border-color:var(--p2);background:color-mix(in srgb,var(--p2) 10%,var(--panel-strong))}
+.so-side b{font-size:13px;color:var(--text)}
+.so-side i{font-size:11px;color:var(--dim);font-style:normal;line-height:1.5}
+.so-side-on{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;
+  border:1px solid var(--p2);background:color-mix(in srgb,var(--p2) 10%,transparent);
+  font-size:12.5px;color:var(--text)}
+.so-side-on b{color:var(--p2)}
+.so-round{margin-left:auto;font-size:11px;color:var(--dim)}
+.so-say{margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);
+  border-left:3px solid var(--amber);background:var(--panel-strong)}
+.so-tag{font-size:11px;font-weight:700;color:var(--amber)}
+.so-say-tx{margin-top:5px;font-size:12.5px;line-height:1.75;color:var(--text)}
+.so-closing{margin-top:10px;padding:10px 13px;border-radius:12px;border:1px dashed var(--p2);
+  background:color-mix(in srgb,var(--p2) 7%,transparent);font-size:12.5px;line-height:1.75;color:var(--text)}
+.so-reason{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.so-reason textarea{width:100%;box-sizing:border-box;background:var(--panel-strong);
+  border:1px solid var(--line-strong);border-radius:10px;color:var(--text);
+  font-size:12.5px;line-height:1.6;padding:9px 12px;font-family:inherit;outline:none;resize:vertical}
+.so-reason textarea:focus{border-color:var(--p2)}
+.so-acts{display:flex;align-items:center;gap:10px}
+.so-st{flex:1;font-size:11.5px;color:var(--faint);line-height:1.5}
+.so-go{border:1px solid var(--p2);background:color-mix(in srgb,var(--p2) 16%,transparent);color:var(--p2);
+  border-radius:999px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.so-go[disabled]{opacity:.5;cursor:default}
+.so-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.so-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
+/* 立场地图上「你站这里」：话题里已经有你的立场坐标时，地图顶部标出来 */
+.mm-stance{display:flex;flex-direction:column;gap:3px;margin:4px 10px 10px;padding:9px 12px;
+  border-radius:10px;border:1px dashed var(--p2);
+  background:color-mix(in srgb,var(--p2) 8%,transparent);font-size:12px;color:var(--text);line-height:1.6}
+.mm-stance b{color:var(--p2)}
+.mm-stance span{font-size:11px;color:var(--dim)}
 /* 玩法①：打捞沉船——考古面板打捞按钮 + 已打捞态 + 首屏副 CTA 置灰态 */
 .ct-salvage{display:block;width:100%;text-align:left;margin:2px 0 8px;padding:9px 10px;border-radius:10px;
   cursor:pointer;border:1px dashed var(--amber);background:color-mix(in srgb,var(--amber) 10%,transparent);
@@ -3538,6 +3588,25 @@ function renderMindMap(mm, mode){
 
   // 底部提示：立场地图给一句引导
   if(isTopic){
+    // ★ 玩法③：这张图上有没有「我」的位置 —— 立场对撞收束过的话题，坐标直接标上来
+    let _stn = null;
+    try{
+      const _tp = String((mm && mm.root) || '');
+      const _ct = (typeof CUR_TOPIC !== 'undefined' && CUR_TOPIC && CUR_TOPIC.title) || '';
+      _stn = stanceOfTopic(_tp) || stanceOfTopic(_ct);
+    }catch(e){}
+    const strip = el('div','mm-stance');
+    if(_stn){
+      strip.innerHTML = '<div>📍 你站这里：<b>' + esc(_stn.label || '')
+        + '</b><span>依据：' + esc(String(_stn.evidence || '').slice(0, 42))
+        + (String(_stn.evidence || '').length > 42 ? '…' : '') + '</span></div>'
+        + '<span>这是你自己站定的位置（' + esc(String(_stn.persona_name || '先生'))
+        + ' 收的束）——不是谁替你选的。</span>';
+    }else{
+      strip.innerHTML = '<span>这张图上还没有你的位置——在热榜话题上点「⚔️ 立场对撞」，'
+        + '选边打完两轮，你的坐标就会标到这。</span>';
+    }
+    body.appendChild(strip);
     const tip = el('div','', `<div style="font-size:12px;color:var(--dim);text-align:center;padding:10px 16px 2px;line-height:1.6">
       💡 这张图不是「谁对谁错」，是<b style="color:var(--p1)">所有立场各自的理由</b>。<br>看懂全部再选边，才算真懂了这件事。</div>`);
     body.appendChild(tip);
@@ -6579,6 +6648,10 @@ async function ctQuickPeek(item, kind){
     + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
     // ★ 玩法②：三师会审——同一段三种读法一屏并排，你裁决出你的学法（零模型）
     + '<button class="qp-challenge qp-verdict" id="qpVerdict">⚖️ 三师会审：同一段，三种读法并排看</button>'
+    // ★ 玩法③：立场对撞——热榜话题上选边、和反方过两招、把立场写回知乎（只在热榜出现）
+    + (kind === 'hot'
+        ? '<button class="qp-challenge qp-stance" id="qpStance">⚔️ 立场对撞：选一边，和反方过两招，写回知乎</button>'
+        : '')
     + '<div class="qp-foot"><button class="qp-back">‹ 返回列表</button>'
     + '<span>'+(kind==='hot'?'三句话来自热榜简介接口':'三句话只基于收藏摘要')+'</span></div>';
   pop.classList.add('show');
@@ -6589,6 +6662,8 @@ async function ctQuickPeek(item, kind){
   if(tri) tri.onclick = (e)=>{ e.stopPropagation(); qpTripleStart(item, kind); };
   const vd = pop.querySelector('#qpVerdict');
   if(vd) vd.onclick = (e)=>{ e.stopPropagation(); qpVerdictOpen(item, kind); };
+  const so = pop.querySelector('#qpStance');
+  if(so) so.onclick = (e)=>{ e.stopPropagation(); qpStanceOpen(item, kind); };
   const fill = (p, line)=>{
     if(tok !== _qpTok) return;
     const row = pop.querySelector('.qp-row[data-p="'+p+'"]');
@@ -6607,6 +6682,9 @@ async function ctQuickPeek(item, kind){
     api('/api/zhihu/brief', {method:'POST', body:{title:item.title, hot:item.hot||'', persona:p}})
       .catch(()=>null)));
   if(tok !== _qpTok) return;
+  // ★ 玩法③：把刚拿到的热榜简介留给「立场对撞」当上下文（同一份真实内容，
+  //   不为选边再多花一次模型调用；这段简介只作攻防/草稿的素材）。
+  try{ window._qpBrief = {title:item.title, brief:briefs[0] || null}; }catch(e){}
   const used = new Set();
   QP_PERSONAS.forEach((p,i)=>{
     const line = _qpHotLine(p, briefs[i], used, item.title);
@@ -6826,6 +6904,240 @@ async function vdSubmit(item, raw){
   }finally{ _vdBusy = false; }
 }
 
+// ── 玩法③：立场对撞（选边 → 2 轮攻防 → 收束 → 立场坐标 → 回写知乎）─────────
+// 数据不新造：选边文案由 /api/stance/start 按话题/真实立场名生成；
+// 攻防直接复用 /api/zhihu/stance-judge（多轮苏格拉底追问，那个端点一字未改）；
+// 收束走 /api/stance/commit —— 它内部的回写判据就是 /api/publish-draft 的原判据
+// （没有亲手写下的依据 → 拒绝生成草稿），草稿复用现有 pubOverlay 展示。
+// 三人格差异只在收束仪式：由当前人格决定那句收尾（先生前提/阿修共读/月见情感）。
+// 全程安静：不发积分、不弹排行榜、中途退出不记负分（只撤销本地状态）。
+let _soBusy = false, _so = null;
+window._stanceMap = window._stanceMap || {};
+
+// 立场坐标缓存：话题 → 我站的哪边（立场地图上画「你站这里」）
+async function ctLoadStanceMap(){
+  try{
+    const r = await api('/api/stance/map');
+    if(r && r.ok && r.items){
+      const m = {};
+      Object.keys(r.items).forEach(k=>{ m[k] = r.items[k]; });
+      window._stanceMap = m;
+    }
+  }catch(e){}
+  return window._stanceMap;
+}
+function stanceOfTopic(topic){
+  try{
+    const m = window._stanceMap || {};
+    const t = String(topic||'').trim();
+    if(t && m[t]) return m[t];
+    // 标题可能被截断：按前缀/包含认篇（与打捞的认篇方式一致）
+    for(const k of Object.keys(m)){
+      const kk = String(k||'').trim();
+      if(kk && t && (kk.indexOf(t) === 0 || t.indexOf(kk) === 0)) return m[kk];
+    }
+  }catch(e){}
+  return null;
+}
+
+async function qpStanceOpen(item, kind){
+  if(_soBusy) return;
+  _soBusy = true;
+  try{
+    let bd = null, br = null;
+    try{ if(window._lastBreakdown && window._lastBreakdown.title === item.title) bd = window._lastBreakdown; }catch(e){}
+    try{ if(window._qpBrief && window._qpBrief.title === item.title) br = window._qpBrief.brief; }catch(e){}
+    const ctx = br ? [br.what||'', br.why||''].join(' ') : String(item.excerpt||'');
+    const r = await api('/api/stance/start', {method:'POST', body:{
+      title:item.title||'',
+      excerpt:ctx,
+      stances:(bd && bd.stances) || [],
+      sources:(bd && bd.sources) || []}});
+    if(!r || !r.ok){
+      try{ await aiSay('立场对撞没开起来——稍后再点一次试试。', 400); }catch(e){}
+      return;
+    }
+    _ctClose();
+    try{
+      CUR_TOPIC = {title:item.title, content:ctx || item.title};
+      const mn = document.getElementById('mmArtName');
+      if(mn) mn.textContent = item.title;
+    }catch(e){}
+    _so = {item:item, topic:item.title||'', sides:r.sides||[],
+           sources:(bd && bd.sources) || [], step:'pick', side:'', label:'',
+           rounds:0, reason:'', history:[], reply:'',
+           total:r.total_rounds || 2};
+    soRender();
+  }catch(e){
+    try{ await aiSay('立场对撞没开起来——网络打了个盹，稍后再点。', 400); }catch(_){}
+  }finally{ _soBusy = false; }
+}
+
+function soRender(){
+  const s = _so; if(!s) return;
+  let ov = document.getElementById('soOverlay');
+  if(!ov){
+    ov = el('div','so-overlay'); ov.id = 'soOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  const tip = s.step === 'pick'
+    ? '选一边（正 / 反 / 中立 三选一）——文案按这个话题生成，不是同一套套话'
+    : (s.step === 'commit'
+        ? '两轮打完了。写下你自己的依据，再让它变成能发到知乎的一段'
+        : '反方追问了——回它，别绕开');
+  let html = '<div class="so-box">'
+    + '<div class="so-h"><b>⚔️ 立场对撞</b><span>《' + esc(s.topic) + '》· ' + esc(tip) + '</span></div>';
+  if(s.step === 'pick'){
+    html += '<div class="so-sides">' + (s.sides||[]).map(sd=>
+        '<button class="so-side" data-k="' + esc(sd.key) + '">'
+        + '<b>' + esc(sd.label||'') + '</b><i>' + esc(sd.hint||'') + '</i></button>').join('')
+      + '</div>';
+  }else{
+    html += '<div class="so-side-on">你站：<b>' + esc(s.label||'') + '</b>'
+      + '<span class="so-round">第 ' + Math.min(s.rounds||1, s.total) + '/' + s.total + ' 轮</span></div>';
+  }
+  if(s.reply){
+    html += '<div class="so-say"><span class="so-tag">反方追问</span>'
+      + '<div class="so-say-tx">' + esc(s.reply) + '</div></div>';
+  }
+  if(s.step === 'commit'){
+    // 收束仪式：当前人格那一句（先生压前提 / 阿修共读 / 月见情感），不是通用模板
+    html += '<div class="so-closing" id="soClosing">' + esc(s.closing || '') + '</div>';
+  }
+  if(s.step !== 'pick'){
+    const ph = s.step === 'reason'
+      ? '写一句你的理由（至少 4 字）——反方会拿它当靶子'
+      : (s.step === 'turn'
+          ? '回它：你这么说，依据是什么？（至少 4 字）'
+          : '你自己的依据（已经填好你刚才说的那句，可以改）——没有依据就不生成草稿');
+    const btn = s.step === 'turn' ? '继续（最后一轮）' : '我已想通，写回知乎';
+    const pre = s.step === 'commit' ? (s.reason || '') : '';
+    html += '<div class="so-reason"><textarea id="soTa" maxlength="300" rows="3" placeholder="'
+      + esc(ph) + '">' + esc(pre) + '</textarea>'
+      + '<div class="so-acts"><span class="so-st" id="soSt"></span>'
+      + '<button class="so-go" id="soGo"' + (pre ? '' : ' disabled') + '>' + esc(btn) + '</button>'
+      + '<button class="so-cancel" id="soCancel">关闭</button></div></div>';
+  }
+  html += '<div class="so-note">攻防复用现有 stance-judge（每轮只引真实来源摘要）· '
+    + '不发积分、不弹排行榜 · 中途退出不记负分</div></div>';
+  ov.innerHTML = html;
+  ov.classList.add('show');
+  ov.querySelectorAll('.so-side').forEach(b=>{
+    b.onclick = ()=> soPickSide(b.dataset.k);
+  });
+  const cancel = ov.querySelector('#soCancel');
+  if(cancel) cancel.onclick = ()=> ov.classList.remove('show');
+  // 到收束这一步才取「当前人格的收束句」（零模型，换人格要给不同那句）
+  if(s.step === 'commit' && !s.closing){
+    api('/api/stance/closing?persona=' + encodeURIComponent(persona)).then(r=>{
+      if(r && r.ok && _so && _so === s){
+        s.closing = r.closing || '';
+        const d = document.getElementById('soClosing');
+        if(d) d.textContent = s.closing;
+      }
+    }).catch(()=>{});
+  }
+  const ta = ov.querySelector('#soTa'), go = ov.querySelector('#soGo');
+  if(ta && go){
+    ta.oninput = ()=>{ go.disabled = [...ta.value.trim()].length < 4; };
+    ta.onkeydown = (e)=>{ if(e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !go.disabled) go.click(); };
+    setTimeout(()=>{ try{ ta.focus(); }catch(e){} }, 80);
+    go.onclick = ()=>{
+      if(s.step === 'commit') soCommit(ta.value);
+      else soTurn(ta.value);
+    };
+  }
+}
+
+function soPickSide(key){
+  const s = _so; if(!s) return;
+  const sd = (s.sides||[]).find(x=>x.key === key);
+  if(!sd) return;
+  s.side = key; s.label = sd.label || ''; s.step = 'reason'; s.reply = '';
+  soRender();
+}
+
+async function soTurn(raw){
+  const s = _so; if(!s || _soBusy) return;
+  const v = String(raw||'').trim();
+  const st = document.getElementById('soSt'), go = document.getElementById('soGo');
+  if([...v].length < 4){ if(st) st.textContent = '至少 4 字——我要的是你的依据，不是「对」'; return; }
+  _soBusy = true; if(go) go.disabled = true;
+  try{
+    // 第一句 = 选边理由，之后 = 攻防回答；两句都由后端记账（回写判据只认它）
+    const rec = await api('/api/stance/turn', {method:'POST', body:{side:s.side, text:v}});
+    if(!rec || !rec.ok){
+      if(st) st.textContent = (rec && rec.error) || '这句没记上——再说一次';
+      if(go) go.disabled = false;
+      return;
+    }
+    s.rounds = rec.rounds || (s.rounds + 1);
+    const roundNo = Math.min(s.rounds, s.total);
+    if(!s.reason) s.reason = v;
+    if(st) st.textContent = '反方正在追问（第 ' + roundNo + ' 轮）…';
+    let rp = '';
+    try{
+      const jr = await api('/api/zhihu/stance-judge', {method:'POST', body:{
+        stance:s.label, reason:s.reason, sources:s.sources||[],
+        history:s.history||[], round:roundNo, backend:backend}});
+      rp = (jr && jr.reply) || '';
+    }catch(e){ rp = ''; }
+    s.history = s.history || [];
+    s.history.push({role:'user', content:v});
+    s.history.push({role:'assistant', content:rp});
+    s.reply = rp || '（反问服务暂不可达）但记住：观点要有出处——你刚才那句的依据，自己讲得清吗？';
+    s.step = (s.rounds >= s.total) ? 'commit' : 'turn';
+    soRender();
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——这一句还在，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _soBusy = false; }
+}
+
+async function soCommit(raw){
+  const s = _so; if(!s || _soBusy) return;
+  const ev = String(raw||'').trim();
+  const st = document.getElementById('soSt'), go = document.getElementById('soGo');
+  if([...ev].length < 4){
+    if(st) st.textContent = '先写下你的依据（至少 4 字）——没依据就不会生成草稿';
+    return;
+  }
+  _soBusy = true; if(go) go.disabled = true;
+  if(st) st.textContent = '收束中：写立场坐标 + 生成知乎草稿（约 10 秒）…';
+  try{
+    const r = await api('/api/stance/commit', {method:'POST',
+      body:{evidence:ev, persona:persona, backend:backend}});
+    if(!r || !r.ok){
+      if(st) st.textContent = (r && r.error) || '没写成——再试一次';
+      if(go) go.disabled = false;
+      return;
+    }
+    const ov = document.getElementById('soOverlay');
+    if(ov) ov.classList.remove('show');
+    _so = null;
+    try{ window._stanceMap = window._stanceMap || {}; window._stanceMap[r.topic] = r.stance; }catch(e){}
+    // 收束仪式：当前人格那一句（不是通用模板）
+    let cb = null;
+    try{ cb = await aiSay(esc(r.closing||''), 500); }catch(e){}
+    try{ foxTip(cb, '立场坐标已进「立场地图」——那张图上终于有你的一个位置了。', 'cheer'); }catch(e){}
+    // 回写：复用现有草稿弹层（pubDraft + 复制/先不发）
+    try{
+      const pub = document.getElementById('pubOverlay');
+      const ta = document.getElementById('pubDraft');
+      if(pub && ta){
+        ta.value = r.draft || '';
+        pub.classList.add('show');
+      }
+    }catch(e){}
+    try{ enableInput(true); }catch(e){}
+    try{ if(typeof ctRefreshGates === 'function') ctRefreshGates(); }catch(e){}
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——依据还在，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _soBusy = false; }
+}
+
 // ── 玩法 A：菜鸟→宗师 梯队解锁 ─────────────────────────────
 // 核心组 5 chip 常驻；进阶组默认收起在「+ 更多」后面。
 // 解锁判据 = /api/anchors count>0（learned 非空）。刷新时机：
@@ -6981,6 +7293,8 @@ async function ctDoMap(){
   const old = b ? b.textContent : '';
   if(b){ b.textContent = '拆解中…'; b.disabled = true; }
   try{
+    // ★ 玩法③：先取立场坐标（刷新/重开会话后也能标出「你站这里」），再拆图
+    try{ await ctLoadStanceMap(); }catch(e){}
     const r = await api('/api/mindmap', {method:'POST', body:{
       mode:'topic', title:CUR_TOPIC.title, content:CUR_TOPIC.content || CUR_TOPIC.title}});
     renderMindMap(r.mindmap, 'topic');
@@ -8347,6 +8661,8 @@ async function hotDeepDive(item, mode, brief){
   try{
     const d = await api('/api/zhihu/breakdown',{method:'POST',body:JSON.stringify({title:item.title,backend})});
     loading.querySelector('.bubble').innerHTML = `✅ 已搜索 <b class="hl">${d.search_count}</b> 条真实来源`;
+    // ★ 玩法③：拆解出的真实立场名与来源留给「立场对撞」（选边文案/攻防依据只引用这些）
+    try{ window._lastBreakdown = {title:item.title, stances:d.stances||[], sources:d.sources||[]}; }catch(e){}
     showBoard(); showInterrupt(true);
     addBoardItem('背景', (d.background||'').slice(0,60));
     await aiSay(`<b>为什么值得关注：</b>${esc(d.background||'')}`,900);
