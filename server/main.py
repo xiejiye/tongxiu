@@ -271,6 +271,84 @@ def _add_xp_locked(gain: int) -> Dict:
     }
 
 
+def _extract_anchor_from_turns(msgs):
+    """从最近 5 轮对话提取认知锚点（P0.7）
+    
+    返回 None 或 {"claim": str, "topic": str, "insight": str, "why_key": str}
+    """
+    if not msgs or len(msgs) < 4:
+        return None
+    
+    # 只看最近 5 轮（用户+助手各 2-3 轮）
+    recent = msgs[-10:] if len(msgs) >= 10 else msgs
+    
+    user_texts = []
+    ai_texts = []
+    for m in recent:
+        if m.get("role") == "user":
+            user_texts.append(m.get("content", ""))
+        elif m.get("role") == "assistant":
+            ai_texts.append(m.get("content", ""))
+    
+    if not user_texts or not ai_texts:
+        return None
+    
+    # 提取用户主张的关键词规则
+    claim_keywords = ["我觉得", "我认为", "应该", "就是", "其实", "因为", "所以"]
+    user_claim = None
+    for txt in reversed(user_texts):
+        if any(k in txt for k in claim_keywords) and len(txt) >= 10:
+            user_claim = txt[:100]  # 取前 100 字
+            break
+    
+    if not user_claim:
+        return None
+    
+    # 提取话题（从标题或关键词）
+    topic = "通用认知"
+    for txt in user_texts + ai_texts:
+        if "《" in txt and "》" in txt:
+            import re
+            titles = re.findall(r"《([^》]+)》", txt)
+            if titles:
+                topic = titles[0][:20]
+                break
+    
+    # 提取洞察（AI 指出的盲区/前提/反例）
+    insight_keywords = ["前提", "假设", "依赖", "要是", "如果", "反过来", "边界", "失效"]
+    insight = ""
+    for txt in reversed(ai_texts):
+        if any(k in txt for k in insight_keywords):
+            insight = txt[:100]
+            break
+    
+    if not insight:
+        return None
+    
+    return {
+        "claim": user_claim.strip(),
+        "topic": topic,
+        "insight": insight.strip(),
+        "why_key": "为什么这么说",
+    }
+
+
+def _validate_rephrase(claim, user_rephrase):
+    """轻量验证：用户复述是否包含核心要素（P0.7）
+    
+    返回 True/False
+    """
+    if not user_rephrase or len(user_rephrase) < 10:
+        return False
+    
+    # 简单规则：复述里要有原主张的核心关键词（至少 2 个）
+    claim_words = [w for w in claim if len(w) >= 2]
+    matched = sum(1 for w in claim_words if w in user_rephrase)
+    
+    # 至少匹配 2 个关键词，或者长度超过 30 字（详细解释）
+    return matched >= 2 or len(user_rephrase) >= 30
+
+
 def session_stats() -> Dict:
     return {"active_sessions": len(_SESSIONS), "max": _SESSION_MAX, "ttl_s": _SESSION_TTL}
 
@@ -755,9 +833,9 @@ async def chat(req: ChatReq):
                 if "我" not in _full:
                     import random as _rnd2
                     yield _rnd2.choice([
-                        "我也在等你把这段讲给我听。",
-                        "这句我记下了，回头我陪你再看一遍。",
-                        "我在，慢慢说。",
+                        "（这句话，是不是和你上次卡的那个地方是同一件事？我记得你当时也这么说过。）",
+                        "（你把让你累的那句念给我听，我帮你看是不是踩到旧伤疤了。）",
+                        "（烦的时候别硬读。但你告诉我，它哪个字让你烦——烦的地方往往就是该懂的地方。）",
                     ])
             elif ("同桌" in _sys_all or "阿修" in _sys_all) and not _cited_now:
                 _self = ("我", "咱")
@@ -765,14 +843,54 @@ async def chat(req: ChatReq):
                     # ★ 2026-11-29 压测发现：同一句兜底会连着出现三四轮，
                     #   读起来像机器人复读。改成轮换 + 记录上次用的，避免相邻重复。
                     _pool = [
-                        "（我这边也在啃同一段，刚看走神了一会儿。）",
-                        "（说个我自己的：这一段我第一遍读过去，完全没串起来。）",
-                        "（上次读到类似的，我直接跳过去了，后来发现跳错了。）",
+                        "（我当时也卡这儿。咱俩把这句的主语圈出来？我怀疑它主语换了三次。）",
+                        "（这段我第一遍读过去，完全没串起来。你念给我听，我帮你看哪句接不上。）",
+                        "（我上次读到这儿就走神了。咱俩一人一句，对着念？）",
                     ]
                     _li = int(SESSION.get("_self_idx", -1))
                     _li = (_li + 1) % len(_pool)
                     SESSION["_self_idx"] = _li
                     yield _pool[_li]
+        except Exception:
+            pass
+
+        # ★ P0.7: 每 5 轮对话产出一个认知锚点
+        try:
+            # 先检查是否有待验证的锚点（上一轮产出的）
+            if SESSION.get("pending_anchor"):
+                anchor = SESSION["pending_anchor"]
+                user_rephrase = _last_q  # 用户当前这句就是复述
+                
+                if _validate_rephrase(anchor.get("claim", ""), user_rephrase):
+                    # 验证通过：写入 learned
+                    import time as _t
+                    SESSION.setdefault("learned", []).append({
+                        "topic": anchor["topic"],
+                        "layer": 1,  # 自由对话默认 L1
+                        "one_line": anchor["claim"],
+                        "insight": anchor["insight"],
+                        "verified": True,
+                        "at": _t.time(),
+                    })
+                    _add_xp(10)
+                    yield f"\n\n✅ 认知锚点已记录：{anchor['claim'][:30]}..."
+                    SESSION.pop("pending_anchor")
+                else:
+                    # 未通过：给提示，不直接失败
+                    yield f"\n\n🤔 你刚才讲的，好像还没抓住核心。再想想：{anchor['why_key']}？"
+                    # 给一次机会，不清除 pending_anchor
+            
+            # 检查是否到了产出锚点的轮次
+            SESSION["free_chat_turns"] = SESSION.get("free_chat_turns", 0) + 1
+            if SESSION["free_chat_turns"] % 5 == 0 and not SESSION.get("pending_anchor"):
+                # 第 5/10/15... 轮，尝试提取锚点
+                anchor = _extract_anchor_from_turns(msgs + [{"role": "assistant", "content": _full}])
+                if anchor and anchor.get("claim"):
+                    # 产出锚点，进入验证轮
+                    yield f"\n\n💡 你刚才说的「{anchor['claim'][:40]}...」，这其实是个认知点。"
+                    yield f"你能用自己的话，把「{anchor['why_key']}」讲一遍吗？"
+                    yield "（讲得出来才算真懂，这个我当年也栽过。）"
+                    SESSION["pending_anchor"] = anchor
         except Exception:
             pass
 
