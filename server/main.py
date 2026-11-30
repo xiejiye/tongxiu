@@ -1642,6 +1642,49 @@ def _pub_stance_prompt(title, src, side_label, evidence):
 只输出回答正文，不要任何解释或前缀。"""
 
 
+def _pub_answer_prompt(title, src, stance, understanding, counterpoint, example):
+    """四格回答 prompt（play5 Sprint2 功能②）：判据与 favorite/stance 完全一致，只换语境。
+
+    四百-六百字 / 第一人称 / 不要 AI 腔 / 结尾留问题 —— 与 _pub_stance_prompt 同一套要求；
+    例子只用用户自己写下的场景，没写就不许编「我以前的经历」（红线 §3.5）。
+    """
+    return f"""你在帮一个知乎用户把「他搭好的四格框架」写成一篇能发到知乎的回答。
+
+【话题】{title}
+{src}
+
+【他的立场】{stance if stance else '（他没单独写立场，以下面那句依据为准）'}
+
+【他自己写下的依据】
+{understanding}
+
+【他承认的反方一点】{counterpoint if counterpoint else '（暂无——你要替反方说出最有力的一点再回应）'}
+
+【他自己的例子】{example if example else '（他没写例子——不许编「我以前的经历」，用讲道理代替）'}
+
+写一篇 400-600 字的知乎回答草稿，要求：
+1. 第一人称，像真人在认真讲清自己的理由，不喊口号、不骂反方
+2. 把他那句依据讲透（原意不许改，只能说得更准）
+3. 承认反方最有力的一点，再说清自己为什么还是站这边
+4. 例子只用他自己写下的场景；他没写就不编个人经历
+5. 结尾留一个能引发讨论的问题，不要总结陈词
+6. 不要小标题，不要「首先/其次/最后」，就是一段流畅的中文
+7. 不要提到「AI」「这篇文章」「框架」这类元话术
+
+只输出回答正文，不要任何解释或前缀。"""
+
+
+def _pub_answer_fallback(topic, stance, evidence):
+    """四格回答的降级草稿：只重述他自己写下的立场与依据，不编场景、不编数据。"""
+    ev = (evidence or "").strip()
+    st = (stance or "").strip()
+    return ("关于「" + topic + "」，我的立场是：" + (st or ev) + "。" + chr(10) + chr(10)
+            + "依据就一句：" + ev + chr(10) + chr(10)
+            + "这句是我自己写下的，不是捡来的观点。反方最有力的一点我也认——"
+              "但认了之后我还是站这边，因为上面那句依据在我身上成立。" + chr(10) + chr(10)
+            + "这个话题，你会怎么站？")
+
+
 def _pub_fav_fallback(quote, blind_spot):
     """模型不可用时的降级草稿（原降级文本逐字保留）。"""
     return f"""我以前也是收藏了几十篇「以后再看」，然后就没有以后了。
@@ -1658,13 +1701,18 @@ def _pub_fav_fallback(quote, blind_spot):
 
 
 async def _publish_draft_build(title, src, understanding, blind_spot, backend="auto",
-                               fallback="", tail_q="", mode="favorite", side_label=""):
+                               fallback="", tail_q="", mode="favorite", side_label="",
+                               counterpoint="", example=""):
     """生产草稿（判据不在这里 —— 在 _publish_gate，调用前必须先过闸）。
 
     mode="favorite"：学习回写，prompt 与 2026-11-29 版逐字一致；
-    mode="stance"：立场回写（写回热榜立场），只换 prompt 语境，补齐/降级判据相同。
+    mode="stance"：立场回写（写回热榜立场），只换 prompt 语境，补齐/降级判据相同；
+    mode="answer"：四格回答（play5 Sprint2），只换 prompt 语境，补齐/降级判据相同。
     """
-    if mode == "stance":
+    if mode == "answer":
+        prompt = _pub_answer_prompt(title, src, side_label, understanding,
+                                    counterpoint, example)
+    elif mode == "stance":
         prompt = _pub_stance_prompt(title, src, side_label, understanding)
     else:
         prompt = _pub_fav_prompt(title, src, understanding, blind_spot)
@@ -1687,7 +1735,11 @@ async def _publish_draft_build(title, src, understanding, blind_spot, backend="a
 
 @app.post("/api/publish-draft")
 async def publish_draft(body: Dict):
-    """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎"""
+    """把「学会的东西」变成一篇可发布的知乎回答草稿 —— 闭环回写知乎。
+
+    play5 Sprint2：新增 mode="answer"（四格回答）—— 判据仍是同一处 _publish_gate，
+    没写下自己的依据就拒绝（need:"understanding"），只换生产语境，不绕过。
+    """
     a = SESSION["article"]
     my_understanding = (body.get("understanding") or "").strip()
     blind_spot = (body.get("blind_spot") or "").strip()
@@ -1701,6 +1753,32 @@ async def publish_draft(body: Dict):
         _para = (a.para(3) or "")
     except Exception:
         _para = ""
+
+    mode = str(body.get("mode") or "favorite").strip()
+    if mode == "answer":
+        title = str(body.get("title") or body.get("topic") or "").strip()[:120] or a.title
+        stance = str(body.get("stance") or "").strip()[:120]
+        counterpoint = str(body.get("counterpoint") or "").strip()[:200]
+        example = str(body.get("example") or "").strip()[:300]
+        src = str(body.get("src") or "").strip()[:1500]
+        if not src:
+            for _s in (body.get("sources") or [])[:3]:
+                if isinstance(_s, dict):
+                    src += ("- [" + str(_s.get("site") or "") + "] "
+                            + str(_s.get("title") or "") + "："
+                            + str(_s.get("snippet") or _s.get("summary") or "")[:120] + chr(10))
+        if not src:
+            src = quote if quote else _para
+        _r = await _publish_draft_build(
+            title=title, src=src,
+            understanding=my_understanding, blind_spot=blind_spot,
+            backend=body.get("backend", "auto"), mode="answer", side_label=stance,
+            counterpoint=counterpoint, example=example,
+            fallback=_pub_answer_fallback(title, stance, my_understanding),
+            tail_q="这个话题，你会怎么站？")
+        return {**_r, "mode": "answer",
+                "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "topic"}
+
     _r = await _publish_draft_build(
         title=a.title, src=(quote if quote else _para),
         understanding=my_understanding, blind_spot=blind_spot,
@@ -4752,6 +4830,245 @@ async def discuss_panel(body: Dict):
     return {"ok": True, "title": title, **data,
             "persona": p, "persona_name": _STANCE_PERSONA_NAME.get(p, p),
             "reading_tip": _DP_READING[p], "reading_tips": dict(_DP_READING)}
+
+
+# ================= play5 Sprint2：②写成回答 + ①问个好问题 =================
+# 红线（play5_plan §2.5 / §3.5 / §9）：
+#   · 不代发 —— 只产出可复制文本 + 打开知乎对应页面，绝不出现「已发布到知乎」
+#   · 写成回答只复用 _publish_gate + _publish_draft_build（mode="answer" 只换语境），
+#     没写下依据 → need:"understanding"，判据一字不改、绝不绕过
+#   · 问个好问题：无想法（<6 字）诚实拒；相似问题查重只列真实命中，查不到就说查不到
+#   · 模型失败有确定性模板兜底；例子/经历不替用户编
+
+# ── ①问个好问题：模糊想法 → 3 候选问法 + 描述模板 + 话题标签 ──────────────
+_AQ_STOP = ("感觉", "觉得", "我发现", "我在想", "最近", "总是", "有点", "是不是",
+            "为什么", "到底", "其实", "好像", "不知道", "我想", "我怕", "纠结", "想知道")
+_AQ_AUX = ("应该", "可以", "必须", "会", "能", "要", "该", "真的")
+_AQ_CUT = ("没用", "有用", "是不是", "会不会", "该不该", "值不值", "能不能",
+           "要不要", "有没有", "很难", "太难", "好难", "但是", "但", "却", "可是", "又")
+
+
+def _aq_core(idea):
+    """从模糊想法里抠一个具体名词当问题主语（确定性，零模型）。
+
+    只剥语气前缀/助动词、在转折/判断词处截断——不编词、不改原意。
+    例：「感觉读书没用又不能不读」→「读书」。
+    """
+    import re as _re
+    t = str(idea or "").strip()
+    changed = True
+    while changed:
+        changed = False
+        for w in _AQ_STOP:
+            if t.startswith(w) and len(t) > len(w):
+                t = t[len(w):].strip()
+                changed = True
+    t = t.lstrip("，,。？?！!、 ")
+    segs = _re.findall(r"[\u4e00-\u9fff]{2,}", t)
+    en = _re.findall(r"[A-Za-z][A-Za-z0-9+#.]{1,}", t)
+    s = segs[0] if segs else (en[0] if en else t)
+    for m in _AQ_CUT:
+        i = s.find(m)
+        if i >= 2:
+            s = s[:i]
+            break
+    for a in _AQ_AUX:
+        if s.startswith(a) and len(s) > len(a) + 1:
+            s = s[len(a):]
+            break
+    return s[:6].strip() or "这件事"
+
+
+def _aq_templates(core):
+    """模型失败时的确定性候选（三个切入角度互异，都含具体名词，不预设立场）。"""
+    return [
+        "「" + core + "」到底值不值得投入？你在什么前提下会改变主意？",
+        "关于「" + core + "」，你亲历过最有说服力的一次经历是什么？",
+        "「" + core + "」这件事，外行最容易想错的地方在哪？",
+    ]
+
+
+def _aq_desc_template(idea):
+    """问题描述兜底：只给模板填空，绝不替用户编经历（红线 §2.2）。"""
+    return ("【背景】我最近在想：" + idea + "。" + chr(10)
+            + "【我已经试过】（写你读过/试过/经历过什么；还没有就写「还没系统试过」）" + chr(10)
+            + "【我具体卡在】（最说不清的那一点是什么？）" + chr(10)
+            + "【想问的边界】（你想讨论哪种情况？哪些情况不算？）")
+
+
+def _aq_prompt(idea):
+    return ("你在帮一个知乎用户把「模糊想法」磨成能被认真回答的知乎好问题。" + chr(10)
+            + "【用户的模糊想法】" + idea + chr(10) + chr(10)
+            + "只输出 JSON：{\"candidates\":[\"...\",\"...\",\"...\"],"
+            + "\"description\":\"...\",\"tags\":[\"...\",\"...\"]}" + chr(10)
+            + "要求：" + chr(10)
+            + "1. candidates 恰好 3 个互不重复的问题标题（每个 ≤40 字）：具体、不预设立场、"
+            + "可辩论、措辞能被搜索命中；每个标题必须含想法里的具体名词，"
+            + "不许「怎样/如何/为什么」开头的大空壳。" + chr(10)
+            + "2. description 是「问题补充说明」模板：背景 / 我已经试过什么 / 我具体卡在哪 / "
+            + "想问的边界 四段；经历处留（填空）提示，绝不替用户编经历。" + chr(10)
+            + "3. tags 给 2~3 个知乎话题标签（短词）。")
+
+
+@app.post("/api/ask/polish")
+async def ask_polish(body: Dict):
+    """①问个好问题：模糊想法 → 3 候选 + 描述建议 + 标签 + 相似问题查重（不代发）。"""
+    idea = str((body or {}).get("idea") or "").strip()
+    if len(idea) < 6:
+        return {"ok": False, "need": "idea",
+                "error": "先说你的想法（至少 6 字）——没有想法，我不替你编问题。",
+                "hint": "比如：感觉读书没用又不能不读。把心里那个疙瘩说出来就行。"}
+    idea = idea[:120]
+    core = _aq_core(idea)
+
+    # 相似问题查重：只列真实命中（问题型 URL + 与想法相关），查不到/查不了都诚实说
+    already = []
+    dup_checked = False
+    try:
+        import zhihu_cli as _zc
+        r = await asyncio.to_thread(_zc.search_zhihu, core, 6)
+        if r.get("ok"):
+            dup_checked = True
+            hits = [it for it in (r.get("items") or [])
+                    if "/question/" in (it.get("url") or "")]
+            hits = _dp_relevant(idea, hits)
+            already = [{"title": (it.get("title") or "")[:80],
+                        "url": it.get("url") or ""} for it in hits[:3]]
+    except Exception:
+        pass
+    if not dup_checked:
+        dup_note = "相似问题查重暂不可用——不代表知乎上没有，发前可以自己搜一下。"
+    elif already:
+        dup_note = ("找到 " + str(len(already)) + " 个可能相似的已有问题——先看看，"
+                    + "也可以去已有问题下写回答。")
+    else:
+        dup_note = "暂未找到相似问题。"
+
+    # 候选 + 描述 + 标签：模型优先，校验不过/失败 → 确定性模板兜底
+    degraded = False
+    candidates, desc, tags = [], "", []
+    try:
+        import json as _j, re as _re
+        text = await budget.call([{"role": "user", "content": _aq_prompt(idea)}],
+                                 task="ask", requested=(body or {}).get("backend", "auto"),
+                                 max_tokens=700)
+        m = _re.search(r"\{.*\}", text or "", _re.S)
+        d = _j.loads(m.group(0)) if m else {}
+        cands = [str(x).strip()[:60] for x in (d.get("candidates") or [])
+                 if str(x).strip()]
+        desc = str(d.get("description") or "").strip()
+        tags = [str(x).strip()[:12] for x in (d.get("tags") or []) if str(x).strip()][:3]
+        # 校验：3 个互异 + 各含想法里的具体词（不交空壳标题）+ 描述非空 + ≥2 标签
+        if len(cands) < 3 or len(set(cands[:3])) != 3:
+            raise ValueError("candidates not 3 distinct")
+        cands = cands[:3]
+        if len(_dp_relevant(idea, [{"title": c, "summary": ""} for c in cands])) < 3:
+            raise ValueError("empty-shell candidates")
+        if not desc or len(tags) < 2:
+            raise ValueError("desc/tags missing")
+        candidates = cands
+    except Exception:
+        degraded = True
+        candidates = _aq_templates(core)
+        desc = _aq_desc_template(idea)
+        tags = [core[:8], "个人成长"]
+    return {"ok": True, "idea": idea, "core": core,
+            "candidates": candidates, "description": desc, "tags": tags,
+            "already_asked": already, "dup_checked": dup_checked, "dup_note": dup_note,
+            "degraded": degraded,
+            "note": "复制标题去知乎提问——产品没有代发权限，发不发由你。"}
+
+
+# ── ②写成回答：话题 → 四格框架（立场/依据/反方/例子）──────────────────────
+# 三人格差异在「立场/反方」两格的占位追问（§3.4，零模型纯文案）：
+# 先生=前提/可被反驳；阿修=我也/别喊口号；月见=戳/在意。
+_AF_PLACE = {
+    "先生": {"stance": "把你的结论压成一句可被反驳的话",
+             "counter": "反方最站得住的一句是什么？前提会不会变？"},
+    "同伴": {"stance": "你最信的是哪一点，别喊口号",
+             "counter": "我也纠结过的那个点是……"},
+    "恋人": {"stance": "这件事戳到你的，其实是什么",
+             "counter": "反对你的人，他们最在意的是什么？"},
+}
+_AF_EXAMPLE_PH = "想一个你自己的场景：什么时候、你在哪、发生了什么——我不替你编经历"
+_AF_SUPPORT_GENERIC = (
+    "写下你亲眼见过或亲手试过的一件事：它怎么支撑你的立场？",
+    "找一个能反驳你的事实，先承认它，再说清你为什么还站这边。",
+)
+
+
+@app.post("/api/answer/frame")
+async def answer_frame(body: Dict = None):
+    """②写成回答第一步：四格框架。有 breakdown/sources 时零模型引用真实来源；
+
+    无来源时依据格给可验证的通用提示（不附来源、不编「有人说」）。
+    判据不在这里 —— 生成草稿仍走 /api/publish-draft 的 _publish_gate。
+    """
+    body = body or {}
+    title = str(body.get("title") or body.get("topic") or "").strip()[:120]
+    if not title:
+        title = (getattr(SESSION.get("article"), "title", "") or "").strip()[:120]
+    if not title:
+        return {"ok": False, "need": "topic",
+                "error": "没有话题，搭不了四格——选一篇、点一条热榜，或直接输入话题。"}
+    p = str(body.get("persona") or SESSION.get("persona") or "先生").strip()
+    if p not in _AF_PLACE:
+        p = "先生"
+    stances = body.get("stances") or []
+    sources = body.get("sources") or []
+    excerpt = str(body.get("excerpt") or "").strip()[:600]
+    url = str(body.get("url") or "").strip()
+
+    # 依据格：真实来源摘要优先（可溯源）；不足 2 条补通用提示（不附来源）
+    supports = []
+    for s in sources[:3]:
+        if isinstance(s, dict):
+            txt = str(s.get("snippet") or s.get("summary") or s.get("title") or "").strip()
+            src = str(s.get("url") or s.get("site") or "").strip()
+            if txt and src:
+                supports.append({"text": txt[:120], "source": src})
+    if len(supports) < 2 and excerpt and url:
+        supports.append({"text": excerpt[:120], "source": url})
+    has_real = len(supports) > 0
+    while len(supports) < 2:
+        supports.append({"text": _AF_SUPPORT_GENERIC[len(supports) % 2], "source": ""})
+
+    # 立场格选项：只取 brief/breakdown 已返回的真实立场名（没有就不编）
+    options = []
+    for st in stances:
+        n = str(st.get("name") or "").strip() if isinstance(st, dict) else str(st or "").strip()
+        if n and n not in options:
+            options.append(n[:24])
+    options = options[:3]
+
+    # 反方格提示：第二个真实立场优先；否则可选轻模型帮起一句（assist），失败确定性兜底
+    counter_hint = ""
+    if len(stances) >= 2:
+        st2 = stances[1]
+        counter_hint = str((st2.get("summary") or st2.get("name")) if isinstance(st2, dict)
+                           else st2 or "").strip()[:80]
+    assist_degraded = False
+    if not counter_hint and body.get("assist"):
+        try:
+            t = await budget.call(
+                [{"role": "user", "content": "话题：《" + title + "》。用一句话（≤35字）"
+                  + "写出反方最有力的一点。只输出那句话，不要解释。"}],
+                task="answer_frame", requested=body.get("backend", "auto"), max_tokens=160)
+            counter_hint = (t or "").strip().strip("「」\"'")[:80]
+        except Exception:
+            assist_degraded = True
+    if not counter_hint:
+        counter_hint = "反方最站得住的一句是什么？先替他说出来，再回应。"
+
+    return {"ok": True, "topic": title, "persona": p,
+            "persona_name": _STANCE_PERSONA_NAME.get(p, p),
+            "supports": supports, "stance_options": options,
+            "counter_hint": counter_hint, "assist_degraded": assist_degraded,
+            "example_placeholder": _AF_EXAMPLE_PH,
+            "placeholders": {k: dict(v) for k, v in _AF_PLACE.items()},
+            "frame_note": ("依据格引用的是真实来源摘要，点来源可核对。" if has_real
+                           else "没有现成来源——依据格给的是可验证的通用提示，不附来源。"),
+            "note": "填好你的立场和依据，再走 publish-draft 生成草稿——没依据不生成。"}
 
 
 @app.post("/api/persona")

@@ -1076,6 +1076,107 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
 .dp-foot{font-size:10.5px;color:var(--faint)}
 @media(max-width:720px){.dp-grid{grid-template-columns:1fr}}
+/* play5①②（Sprint2）：问个好问题 + 四格写成回答（复制去知乎，不代发） */
+.ct-ask-entry{display:block;width:100%;margin-top:8px;border:1px dashed var(--p1);background:transparent;color:var(--p1);
+  border-radius:10px;padding:8px 12px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px;text-align:left}
+.ct-ask-entry:hover{background:color-mix(in srgb,var(--p1) 10%,transparent)}
+.qp-challenge.qp-answer{border-color:var(--amber);color:var(--amber);
+  background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.qp-challenge.qp-answer:hover{background:color-mix(in srgb,var(--amber) 16%,transparent)}
+.aq-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.aq-overlay.show{display:flex}
+.aq-box{width:min(760px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px}
+.aq-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.aq-h b{font-size:14px;color:var(--text)}
+.aq-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.aq-box textarea,.aq-box input[type=text]{width:100%;box-sizing:border-box;background:var(--panel-strong);
+  border:1px solid var(--line-strong);border-radius:10px;color:var(--text);
+  font-size:12.5px;line-height:1.6;padding:9px 12px;font-family:inherit;outline:none;resize:vertical}
+.aq-box textarea:focus,.aq-box input[type=text]:focus{border-color:var(--p1)}
+.aq-acts{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.aq-st{flex:1;font-size:11.5px;color:var(--faint);line-height:1.5}
+.aq-go{border:1px solid var(--p1);background:color-mix(in srgb,var(--p1) 16%,transparent);color:var(--p1);
+  border-radius:999px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.aq-go[disabled]{opacity:.5;cursor:default}
+.aq-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.aq-result{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.aq-result:empty{display:none}
+.aq-cands{display:flex;flex-direction:column;gap:6px}
+.aq-cand{display:flex;gap:8px;align-items:baseline;text-align:left;border:1px solid var(--line-strong);
+  background:var(--panel-strong);color:var(--text);border-radius:10px;padding:9px 12px;
+  font-size:12.5px;line-height:1.6;cursor:pointer;font-family:inherit}
+.aq-cand.on{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 10%,transparent)}
+.aq-cand i{font-style:normal;color:var(--p1);font-size:11px;flex-shrink:0}
+.aq-sec{font-size:11px;color:var(--dim);letter-spacing:1px;margin-top:2px}
+.aq-tags{display:flex;gap:6px;flex-wrap:wrap}
+.aq-tag{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--line-strong);color:var(--p2)}
+.aq-dup{font-size:11.5px;color:var(--dim);line-height:1.6;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line-strong);background:var(--panel-strong)}
+.aq-dup a{color:var(--p1)}
+.aq-copy{border:1px solid var(--green);background:transparent;color:var(--green);
+  border-radius:999px;padding:7px 14px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px}
+.aq-copy:hover{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.aq-zhihu{border:1px solid var(--p1);background:transparent;color:var(--p1);text-decoration:none;
+  border-radius:999px;padding:7px 14px;font-size:11.5px;font-family:inherit;min-height:34px;
+  display:inline-flex;align-items:center}
+.aq-cst{font-size:10.5px;color:var(--green)}
+.aq-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
+.af-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.af-overlay.show{display:flex}
+.af-box{width:min(880px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px}
+.af-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.af-h b{font-size:14px;color:var(--text)}
+.af-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.af-load{font-size:12px;color:var(--dim);padding:18px 2px;line-height:1.6}
+.af-topic{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.af-topic input{flex:1;box-sizing:border-box;background:var(--panel-strong);border:1px solid var(--line-strong);
+  border-radius:10px;color:var(--text);font-size:12.5px;line-height:1.6;padding:8px 12px;font-family:inherit;outline:none}
+.af-topic input:focus{border-color:var(--p1)}
+.af-re{border:1px solid var(--line-strong);background:transparent;color:var(--dim);border-radius:999px;
+  padding:7px 12px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px;flex-shrink:0}
+.af-re:hover{border-color:var(--p1);color:var(--p1)}
+.af-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.af-cell{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;
+  border:1px solid var(--line-strong);background:var(--panel-strong)}
+.af-cell-h{font-size:12px;font-weight:700;color:var(--p1);display:flex;align-items:baseline;gap:6px}
+.af-cell-h i{font-style:normal;font-size:10px;font-weight:400;color:var(--faint)}
+.af-cell textarea{width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line-strong);
+  border-radius:8px;color:var(--text);font-size:12.5px;line-height:1.6;padding:8px 10px;
+  font-family:inherit;outline:none;resize:vertical}
+.af-cell textarea:focus{border-color:var(--p1)}
+.af-opts{display:flex;gap:6px;flex-wrap:wrap}
+.af-opt{border:1px solid var(--line-strong);background:transparent;color:var(--dim);border-radius:999px;
+  padding:4px 10px;font-size:10.5px;cursor:pointer;font-family:inherit}
+.af-opt:hover{border-color:var(--p1);color:var(--p1)}
+.af-sup{font-size:11.5px;color:var(--text);line-height:1.6;padding:6px 8px;
+  border-left:2px solid var(--p1);background:color-mix(in srgb,var(--p1) 5%,transparent);border-radius:0 8px 8px 0}
+.af-sup a{color:var(--p1);font-size:10.5px;margin-left:6px;white-space:nowrap}
+.af-sup.af-generic{border-left-color:var(--line-strong);color:var(--dim)}
+.af-hint{font-size:11px;color:var(--dim);line-height:1.5}
+.af-read{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.af-rp{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:4px 10px;font-size:10.5px;cursor:pointer;font-family:inherit}
+.af-rp.on{border-color:var(--p1);color:var(--p1)}
+.af-acts{display:flex;align-items:center;gap:10px;margin-top:12px}
+.af-st{flex:1;font-size:11.5px;color:var(--faint);line-height:1.5}
+.af-go{border:1px solid var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber);
+  border-radius:999px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.af-go[disabled]{opacity:.5;cursor:default}
+.af-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.af-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
+.dp-af{margin-top:6px;border:1px dashed var(--amber);background:transparent;color:var(--amber);
+  border-radius:999px;padding:7px 10px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px}
+.dp-af:hover{background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.so-frame{border:1px dashed var(--amber);background:transparent;color:var(--amber);border-radius:999px;
+  padding:7px 12px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px;margin-top:8px}
+.so-frame:hover{background:color-mix(in srgb,var(--amber) 12%,transparent)}
+@media(max-width:720px){.af-grid{grid-template-columns:1fr}}
 /* 玩法③：立场对撞（热榜速览层入口 + 选边/攻防/收束弹层 + 立场地图「你站这里」） */
 .qp-challenge.qp-stance{border-color:var(--p2);color:var(--p2);
   background:color-mix(in srgb,var(--p2) 9%,transparent)}
@@ -2332,6 +2433,11 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       <div style="display:flex;gap:8px;margin-top:12px">
         <button class="gcard-btn" id="pubCopy" style="flex:1;padding:11px 0;font-size:13px">复制到剪贴板</button>
         <button class="gcard-btn" id="pubClose" style="flex:1;padding:11px 0;font-size:13px;background:var(--panel-strong);color:var(--fg);box-shadow:none">先不发</button>
+      </div>
+      <!-- play5②：任何话题都能显式搭四格框架（不再只有「学完一层」这一条路） -->
+      <div style="margin-top:10px;text-align:center">
+        <button id="pubFrame" style="border:1px dashed var(--amber);background:transparent;color:var(--amber);
+          border-radius:999px;padding:7px 14px;font-size:11.5px;cursor:pointer;font-family:inherit">▦ 先搭四格框架（立场/依据/反方/例子）→</button>
       </div>
       <div style="font-size:11px;color:var(--faint);margin-top:10px;text-align:center;line-height:1.6">
         复制后打开知乎原问题 → 粘贴 → 发布。你的理解会成为别人收藏夹里「真的学会」的那一篇。
@@ -6247,6 +6353,14 @@ function bindMindmapEntry(){
   };
   const px = document.getElementById('pubClose');
   if(px) px.onclick = ()=> document.getElementById('pubOverlay').classList.remove('show');
+  // ★ play5②：草稿卡 → 四格框架（任何话题都能显式搭框架，不再只有「学完一层」一条路）
+  const pf = document.getElementById('pubFrame');
+  if(pf) pf.onclick = ()=>{
+    document.getElementById('pubOverlay').classList.remove('show');
+    try{
+      afOpen({title:(typeof CUR_TOPIC !== 'undefined' && CUR_TOPIC && CUR_TOPIC.title) || ''});
+    }catch(e){}
+  };
   const imc = document.getElementById('immClose');
   if(imc) imc.onclick = closeImmersion;
   const imp = document.getElementById('immPrev');
@@ -6952,6 +7066,8 @@ async function ctQuickPeek(item, kind){
         : '')
     // ★ play5④：观点场盘点——回答摘要/可溯源搜索盘成 2-3 个立场（三档诚实降级）
     + '<button class="qp-challenge qp-discuss" id="qpDiscuss">🧭 看大家怎么看：盘一盘公开讨论的立场</button>'
+    // ★ play5②（Sprint2）：写成回答——这篇/这条话题直接搭四格框架，再写成能发的回答
+    + '<button class="qp-challenge qp-answer" id="qpAnswer">▦ 写成回答：四格框架搭好，再写成能发的回答</button>'
     // ★ 玩法③：立场对撞——热榜话题上选边、和反方过两招、把立场写回知乎（只在热榜出现）
     + (kind === 'hot'
         ? '<button class="qp-challenge qp-stance" id="qpStance">⚔️ 立场对撞：选一边，和反方过两招，写回知乎</button>'
@@ -6970,6 +7086,9 @@ async function ctQuickPeek(item, kind){
   if(cm) cm.onclick = (e)=>{ e.stopPropagation(); cmOpen(item, kind); };
   const dp = pop.querySelector('#qpDiscuss');
   if(dp) dp.onclick = (e)=>{ e.stopPropagation(); dpOpen(item, kind); };
+  const qaf = pop.querySelector('#qpAnswer');
+  if(qaf) qaf.onclick = (e)=>{ e.stopPropagation();
+    afOpen({title:item.title||'', excerpt:item.excerpt||'', url:item.url||''}); };
   const so = pop.querySelector('#qpStance');
   if(so) so.onclick = (e)=>{ e.stopPropagation(); qpStanceOpen(item, kind); };
   const fill = (p, line)=>{
@@ -7354,7 +7473,9 @@ function dpRender(ov, item, r){
       + (s.quotes||[]).map(q=>'<div class="dp-quote">「'+esc(q.text||'')+'」'
           + (q.source ? '<a href="'+esc(q.source)+'" target="_blank" rel="noopener">来源 ↗</a>' : '')
           + '</div>').join('')
-      + '<button class="dp-cm" data-i="'+i+'">✍️ 磨条评论回应这个立场</button></div>').join('') + '</div>';
+      + '<button class="dp-cm" data-i="'+i+'">✍️ 磨条评论回应这个立场</button>'
+      // ★ play5②：站边 → 四格框架写成回答（Sprint2 接上闭环链）
+      + '<button class="dp-af" data-i="'+i+'">我站这边 → 写成回答</button></div>').join('') + '</div>';
   }else{
     h += '<div class="dp-empty">没有可溯源的讨论就不硬凑立场。可以先读原文，或换个话题再盘。</div>';
   }
@@ -7383,6 +7504,289 @@ function dpRender(ov, item, r){
       cmOpen(item, 'fav', s.label||'');
     };
   });
+  // ★ play5②：站边 → 四格框架（立场预填他选的那边，来源用盘点已拿到的真实来源）
+  ov.querySelectorAll('.dp-af').forEach(b=>{
+    b.onclick = ()=>{
+      const s = stances[+b.dataset.i] || {};
+      ov.classList.remove('show');
+      afOpen({title:item.title||'', stance:s.label||'', url:item.url||'',
+              excerpt:item.excerpt||'', sources:(r && r.sources)||[],
+              stances:stances.map(x=>({name:x.label||'', summary:x.people_say||''}))});
+    };
+  });
+}
+
+// ── play5②：写成回答（话题 → 四格框架 → 复用回写判据生成草稿，复制去知乎）──
+// 判据不绕过：生成走 /api/publish-draft mode="answer"，没写下依据后端拒绝
+// （need:"understanding"，与学习回写同一处 _publish_gate）。
+// 四格占位追问随人格变（先生=前提/可被反驳；阿修=我也/别喊口号；月见=戳/在意），
+// 后端 placeholders 优先、persona-text.js 兜底。例子格只提示「想一个你自己的场景」。
+// 入口：ctPub（只有话题时）/ 速览层 qpAnswer / 观点场「我站这边」/ 立场对撞收束 / pubFrame。
+let _afBusy = false, _af = null;
+const AF_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+async function afOpen(seed){
+  if(_afBusy) return;
+  seed = seed || {};
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('afOverlay');
+  if(!ov){
+    ov = el('div','af-overlay'); ov.id = 'afOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  const topic = String(seed.title
+    || (typeof CUR_TOPIC !== 'undefined' && CUR_TOPIC && CUR_TOPIC.title) || '').trim();
+  _af = {seed:seed, topic:topic, frame:null, persona:persona};
+  ov.innerHTML = '<div class="af-box"><div class="af-h"><b>▦ 写成回答 · 四格框架</b>'
+    + '<span>立场 / 依据 / 反方 / 例子——先把格子填上，再一键变成能发的知乎回答</span></div>'
+    + '<div class="af-load">正在搭四格…（有真实来源就零模型引用，没有就诚实给通用提示）</div></div>';
+  ov.classList.add('show');
+  await afLoad(topic, seed);
+}
+async function afLoad(topic, seed){
+  const ov = document.getElementById('afOverlay'); if(!ov || _afBusy) return;
+  _afBusy = true;
+  try{
+    const bd = (window._lastBreakdown && window._lastBreakdown.title === topic)
+      ? window._lastBreakdown : null;
+    const srcs = (seed && seed.sources) || (bd && bd.sources) || [];
+    const r = await api('/api/answer/frame', {method:'POST', body:{
+      title:topic, stances:(seed && seed.stances) || (bd && bd.stances) || [],
+      sources:srcs, excerpt:(seed && seed.excerpt)||'', url:(seed && seed.url)||'',
+      persona:(_af && _af.persona) || persona, assist:!srcs.length}});
+    if(!r || !r.ok){
+      // 无话题诚实拒：给输入框让用户自己写话题（当前篇目 / 热榜 / 手输 三选一）
+      ov.innerHTML = '<div class="af-box"><div class="af-h"><b>▦ 写成回答 · 四格框架</b>'
+        + '<span>'+esc((r && r.error) || '没有话题，搭不了四格')+'</span></div>'
+        + '<div class="af-topic"><input type="text" id="afTopic" maxlength="60" placeholder="输入一个话题，如：读书到底有没有用">'
+        + '<button class="af-re" id="afRe">搭四格</button></div>'
+        + '<div class="af-acts"><span class="af-st"></span><button class="af-cancel" id="afCancel">关闭</button></div></div>';
+      const c = ov.querySelector('#afCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+      const re = ov.querySelector('#afRe'), inp = ov.querySelector('#afTopic');
+      const go = ()=>{ const t = String(inp.value||'').trim(); if(t){ _af.topic = t; afLoad(t, {}); } };
+      if(re) re.onclick = go;
+      if(inp) inp.onkeydown = (e)=>{ if(e.key === 'Enter') go(); };
+      setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 60);
+      return;
+    }
+    _af.frame = r; _af.topic = r.topic || topic;
+    afRender(seed);
+  }catch(e){
+    const box = ov.querySelector('.af-box');
+    if(box) box.innerHTML = '<div class="af-h"><b>▦ 写成回答</b></div>'
+      + '<div class="af-load">四格没搭起来（网络打了个盹）——稍后再点。</div>'
+      + '<div class="af-acts"><button class="af-cancel" id="afCancel">关闭</button></div>';
+    const c = ov.querySelector('#afCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+  }finally{ _afBusy = false; }
+}
+function afRender(seed){
+  const ov = document.getElementById('afOverlay'), r = _af && _af.frame;
+  if(!ov || !r) return;
+  seed = seed || (_af && _af.seed) || {};
+  const phs = r.placeholders || window.ANSWER_FRAME_PH || {};
+  const ph = phs[_af.persona] || {};
+  const sups = r.supports || [];
+  const h = '<div class="af-box"><div class="af-h"><b>▦ 写成回答 · 四格框架</b>'
+    + '<span>《'+esc(r.topic||'')+'》· 填好立场和依据，再写成能发的回答</span></div>'
+    + '<div class="af-topic"><input type="text" id="afTopic" maxlength="60" value="'+esc(r.topic||'')+'">'
+    + '<button class="af-re" id="afRe">换话题重搭</button></div>'
+    + '<div class="af-grid">'
+    + '<div class="af-cell"><div class="af-cell-h">① 我的立场<i>一句能被反驳的话</i></div>'
+    + ((r.stance_options||[]).length ? '<div class="af-opts">'+r.stance_options.map(o=>
+        '<button class="af-opt" data-v="'+esc(o)+'">'+esc(o)+'</button>').join('')+'</div>' : '')
+    + '<textarea id="afStance" rows="2" maxlength="120" placeholder="'+esc(ph.stance||'')+'">'+esc(seed.stance||'')+'</textarea></div>'
+    + '<div class="af-cell"><div class="af-cell-h">② 我的依据<i>必填——没依据不生成</i></div>'
+    + sups.map(s=>'<div class="af-sup'+(s.source?'':' af-generic')+'">'+esc(s.text||'')
+        + (s.source ? '<a href="'+esc(s.source)+'" target="_blank" rel="noopener">来源 ↗</a>' : '')
+        + '</div>').join('')
+    + '<textarea id="afEvidence" rows="3" maxlength="300" placeholder="写下你自己的依据（至少 4 字）——这句是草稿的骨头，我不替你编">'+esc(seed.evidence||'')+'</textarea></div>'
+    + '<div class="af-cell"><div class="af-cell-h">③ 反方最有力的一点<i>承认它，再回应</i></div>'
+    + '<div class="af-hint">'+esc(r.counter_hint||'')+'</div>'
+    + '<textarea id="afCounter" rows="2" maxlength="200" placeholder="'+esc(ph.counter||'')+'"></textarea></div>'
+    + '<div class="af-cell"><div class="af-cell-h">④ 一个具体例子<i>你自己的场景</i></div>'
+    + '<textarea id="afExample" rows="2" maxlength="300" placeholder="'+esc(r.example_placeholder||'')+'"></textarea></div>'
+    + '</div>'
+    + '<div class="af-read"><span style="font-size:11px;color:var(--dim)">占位追问随人格变：</span>'
+    + QP_PERSONAS.map(p=>'<button class="af-rp'+(p===_af.persona?' on':'')+'" data-p="'+p+'">'+(AF_NAMES[p]||p)+'</button>').join('')
+    + '</div>'
+    + '<div class="af-acts"><span class="af-st" id="afSt">'+esc(r.frame_note||'')+'</span>'
+    + '<button class="af-go" id="afGo">写成回答（400-600字）</button>'
+    + '<button class="af-cancel" id="afCancel">关闭</button></div>'
+    + '<div class="af-note">生成复用回写判据：没写下依据就拒绝，不绕过 · 草稿复制去知乎回答框，产品没有代发权限</div></div>';
+  ov.innerHTML = h;
+  const c = ov.querySelector('#afCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+  const re = ov.querySelector('#afRe'), inp = ov.querySelector('#afTopic');
+  const reload = ()=>{
+    const t = String(inp.value||'').trim();
+    if(t && t !== _af.topic){ _af.topic = t; _af.seed = {}; afLoad(t, {}); }
+  };
+  if(re) re.onclick = reload;
+  if(inp) inp.onkeydown = (e)=>{ if(e.key === 'Enter') reload(); };
+  ov.querySelectorAll('.af-opt').forEach(b=>{
+    b.onclick = ()=>{ const ta = ov.querySelector('#afStance'); if(ta) ta.value = b.dataset.v || ''; };
+  });
+  ov.querySelectorAll('.af-rp').forEach(b=>{
+    b.onclick = ()=>{
+      _af.persona = b.dataset.p;
+      ov.querySelectorAll('.af-rp').forEach(x=>x.classList.toggle('on', x===b));
+      const pp = phs[b.dataset.p] || {};
+      const s1 = ov.querySelector('#afStance'), s3 = ov.querySelector('#afCounter');
+      if(s1) s1.placeholder = pp.stance || '';
+      if(s3) s3.placeholder = pp.counter || '';
+    };
+  });
+  const go = ov.querySelector('#afGo'); if(go) go.onclick = ()=> afGenerate();
+  const ev = ov.querySelector('#afEvidence');
+  if(ev && !ev.value) setTimeout(()=>{ try{ ev.focus(); }catch(e){} }, 60);
+}
+async function afGenerate(){
+  if(_afBusy || !_af || !_af.frame) return;
+  const ov = document.getElementById('afOverlay'); if(!ov) return;
+  const get = (id)=>{ const n = ov.querySelector('#'+id); return n ? String(n.value||'').trim() : ''; };
+  const evidence = get('afEvidence');
+  const st = ov.querySelector('#afSt');
+  if([...evidence].length < 4){
+    if(st) st.textContent = '先写下你的依据（至少 4 字）——没依据就不生成草稿，判据不绕过。';
+    return;
+  }
+  _afBusy = true;
+  const go = ov.querySelector('#afGo'); if(go) go.disabled = true;
+  if(st) st.textContent = '正在把你写的依据磨成 400-600 字回答（约 10 秒）…';
+  try{
+    const r = await api('/api/publish-draft', {method:'POST', body:{
+      mode:'answer', title:_af.topic, understanding:evidence,
+      stance:get('afStance'), counterpoint:get('afCounter'), example:get('afExample'),
+      sources:(_af.frame.supports||[]).filter(s=>s.source)
+        .map(s=>({site:s.source, title:'', snippet:s.text})),
+      backend:backend}});
+    if(!r || r.ok === false){
+      // 判据拒绝（need:understanding）原样展示——不绕过、不替用户编
+      if(st) st.textContent = ((r && r.error) || '没写成——再试一次')
+        + ((r && r.hint) ? ' ' + r.hint : '');
+      if(go) go.disabled = false;
+      return;
+    }
+    ov.classList.remove('show');
+    // 复用现有草稿卡（pubDraft + 复制/先不发），与立场对撞收束同一条展示通道
+    try{
+      const pub = document.getElementById('pubOverlay'), ta = document.getElementById('pubDraft');
+      if(pub && ta){ ta.value = r.draft || ''; pub.classList.add('show'); }
+    }catch(e){}
+    try{ enableInput(true); }catch(e){}
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——你写的都还在，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _afBusy = false; }
+}
+
+// ── play5①：问个好问题（模糊想法 → 3 候选 + 描述模板 + 标签 + 查重）─────────
+// 不代发：只复制 + 打开知乎提问页；无想法（<6 字）诚实拒；查重只列真实命中。
+// 入口：「搜问题」chip 弹层里的虚线按钮（12 chip 布局契约不动，见 launcher/play3）。
+let _aqBusy = false, _aq = null;
+function aqOpen(){
+  if(_aqBusy) return;
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('aqOverlay');
+  if(!ov){
+    ov = el('div','aq-overlay'); ov.id = 'aqOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  ov.innerHTML = '<div class="aq-box"><div class="aq-h"><b>❓ 问个好问题</b>'
+    + '<span>把心里的疙瘩磨成一句能被认真回答的知乎问题——3 个候选 + 描述建议 + 话题标签</span></div>'
+    + '<textarea id="aqIdea" rows="2" maxlength="120" placeholder="你的模糊想法（至少 6 字）——比如：感觉读书没用又不能不读"></textarea>'
+    + '<div class="aq-acts"><span class="aq-st" id="aqSt"></span>'
+    + '<button class="aq-go" id="aqGo" disabled>磨成好问题</button>'
+    + '<button class="aq-cancel" id="aqCancel">关闭</button></div>'
+    + '<div class="aq-result" id="aqResult"></div>'
+    + '<div class="aq-note">复制标题去知乎提问框 · 产品没有代发权限，发不发由你</div></div>';
+  ov.classList.add('show');
+  const ta = ov.querySelector('#aqIdea'), go = ov.querySelector('#aqGo');
+  ta.oninput = ()=>{ go.disabled = [...ta.value.trim()].length < 6; };
+  setTimeout(()=>{ try{ ta.focus(); }catch(e){} }, 60);
+  ov.querySelector('#aqCancel').onclick = ()=> ov.classList.remove('show');
+  go.onclick = ()=> aqPolish(ta.value);
+}
+async function aqPolish(raw){
+  const idea = String(raw||'').trim();
+  const st = document.getElementById('aqSt');
+  if(_aqBusy) return;
+  if([...idea].length < 6){
+    if(st) st.textContent = '先说你的想法（至少 6 字）——没有想法，我不替你编问题。';
+    return;
+  }
+  _aqBusy = true;
+  const go = document.getElementById('aqGo'); if(go) go.disabled = true;
+  if(st) st.textContent = '正在磨：3 个候选问法 + 描述建议 + 标签，顺手查重相似问题…';
+  try{
+    const r = await api('/api/ask/polish', {method:'POST', body:{idea:idea, backend:backend}});
+    if(!r || !r.ok){
+      if(st) st.textContent = (r && r.error) || '没磨出来——再试一次';
+      if(go) go.disabled = false;
+      return;
+    }
+    _aq = r;
+    aqRender(r);
+    if(st) st.textContent = '磨好了——选一个候选（可微调），复制去知乎提问';
+    if(go) go.disabled = false;
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——想法还留着，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _aqBusy = false; }
+}
+function aqRender(r){
+  const box = document.getElementById('aqResult'); if(!box) return;
+  const cands = r.candidates || [];
+  const dup = r.already_asked || [];
+  box.innerHTML = '<div class="aq-sec">候选问法（选一个，可在下方微调）</div>'
+    + '<div class="aq-cands">' + cands.map((c,i)=>
+        '<button class="aq-cand'+(i===0?' on':'')+'" data-i="'+i+'"><i>'+(i+1)+'</i>'+esc(c)+'</button>').join('') + '</div>'
+    + '<input type="text" id="aqTitle" maxlength="60" value="'+esc(cands[0]||'')+'">'
+    + '<div class="aq-sec">问题描述建议（模板填空，不替你编经历）</div>'
+    + '<textarea id="aqDesc" rows="5">'+esc(r.description||'')+'</textarea>'
+    + '<div class="aq-sec">建议话题标签</div>'
+    + '<div class="aq-tags">' + (r.tags||[]).map(t=>'<span class="aq-tag">'+esc(t)+'</span>').join('') + '</div>'
+    + '<div class="aq-dup">' + esc(r.dup_note||'')
+    + dup.map(d=>'<div><a href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.title)+' ↗</a></div>').join('')
+    + '</div>'
+    + '<div class="aq-acts">'
+    + '<button class="aq-copy" id="aqCopyT">复制标题</button>'
+    + '<button class="aq-copy" id="aqCopyAll">复制标题+描述</button>'
+    + '<a class="aq-zhihu" id="aqZhihu" href="https://www.zhihu.com/" target="_blank" rel="noopener">去知乎提问 ↗</a>'
+    + '<span class="aq-cst" id="aqCst"></span></div>'
+    + '<div class="aq-note">打开知乎后点「提问」，标题请手动粘贴——产品没有代发权限</div>';
+  box.querySelectorAll('.aq-cand').forEach(b=>{
+    b.onclick = ()=>{
+      box.querySelectorAll('.aq-cand').forEach(x=>x.classList.toggle('on', x===b));
+      const t = box.querySelector('#aqTitle');
+      if(t) t.value = cands[+b.dataset.i] || '';
+    };
+  });
+  const copy = async (text)=>{
+    const note = box.querySelector('#aqCst');
+    let done = false;
+    try{ if(navigator.clipboard && window.isSecureContext){
+           await navigator.clipboard.writeText(text); done = true; } }catch(e){}
+    if(!done){
+      try{
+        const ta2 = document.createElement('textarea');
+        ta2.value = text; ta2.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta2); ta2.select();
+        done = document.execCommand('copy'); document.body.removeChild(ta2);
+      }catch(e){}
+    }
+    if(note) note.textContent = done ? '已复制 ✓ 去知乎提问框粘贴' : '复制失败——长按文本手动复制';
+  };
+  const ct = box.querySelector('#aqCopyT');
+  if(ct) ct.onclick = ()=> copy(String(box.querySelector('#aqTitle').value||'').trim());
+  const ca = box.querySelector('#aqCopyAll');
+  if(ca) ca.onclick = ()=>{
+    const t = String(box.querySelector('#aqTitle').value||'').trim();
+    const d = String(box.querySelector('#aqDesc').value||'').trim();
+    const tags = (r.tags||[]).join('、');
+    copy(t + String.fromCharCode(10,10) + d
+      + (tags ? String.fromCharCode(10,10) + '建议话题：' + tags : ''));
+  };
 }
 
 // ── 玩法③：立场对撞（选边 → 2 轮攻防 → 收束 → 立场坐标 → 回写知乎）─────────
@@ -7485,6 +7889,8 @@ function soRender(){
   if(s.step === 'commit'){
     // 收束仪式：当前人格那一句（先生压前提 / 阿修共读 / 月见情感），不是通用模板
     html += '<div class="so-closing" id="soClosing">' + esc(s.closing || '') + '</div>';
+    // ★ play5②：收束处快捷入口——改走四格框架写长回答（立场/依据预填这场对撞的）
+    html += '<button class="so-frame" id="soFrame">▦ 改走四格框架，写长回答 →</button>';
   }
   if(s.step !== 'pick'){
     const ph = s.step === 'reason'
@@ -7509,6 +7915,11 @@ function soRender(){
   });
   const cancel = ov.querySelector('#soCancel');
   if(cancel) cancel.onclick = ()=> ov.classList.remove('show');
+  // ★ play5②：收束处「改走四格框架」——这场对撞不撤销，立场/依据带进四格预填
+  const sf = ov.querySelector('#soFrame');
+  if(sf) sf.onclick = ()=>{
+    afOpen({title:s.topic, stance:s.label, evidence:s.reason||'', sources:s.sources||[]});
+  };
   // 到收束这一步才取「当前人格的收束句」（零模型，换人格要给不同那句）
   if(s.step === 'commit' && !s.closing){
     api('/api/stance/closing?persona=' + encodeURIComponent(persona)).then(r=>{
@@ -7703,13 +8114,18 @@ async function ctRefreshGates(){
   set('ctMap', !!hasTopic, hasTopic
     ? '把《'+String(CUR_TOPIC.title).slice(0,18)+'》拆成对立立场'
     : '先在热榜/收藏里选一篇，才有立场可拆');
-  // 写成知乎回答：有学习记录（技能卡）才亮
+  // 写成知乎回答：play5② 放宽——有学习记录走原学习回写；只有话题也能搭四格框架
+  // （「有话题就有框架」，不再强门槛；空会话仍置灰并说明，quickpeek 契约不动）
   let _cards = 0;
   try{
     const h = await api('/api/health');
     const n = (h && h.cards) || 0;
     _cards = n;
-    set('ctPub', n>0, n>0 ? '把你学过的写成知乎回答草稿' : '还没有学习记录——先读懂一篇再来写回答');
+    window._ctPubCards = n;
+    set('ctPub', n>0 || !!hasTopic, n>0
+      ? '把你学过的写成知乎回答草稿（弹层里可改走四格框架）'
+      : (hasTopic ? '有话题就有框架：四格搭好，写成能发的回答'
+         : '还没有学习记录——先读懂一篇，或选个话题再来写回答'));
   }catch(e){ set('ctPub', false, '学习记录暂时取不到'); }
   // ── 第二批扩功能（P0/P1）的置灰逻辑：无数据才灰，title 说明原因 ──
   // 收藏考古：有收藏才亮（archaeology 自带 mock 兜底，count 即真实可考古篇数）
@@ -7790,7 +8206,10 @@ async function ctDoMap(){
 }
 function ctDoPub(){
   _ctClose();
-  showPublish();
+  // play5②：有学习记录 → 原学习回写（showPublish 一字未动，quickpeek 契约）；
+  // 只有话题 → 四格框架（有话题就有框架）。草稿卡里还有 pubFrame 可随时切四格。
+  if((window._ctPubCards||0) > 0){ showPublish(); return; }
+  afOpen({});
 }
 
 // ── chips 第二批扩功能（P0/P1 六 feature）：全部复用现有端点 ──────────
@@ -7809,8 +8228,12 @@ function ctOpenSearch(){
   pop.innerHTML = '<div class="ct-pop-h"><b>搜个问题</b><span>搜知乎相关讨论 · 拆成 2-3 种立场</span></div>'
     + '<div class="ct-search-row"><input id="ctSearchInp" maxlength="60" placeholder="输入任意问题，如：AI 会取代程序员吗？">'
     + '<button class="ct-search-go" id="ctSearchGo">搜索</button></div>'
-    + '<div class="ct-search-st" id="ctSearchSt">走现有热榜拆解链路：真实全网搜索 + 立场提炼，再拆成立场地图。</div>';
+    + '<div class="ct-search-st" id="ctSearchSt">走现有热榜拆解链路：真实全网搜索 + 立场提炼，再拆成立场地图。</div>'
+    // ★ play5①（Sprint2）：问个好问题——搜之前先磨问题；12 chip 布局契约不动，入口放这里
+    + '<button class="ct-ask-entry" id="ctAskEntry">❓ 问知乎：把模糊想法磨成好问题（3 候选 + 描述 + 标签）→</button>';
   pop.classList.add('show');
+  const ae = pop.querySelector('#ctAskEntry');
+  if(ae) ae.onclick = (e)=>{ e.stopPropagation(); aqOpen(); };
   const inp = pop.querySelector('#ctSearchInp');
   const go = pop.querySelector('#ctSearchGo');
   setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 80);
