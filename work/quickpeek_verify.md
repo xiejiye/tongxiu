@@ -104,4 +104,4 @@
 - 服务健康 200，新前端已生效；后端未改故未重启（避免无谓清空运行中会话）。
 
 ## 6. 提交
-bash work/gitpush.sh 提交并推送（见 git log）。
+bash work/gitpush.sh 提交并推送成功：`d9e6eb7`（feat(web): 选文人格速览层 + chips 扩功能；fix(test): 试探编造探针修假红）。
