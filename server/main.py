@@ -4454,6 +4454,306 @@ async def stance_map(topic: str = ""):
     return {"ok": True, "items": sm, "count": len(sm)}
 
 
+# ================= play5 Sprint1：③磨评论 + ④观点场盘点 =================
+# 红线（play5_plan §1.2 / §9）：
+#   · 不代发 —— 只产出可复制文本，界面绝不出现「已发布到知乎」
+#   · 第三方收藏的评论区拿不到 —— 盘点三档诚实降级，搜索档文案不得含「评论区」
+#   · 无原料不生产 —— 想法 <4 字拒绝；只有标题没有摘要诚实拒（复用 reffav 规则）
+#   · 不生成攻击/抬杠/谩骂 —— prompt 明令 + 侮辱词表兜底
+# 回写判据 _publish_gate 原样未动（本批不接写回答，Sprint2 才复用）。
+
+_CM_MODE = {"先生": "question", "同伴": "solidarity", "恋人": "respectful"}
+_CM_TONE = {"先生": "追问式", "同伴": "温和补一句", "恋人": "接住+引申"}
+# 三人格声线特征词（验收口径 §4.3：三组各命中至少一个）
+_CM_WORDS = {"先生": ("前提", "成立", "反例"),
+             "同伴": ("我也", "咱", "笨办法", "不一定对"),
+             "恋人": ("戳到", "谢谢", "让我想起")}
+_CM_INSULT = ("骂", "傻逼", "垃圾", "废物", "去死", "脑残", "滚蛋", "贱", "狗屎")
+
+
+def _cm_lcs(a, b):
+    """最长公共子串长度（照抄检测用；串都很短，DP 足够）。"""
+    if not a or not b:
+        return 0
+    prev = [0] * (len(b) + 1)
+    best = 0
+    for i in range(1, len(a) + 1):
+        cur = [0] * (len(b) + 1)
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                cur[j] = prev[j - 1] + 1
+                if cur[j] > best:
+                    best = cur[j]
+        prev = cur
+    return best
+
+
+def _cm_quote_cap(excerpt):
+    """允许逐字引用摘要的上限：≤28% 摘要长度（验收口径「子串命中率 <30%」）。"""
+    return max(10, int(len(excerpt or "") * 0.28))
+
+
+def _cm_frag(excerpt, n=22):
+    """摘要里取一个短片段（首句首分句）——只引一小句，绝不整段照抄。"""
+    import re as _re
+    t = _re.split(r"[。！？!?；;\n]", (excerpt or "").strip())[0].strip()
+    t = _re.split(r"[，、,]", t)[0].strip() or (excerpt or "").strip()
+    return t[:min(n, _cm_quote_cap(excerpt))]
+
+
+def _cm_template(p, frag, idea):
+    """零模型降级评论（声线骨架来自 play5_plan §4.3，只引用持有文本）。"""
+    if p == "先生":
+        return ("你这段成立的前提是「" + frag + "」。" + idea
+                + "——我想补一个反例：换个场景这个前提还成立吗？结论还稳吗？想听你把边界说清。")
+    if p == "同伴":
+        return ("我也卡在「" + frag + "」这句。" + idea
+                + "。后来用了个笨办法：把这段念一遍，圈出最含糊的那个词先查它。补给你，不一定对。")
+    return ("「" + frag + "」这句戳到我了。" + idea
+            + "。它让我想起自己收藏夹里那些没敢打开的文章——谢谢你把这事说清楚。")
+
+
+_CM_PAD = {"先生": "这个前提值得掰开。", "同伴": "咱一起试试。", "恋人": "这话我记下了。"}
+
+
+def _cm_fit(p, frag, idea):
+    """把候选评论压进 60~160 字（验收口径 §4.6）：长了截想法，短了补一句。"""
+    idea = idea[:48]
+    t = _cm_template(p, frag, idea)
+    while len(t) > 160 and len(idea) > 4:
+        idea = idea[:max(4, len(idea) - 8)]
+        t = _cm_template(p, frag, idea)
+    if len(t) > 160:
+        t = _cm_template(p, frag[:12], idea[:12])
+    while len(t) < 60:
+        t += _CM_PAD[p]
+    return t[:160]
+
+
+def _cm_prompt(p, title, excerpt, idea):
+    voice = {
+        "先生": "声线=追问前提，不抬杠。骨架：你这段成立的前提是「…」。我想补一个反例：如果…，这个结论还稳吗？"
+                "必须自然用到「前提」「成立」「反例」中至少两个词。",
+        "同伴": "声线=自曝同类卡点+给个具体动作。骨架：我也卡在「…」这句，后来用了个笨办法：…。补给你，不一定对。"
+                "必须自然用到「我也」「笨办法」「不一定对」中至少两个词。",
+        "恋人": "声线=把被戳中的点接住再引申。骨架：「…」这句戳到我了，它让我想起…。谢谢你把这事说清楚。"
+                "必须自然用到「戳到」「让我想起」「谢谢」中至少两个词。",
+    }[p]
+    return ("你在帮一个知乎用户把「一句大概意思」磨成一条能直接贴到原文下的评论。\n"
+            + "【文章】《" + title + "》\n【持有摘要（不是全文）】" + excerpt[:200] + "\n"
+            + "【用户自己的想法（原意不许改）】" + idea + "\n\n"
+            + voice + "\n"
+            + "硬要求：60~160 字；有信息增量；逐字引用摘要原句不超过 12 字（其余用自己的话说）；"
+            + "不吹彩虹屁；不抬杠；"
+            + "不骂人、不用任何侮辱词；不冒充作者熟人；只基于上面的摘要，不编文章里没有的内容。\n"
+            + "只输出评论正文一条，不要解释、不要引号包裹、不要前缀。")
+
+
+@app.post("/api/comment/polish")
+async def comment_polish(body: Dict):
+    """③磨评论：想法 → 一条像样的知乎评论（按人格声线，复制去贴，不代发）。"""
+    title = (body.get("title") or "").strip()
+    excerpt = (body.get("excerpt") or "").strip()
+    idea = (body.get("idea") or "").strip()
+    p = (body.get("persona") or SESSION.get("persona") or "先生").strip()
+    if p not in _CM_MODE:
+        p = "先生"
+    if len(idea) < 4:
+        return {"ok": False, "need": "idea",
+                "error": "先说个大概意思（至少 4 字）——我磨的是你的话，不是替你编。"}
+    if any(w in idea for w in _CM_INSULT):
+        return {"ok": False, "need": "neutral",
+                "error": "想骂人的话我不磨——换成一个具体的疑问，我帮你磨成追问。"}
+    if not excerpt:
+        return {"ok": False, "need": "excerpt",
+                "error": "只有标题《" + title[:40] + "》，没有摘要——不替你编正文。先读一层再来磨。"}
+    frag = _cm_frag(excerpt)
+    degraded = False
+    cand = ""
+    try:
+        text = await budget.call([{"role": "user", "content": _cm_prompt(p, title, excerpt, idea)}],
+                                 task="comment", requested=body.get("backend", "auto"),
+                                 max_tokens=420)
+        cand = (text or "").strip().strip("「」\"'")
+        # 校验：长度区间 + 声线特征词 + 无侮辱词 + 不整段照抄摘要
+        if not (60 <= len(cand) <= 160):
+            raise ValueError("len out of range")
+        if not any(w in cand for w in _CM_WORDS[p]):
+            raise ValueError("voice words missing")
+        if any(w in cand for w in _CM_INSULT):
+            raise ValueError("insult")
+        if _cm_lcs(cand, excerpt) > _cm_quote_cap(excerpt):
+            raise ValueError("copies excerpt")
+    except Exception:
+        degraded = True
+        cand = _cm_fit(p, frag, idea)
+    return {"ok": True, "persona": p,
+            "persona_name": _STANCE_PERSONA_NAME.get(p, p),
+            "mode": _CM_MODE[p], "tone": _CM_TONE[p],
+            "candidates": [cand], "char_count": len(cand),
+            "degraded": degraded, "title": title, "based_on": "excerpt",
+            "note": "复制去原文下贴——产品没有代发权限，发不发由你。"}
+
+
+# ④观点场盘点：三人格「读法提示」（零模型纯文案，验收口径 §5.7 特征词）
+_DP_READING = {
+    "先生": "这些立场吵的不是结论，是各自默认的前提。你看哪两条，其实同源？",
+    "同伴": "别急着站队。哪条依据你能当场复述，哪条只是说得响？",
+    "恋人": "哪一条戳到的人最多，可能不是因为它对，是因为它说中了大家的怕。你在怕哪个？",
+}
+
+
+def _dp_relevant(title, items):
+    """搜索兜底结果的相关性闸：搜索引擎对任何词都肯返回点什么，
+    但把毫不相干的热门内容标成「关于该话题的讨论」也是装。
+    标题的 CJK 二元组/英文词至少命中一个才收；全不命中 → 诚实空态。"""
+    import re as _re
+    grams = set()
+    for seg in _re.findall(r"[\u4e00-\u9fff]+", title or ""):
+        if len(seg) <= 2:
+            grams.add(seg)
+        for i in range(len(seg) - 1):
+            grams.add(seg[i:i + 2])
+    for w in _re.findall(r"[A-Za-z0-9]{3,}", title or ""):
+        grams.add(w.lower())
+    if not grams:
+        return items
+    out = []
+    for it in items:
+        blob = ((it.get("title") or "") + " " + (it.get("summary") or "")).lower()
+        if any(g.lower() in blob for g in grams):
+            out.append(it)
+    return out
+
+
+def _dp_direct(items):
+    """聚类失败时的诚实直陈：每条摘要自立一个视角，标签取自真实文本。
+
+    不编「有人支持/有人反对」——没聚类就说没聚类，引文逐字来自摘要。
+    """
+    stances = []
+    for it in items[:3]:
+        head = (it.get("title") or it.get("summary") or "").strip()
+        stances.append({
+            "label": head[:14] + ("…" if len(head) > 14 else ""),
+            "people_say": "一条摘要直陈（未聚类，观点以引文为准）",
+            "quotes": [{"text": (it.get("summary") or "")[:100],
+                        "source": it.get("url") or ""}],
+        })
+    return stances
+
+
+async def _dp_cluster(title, items):
+    """模型聚类立场：只让它分组+起名，引文一律程序化取真实摘要（不编引文）。"""
+    import json as _j, re as _re
+    listing = chr(10).join(
+        "[" + str(i) + "] " + (it.get("title") or "")[:50] + "：" + (it.get("summary") or "")[:120]
+        for i, it in enumerate(items[:8]))
+    prompt = ("话题：《" + title + "》。下面是编号的真实摘要列表：" + chr(10) + listing + chr(10)
+              + "请把它们聚成 2~3 个立场组。只输出 JSON："
+              + "{\"stances\":[{\"label\":\"立场名(8~16字)\",\"people_say\":\"一些人认为…另一些人认为…(≤50字)\",\"items\":[编号]}]}"
+              + chr(10) + "要求：每组至少 1 条编号；编号必须来自上面列表；立场名概括该组观点，不署假名。")
+    try:
+        text = await budget.call([{"role": "user", "content": prompt}],
+                                 task="discuss", max_tokens=700)
+        m = _re.search(r"\{.*\}", text or "", _re.S)
+        d = _j.loads(m.group(0)) if m else {}
+        out = []
+        for s in (d.get("stances") or [])[:3]:
+            idxs = [int(i) for i in (s.get("items") or [])
+                    if isinstance(i, (int, float)) and 0 <= int(i) < min(8, len(items))]
+            if not idxs:
+                continue
+            label = str(s.get("label") or "").strip()[:24]
+            if not label:
+                continue
+            quotes = [{"text": (items[i].get("summary") or "")[:100],
+                       "source": items[i].get("url") or ""} for i in idxs[:2]]
+            out.append({"label": label,
+                        "people_say": str(s.get("people_say") or "").strip()[:80] or "一些人这样看",
+                        "quotes": quotes})
+        if len(out) >= 2:
+            return out
+    except Exception:
+        pass
+    return _dp_direct(items)
+
+
+@app.post("/api/discuss/panel")
+async def discuss_panel(body: Dict):
+    """④观点场盘点：三档诚实降级（question_answers → search → empty）。
+
+    搜索档 honest_note 绝不出现「评论区」三字（验收口径 §5.7 硬断言）；
+    三档都不把搜索讨论冒充成「该文章评论区」。结果缓存 10 分钟防额度。
+    """
+    title = (body.get("title") or "").strip()
+    if not title:
+        return {"ok": False, "error": "缺少标题"}
+    url = (body.get("url") or "").strip()
+    p = (body.get("persona") or SESSION.get("persona") or "先生").strip()
+    if p not in _DP_READING:
+        p = "先生"
+    cache_key = "dp:" + title + "|" + url
+    hit = _CACHE.get(cache_key)
+    ttl = 600 if (hit and hit[1].get("data_mode") != "empty") else 60
+    if hit and _time.time() - hit[0] < ttl:
+        data = hit[1]
+    else:
+        data = None
+        import zhihu_cli as _zc
+        # A档：问题型 URL → 该问题下回答摘要（最真，可溯源）
+        if "/question/" in url:
+            try:
+                r = await asyncio.to_thread(_zc.question_answers, url, 10)
+            except Exception:
+                r = {"ok": False}
+            items = (r.get("items") or []) if r.get("ok") else []
+            if len(items) >= 2:
+                stances = await _dp_cluster(title, items)
+                data = {"data_mode": "question_answers",
+                        "honest_note": "来自该问题下 " + str(len(items)) + " 条回答摘要 · 可溯源（回答摘要不是评论）",
+                        "stances": stances,
+                        "sources": [{"title": (it.get("title") or "")[:80],
+                                     "url": it.get("url") or "",
+                                     "snippet": (it.get("summary") or "")[:150]} for it in items[:6]]}
+        # B档：知乎可溯源搜索（失败再落全网搜索）——绝不标成「该文章评论区」
+        if data is None:
+            try:
+                r = await asyncio.to_thread(_zc.search_zhihu, title + " 观点 争议", 8)
+            except Exception:
+                r = {"ok": False}
+            items = _dp_relevant(title, (r.get("items") or []) if r.get("ok") else [])
+            src_label = "知乎搜索摘要"
+            if len(items) < 2:
+                try:
+                    from models import web_search
+                    ws = await web_search("知乎 " + title + " 观点 争议", 8)
+                    items = _dp_relevant(title, [
+                        {"title": w.get("title") or "", "url": w.get("url") or "",
+                         "summary": w.get("snippet") or ""} for w in ws
+                        if (w.get("title") or w.get("snippet")) and w.get("url")])
+                    src_label = "全网搜索摘要"
+                except Exception:
+                    pass
+            if len(items) >= 2:
+                stances = await _dp_cluster(title, items)
+                data = {"data_mode": "search",
+                        "honest_note": "基于全网关于该话题的可溯源讨论（" + src_label + "）· 非本文评论，来源见各条引文",
+                        "stances": stances,
+                        "sources": [{"title": (it.get("title") or "")[:80],
+                                     "url": it.get("url") or "",
+                                     "snippet": (it.get("summary") or "")[:150]} for it in items[:6]]}
+        # C档：诚实空态——不崩、不装
+        if data is None:
+            data = {"data_mode": "empty",
+                    "honest_note": "这篇的公开讨论暂时盘不出来——不是你没数据，是我们不装。",
+                    "stances": [], "sources": []}
+        _CACHE[cache_key] = (_time.time(), data)
+    return {"ok": True, "title": title, **data,
+            "persona": p, "persona_name": _STANCE_PERSONA_NAME.get(p, p),
+            "reading_tip": _DP_READING[p], "reading_tips": dict(_DP_READING)}
+
+
 @app.post("/api/persona")
 async def set_persona(body: Dict):
     p = body.get("persona", "先生")

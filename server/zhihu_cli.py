@@ -173,3 +173,71 @@ def favlists(limit: int = 20) -> Dict[str, Any]:
 def quota() -> Dict[str, Any]:
     r = _run(["quota"], timeout=40)
     return r
+
+
+# ── play5 Sprint1：观点场盘点的两个只读数据源 ─────────────────────────
+# 红线（play5_plan §1.2）：CLI 没有任何发布命令；第三方收藏的评论区拿不到。
+# 这里只封装「问题下回答摘要」与「知乎搜索摘要」，诚实失败返回（沿用 _run
+# 的「CLI 退 0 不代表成功」修正），绝不把搜索摘要冒充成「该文章评论区」。
+
+def question_answers(question_url: str, limit: int = 10) -> Dict[str, Any]:
+    """一个知乎问题下的回答列表摘要（CLI: question answers --question-url）。
+
+    Summary 是服务端摘要/截取文本，不是回答全文、更不是评论。
+    入参可以是 question/xxx 或 question/xxx/answer/yyy，统一剥到问题层。
+    """
+    u = (question_url or "").strip()
+    if "/question/" not in u:
+        return {"ok": False, "error": "不是知乎问题型 URL，走不了回答摘要"}
+    qurl = u.split("/answer/")[0].split("?")[0].rstrip("/")
+    lim = max(1, min(50, int(limit or 10)))
+    r = _run(["question", "answers", "--question-url", qurl,
+              "--limit", str(lim)], timeout=40)
+    if not r["ok"]:
+        return {"ok": False, "error": r["error"], "code": r.get("code")}
+    items = _items_of(r["data"])
+    clean = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        url = (it.get("Url") or it.get("url") or "").strip()
+        summary = (it.get("Summary") or it.get("summary")
+                   or it.get("ContentText") or "").strip()
+        if not url or not summary:
+            continue
+        clean.append({"url": url, "summary": summary[:300],
+                      "author": (it.get("AuthorName") or "").strip()})
+    return {"ok": True, "count": len(clean), "items": clean,
+            "question_url": qurl,
+            "note": "回答摘要来自服务端 Summary，不代表回答全文，不是评论"}
+
+
+def search_zhihu(query: str, limit: int = 8) -> Dict[str, Any]:
+    """知乎社区可溯源搜索（CLI: search zhihu --query --count）。
+
+    返回标题 + 摘要 + 原文链接。摘要是服务端截取文本，不是全文。
+    """
+    q = (query or "").strip()
+    if not q:
+        return {"ok": False, "error": "缺少搜索词"}
+    lim = max(1, min(10, int(limit or 8)))
+    r = _run(["search", "zhihu", "--query", q, "--count", str(lim)], timeout=40)
+    if not r["ok"]:
+        return {"ok": False, "error": r["error"], "code": r.get("code")}
+    items = _items_of(r["data"])
+    clean = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        title = (it.get("Title") or it.get("title") or "").strip()
+        url = (it.get("Url") or it.get("url") or "").strip()
+        summary = (it.get("ContentText") or it.get("Summary")
+                   or it.get("Excerpt") or "").strip()
+        if not title or not url:
+            continue
+        clean.append({"title": title[:120], "url": url,
+                      "summary": summary[:300],
+                      "author": (it.get("AuthorName") or "").strip(),
+                      "ctype": (it.get("ContentType") or "").strip()})
+    return {"ok": True, "count": len(clean), "items": clean,
+            "note": "搜索摘要是服务端截取文本，不是全文，更不是本文评论"}

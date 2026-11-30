@@ -356,6 +356,54 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .lv-info{flex:1;min-width:0}
 .lv-info .t{font-size:13px;font-weight:650}
 .lv-info .d{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.5}
+/* ── play5 §6：侧栏三区（01 此刻 / 02 认知资产 / 03 进阶工具）── */
+.side{gap:16px}
+.zone-h{display:flex;align-items:baseline;gap:6px}
+.zone-n{font-size:10px;font-weight:700;color:var(--faint);letter-spacing:1px;
+  font-variant-numeric:tabular-nums;opacity:.85}
+/* 01 此刻：最小高度，等级环缩小、副标题收进 tooltip */
+.side-now .level-card{padding:10px 12px;gap:11px}
+.side-now .lv-ring{width:52px;height:52px}
+.side-now .lv-ring .num b{font-size:14px}
+.side-now .lv-info .d{display:none}
+.now-row{display:flex;align-items:center;gap:8px;margin-top:8px;min-width:0}
+.now-art{flex:1;min-width:0;font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:5px}
+.now-art i{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-due{flex-shrink:0;border:1px solid color-mix(in srgb,var(--amber) 55%,transparent);
+  background:color-mix(in srgb,var(--amber) 12%,transparent);color:var(--amber);
+  border-radius:999px;font-size:11px;padding:3px 9px;cursor:pointer;font-family:inherit}
+.now-due b{font-size:12px}
+/* 02 认知资产：视觉重心，区标题下左色条 + 星图 hero 琥珀描边 */
+.side-assets{border-left:2px solid var(--p1);padding-left:12px}
+.asset-hero{width:100%;margin-bottom:8px;border-color:color-mix(in srgb,var(--amber) 55%,transparent);
+  color:var(--amber);font-weight:650}
+.asset-hero:hover{border-color:var(--amber);color:var(--amber);
+  background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.side button.imm-entry.imm-slim{min-height:0;padding:9px 12px;margin-bottom:10px;
+  flex-direction:row;align-items:center;gap:8px}
+.imm-slim .imm-entry-t{font-size:12.5px}
+.imm-slim .imm-entry-d{display:none}
+.imm-slim .imm-entry-go{margin-top:0;margin-left:auto;flex-shrink:0}
+.asset-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.asset-tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;
+  color:var(--dim);font-size:12px;font-family:inherit;padding:7px 0;cursor:pointer;
+  letter-spacing:1px;margin-bottom:-1px}
+.asset-tab:hover{color:var(--text)}
+.asset-tab.on{color:var(--p1);border-bottom-color:var(--p1);font-weight:650}
+.asset-tab.on::before{content:"▸ "}
+.asset-pane{display:none}
+.asset-pane.on{display:block}
+.asset-sub{font-size:10px;color:var(--faint);letter-spacing:2px;margin:12px 0 6px}
+.asset-ladder{margin-top:14px}
+/* 03 进阶工具：虚线折叠按钮（复用 .ct-more 的虚线语言） */
+.tools-t{display:block;width:100%;padding:9px 10px;background:none;cursor:pointer;
+  border:1px dashed var(--line-strong);border-radius:10px;color:var(--dim);
+  font-size:12px;font-family:inherit;text-align:left;transition:all .2s}
+.tools-t:hover{border-color:var(--p1);color:var(--p1)}
+.tools-dot{display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--amber);margin-left:6px;vertical-align:1px}
+.tools-body{margin-top:10px;display:flex;flex-direction:column;gap:14px}
+.tools-cap{font-size:10px;color:var(--faint);letter-spacing:2px;margin-bottom:6px}
 /* 技能卡列表 */
 .skillcard{position:relative;padding:16px 16px 12px;border-radius:var(--r-md);background:linear-gradient(160deg,color-mix(in srgb,var(--p1) 8%,transparent),var(--panel));border:1px solid var(--line);transition:all .3s}
 .skillcard:hover{transform:translateY(-2px)}
@@ -382,13 +430,13 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 抽卡 overlay */
 
 /* 侧栏入口：像一个可点开的"影片封面" */
-.side > button.imm-entry{position:relative;overflow:hidden;flex-shrink:0;min-height:74px;display:flex;flex-direction:column;gap:4px;color:var(--text);
+.side button.imm-entry{position:relative;overflow:hidden;flex-shrink:0;min-height:74px;display:flex;flex-direction:column;gap:4px;color:var(--text);
   width:100%;text-align:left;padding:10px 2px 10px 12px;border-radius:0;cursor:pointer;
   font-family:inherit;border:none;border-bottom:1px solid var(--line);
   border-left:2px solid color-mix(in srgb,var(--p1) 55%,transparent);
   background:transparent;
   transition:background .2s,border-left-color .2s}
-.side > button.imm-entry:hover{transform:translateY(-2px);
+.side button.imm-entry:hover{transform:translateY(-2px);
   box-shadow:0 8px 24px color-mix(in srgb,var(--p1) 16%,transparent)}
 /* ★ 2026-11-29 去掉：这个模糊光斑在米色底上渲染成一块白色污渍（截图实测），
    而且它正是「AI 味」的典型指征 —— 发光装饰不承载任何信息。
@@ -938,6 +986,96 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
 .vd-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
 @media(max-width:720px){.vd-grid{grid-template-columns:1fr}}
+/* play5③：磨评论入口 + 弹层（三条声线并排，复制去贴，不代发） */
+.qp-challenge.qp-comment{border-color:var(--green);color:var(--green);
+  background:color-mix(in srgb,var(--green) 8%,transparent)}
+.qp-challenge.qp-comment:hover{background:color-mix(in srgb,var(--green) 16%,transparent)}
+.cm-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cm-overlay.show{display:flex}
+.cm-box{width:min(880px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px;
+  box-shadow:0 16px 50px rgba(0,0,0,.3)}
+.cm-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.cm-h b{font-size:14px;color:var(--text)}
+.cm-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.cm-src{font-size:11.5px;color:var(--dim);line-height:1.6;padding:8px 10px;margin-bottom:8px;
+  border-left:2px solid var(--line-strong);background:var(--panel-strong);border-radius:0 8px 8px 0}
+.cm-src.cm-none{border-left-color:var(--amber);color:var(--amber)}
+.cm-seed{font-size:11.5px;color:var(--p1);margin-bottom:8px}
+.cm-box textarea{width:100%;box-sizing:border-box;background:var(--panel-strong);
+  border:1px solid var(--line-strong);border-radius:10px;color:var(--text);
+  font-size:12.5px;line-height:1.6;padding:9px 12px;font-family:inherit;outline:none;resize:vertical}
+.cm-box textarea:focus{border-color:var(--p1)}
+.cm-box textarea[disabled]{opacity:.5}
+.cm-acts{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cm-st{flex:1;font-size:11.5px;color:var(--faint);line-height:1.5}
+.cm-go{border:1px solid var(--green);background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);
+  border-radius:999px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.cm-go[disabled]{opacity:.5;cursor:default}
+.cm-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.cm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.cm-grid:empty{display:none}
+.cm-cell{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;
+  border:1px solid var(--line-strong);border-top:3px solid var(--cmc,var(--p1));
+  background:var(--panel-strong)}
+.cm-name{font-size:12.5px;font-weight:700;color:var(--cmc,var(--p1));display:flex;align-items:baseline;gap:6px}
+.cm-name i{font-style:normal;font-size:10px;font-weight:400;color:var(--faint)}
+.cm-text{flex:1;font-size:12.5px;line-height:1.7;color:var(--text)}
+.cm-text.cm-err{color:var(--amber);font-size:11.5px}
+.cm-cell-acts{display:flex;align-items:center;gap:8px}
+.cm-copy{border:1px solid var(--cmc,var(--p1));background:transparent;color:var(--cmc,var(--p1));
+  border-radius:999px;padding:7px 14px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px}
+.cm-copy:hover{background:color-mix(in srgb,var(--cmc,var(--p1)) 15%,transparent)}
+.cm-cst{font-size:10.5px;color:var(--green)}
+.cm-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
+.cm-link{color:var(--p1)}
+@media(max-width:720px){.cm-grid{grid-template-columns:1fr}}
+/* play5④：观点场盘点入口 + 弹层（三档来源标签 + 立场卡 + 三人格读法） */
+.qp-challenge.qp-discuss{border-color:var(--p2);color:var(--p2);
+  background:color-mix(in srgb,var(--p2) 8%,transparent)}
+.qp-challenge.qp-discuss:hover{background:color-mix(in srgb,var(--p2) 16%,transparent)}
+.dp-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.dp-overlay.show{display:flex}
+.dp-box{width:min(880px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px;
+  box-shadow:0 16px 50px rgba(0,0,0,.3)}
+.dp-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.dp-h b{font-size:14px;color:var(--text)}
+.dp-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.dp-load{font-size:12px;color:var(--dim);padding:18px 2px;line-height:1.6}
+.dp-tag{font-size:11.5px;line-height:1.6;padding:8px 10px;border-radius:8px;margin-bottom:10px;
+  border:1px solid var(--line-strong);color:var(--dim);background:var(--panel-strong)}
+.dp-tag-question_answers{border-color:color-mix(in srgb,var(--green) 50%,transparent);color:var(--green)}
+.dp-tag-search{border-color:color-mix(in srgb,var(--p2) 50%,transparent);color:var(--p2)}
+.dp-tag-empty{border-color:color-mix(in srgb,var(--amber) 50%,transparent);color:var(--amber)}
+.dp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.dp-stance{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:12px;
+  border:1px solid var(--line-strong);background:var(--panel-strong)}
+.dp-label{font-size:13px;font-weight:700;color:var(--text)}
+.dp-people{font-size:11.5px;color:var(--dim);line-height:1.6}
+.dp-quote{font-size:11.5px;color:var(--text);line-height:1.65;padding:7px 9px;
+  border-left:2px solid var(--p1);background:color-mix(in srgb,var(--p1) 5%,transparent);border-radius:0 8px 8px 0}
+.dp-quote a{color:var(--p1);font-size:10.5px;margin-left:6px;white-space:nowrap}
+.dp-cm{margin-top:auto;border:1px dashed var(--green);background:transparent;color:var(--green);
+  border-radius:999px;padding:7px 10px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px}
+.dp-cm:hover{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.dp-empty{font-size:12px;color:var(--dim);padding:14px 2px;line-height:1.7}
+.dp-read{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:12px;padding:10px 12px;
+  border-radius:10px;border:1px solid var(--line-strong);background:var(--panel-strong)}
+.dp-read-name{font-size:11px;font-weight:700;color:var(--p1);flex-shrink:0}
+.dp-read-tip{flex:1;min-width:200px;font-size:12px;color:var(--text);line-height:1.65}
+.dp-read-sw{display:flex;gap:4px}
+.dp-rp{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:4px 10px;font-size:10.5px;cursor:pointer;font-family:inherit}
+.dp-rp.on{border-color:var(--p1);color:var(--p1)}
+.dp-acts{display:flex;align-items:center;gap:10px;margin-top:12px}
+.dp-close{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.dp-foot{font-size:10.5px;color:var(--faint)}
+@media(max-width:720px){.dp-grid{grid-template-columns:1fr}}
 /* 玩法③：立场对撞（热榜速览层入口 + 选边/攻防/收束弹层 + 立场地图「你站这里」） */
 .qp-challenge.qp-stance{border-color:var(--p2);color:var(--p2);
   background:color-mix(in srgb,var(--p2) 9%,transparent)}
@@ -2388,12 +2526,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
   </div>
 
-  <!-- 侧栏 -->
+  <!-- 侧栏（play5 §6：三区分层 01 此刻 / 02 认知资产 / 03 进阶工具） -->
   <div class="side">
-    <div class="side-sec">
-      <div class="level-card">
+    <!-- 01 此刻：我在哪（等级环缩小 + 当前文章 + 到期复习红点） -->
+    <div class="side-sec side-now" id="secNow">
+      <h3 class="zone-h"><span class="zone-n">01</span> 此刻</h3>
+      <div class="level-card" id="levelCard" title="再点亮经验，解锁「请先生讲一篇新文」">
         <div class="lv-ring">
-          <svg width="66" height="66">
+          <svg width="52" height="52" viewBox="0 0 66 66">
             <defs><linearGradient id="lvGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c8cff"/><stop offset="100%" stop-color="#4ade80"/></linearGradient></defs>
             <circle cx="33" cy="33" r="28" stroke="var(--panel-strong)" stroke-width="5" fill="none"/>
             <circle id="lvArc" cx="33" cy="33" r="28" stroke="#7c8cff" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="44" style="transition:stroke-dashoffset 1s cubic-bezier(.2,0,0,1);filter:drop-shadow(0 0 4px rgba(124,140,255,.5))"/>
@@ -2405,88 +2545,103 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
           <div class="d" id="lvDesc">再点亮 <b style="color:var(--amber)" id="xpRemain">40</b> 经验，解锁「请先生讲一篇新文」</div>
         </div>
       </div>
-    </div>
-    <button class="imm-entry" id="btnImmersion">
-      <span class="imm-entry-glow"></span>
-      <span class="imm-entry-t">沉浸式回顾</span>
-      <span class="imm-entry-d">8 屏，刷完你自己的认知剖面</span>
-      <span class="imm-entry-go">开始 ↓</span>
-    </button>
-    <div class="side-sec" id="secLadder" style="display:none">
-      <h3>认知阶梯<span class="sec-sub">一篇收藏，你能挖到第几层</span></h3>
-      <div id="ladderPanel"></div>
-      <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
-    </div>
-    <div class="side-sec">
-      <h3>洞察链<span class="sec-sub">你以为不相干的两篇，其实是同一件事</span></h3>
-      <div class="insight-entry">
-        <button class="mm-btn" id="btnChain">
-          <span class="mm-ico">⟡</span>
-          <span><b>两件事其实是同一件</b><i>在你学过的文章里找结构</i></span>
-        </button>
-        <button class="mm-btn" id="btnGaps">
-          <span class="mm-ico">◈</span>
-          <span><b>你以为懂了的盲区</b><i>不是没学过，是缺一块</i></span>
-        </button>
-        <button class="mm-btn" id="btnGrowth">
-          <span class="mm-ico">↗</span>
-          <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
-        </button>
-        <button class="mm-btn" id="btnBadges">
-          <span class="mm-ico">✦</span>
-          <span><b>认知徽章</b><i id="badgeHint">奖励的是思维方式，不是打卡</i></span>
-        </button>
+      <div class="now-row">
+        <span class="now-art" title="当前在读的篇目">📖 <i id="nowArtName">还没读文章</i></span>
+        <button class="now-due" id="nowDue" style="display:none" title="记忆曲线里有到期项——点去温故">🔔 <b id="nowDueN">0</b></button>
       </div>
     </div>
-    <div class="side-sec">
-      <h3>升级礼物<span class="sec-sub">升一级，换一件能立刻用的工具</span></h3>
-      <div class="gift-wrap" id="giftWrap"></div>
-      <button class="mm-btn gift-open" id="btnGifts">
-        <span class="mm-ico">✦</span>
-        <span><b>你收到的思维工具</b><i id="giftHint">升级不只有权限，还有能立刻用的东西</i></span>
-      </button>
-    </div>
-    <div class="side-sec">
-      <h3>技能树<span class="sec-sub">读懂一篇，就长出一根枝</span></h3>
-      <div class="tree-wrap" id="treeWrap"></div>
-      <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
-    </div>
-    <div class="side-sec">
-      <h3>知识图谱</h3>
-      <button class="km-exp-btn" id="btnStarMap" style="width:100%;margin-bottom:8px"
+    <!-- 02 认知资产：我攒了什么（星图 hero + 沉浸横幅 + 技能树/技能卡/记忆曲线 tabs） -->
+    <div class="side-sec side-assets" id="secAssets">
+      <h3 class="zone-h"><span class="zone-n">02</span> 认知资产</h3>
+      <button class="km-exp-btn asset-hero" id="btnStarMap"
         title="打开全屏可交互认知星图">✧ 打开认知星图（可交互）</button>
-      <div style="display:flex;gap:6px;margin-bottom:8px">
-        <button class="km-exp-btn" id="btnCard" style="flex:1;min-width:0"
-          title="把你的认知状态生成一张可分享的名片">◈ 认知名片</button>
-        <button class="km-exp-btn" id="btnArch" style="flex:1;min-width:0"
-          title="把你的知乎收藏夹铺成时间长河">⌛ 收藏夹考古</button>
+      <button class="imm-entry imm-slim" id="btnImmersion" title="8 屏，刷完你自己的认知剖面">
+        <span class="imm-entry-glow"></span>
+        <span class="imm-entry-t">沉浸式回顾</span>
+        <span class="imm-entry-d">8 屏，刷完你自己的认知剖面</span>
+        <span class="imm-entry-go">开始 ↓</span>
+      </button>
+      <div class="asset-tabs" id="assetTabs">
+        <button class="asset-tab on" data-t="tree" title="读懂一篇，就长出一根枝">技能树</button>
+        <button class="asset-tab" data-t="cards" title="完成验证后点亮的技能卡">技能卡</button>
+        <button class="asset-tab" data-t="mem" title="你快要忘的，会自己回来找你">记忆曲线</button>
       </div>
-      <div class="mm-entry" id="mmEntry">
-        <button class="mm-btn" id="mmBtnArticle">
-          <span class="mm-ico">🧠</span>
-          <span><b>当前文章导图</b><i id="mmArtName">还没读文章</i></span>
-        </button>
-        <button class="mm-btn" id="mmBtnTopic">
-          <span class="mm-ico">⚖️</span>
-          <span><b>热榜立场地图</b><i>把争议拆成 N 个立场</i></span>
-        </button>
-        <button class="mm-btn" id="mmBtnMap">
-          <span class="mm-ico">🗺️</span>
-          <span><b>我的知识地图</b><i id="kmCount">还没点亮技能</i></span>
-        </button>
+      <div class="asset-pane on" id="apTree">
+        <div class="tree-wrap" id="treeWrap"></div>
+        <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
+      </div>
+      <div class="asset-pane" id="apCards">
+        <div id="cards"><div class="empty-hint">完成验证后，<br>点亮你的第一张技能卡</div></div>
+      </div>
+      <div class="asset-pane" id="apMem">
+        <div id="memPanel"><div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div></div>
+        <div class="asset-sub">轨迹</div>
+        <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
+      </div>
+      <div class="asset-ladder" id="secLadder" style="display:none">
+        <h3 title="一篇收藏，你能挖到第几层">认知阶梯</h3>
+        <div id="ladderPanel"></div>
+        <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
       </div>
     </div>
-    <div class="side-sec">
-      <h3>学习轨迹</h3>
-      <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
-    </div>
-    <div class="side-sec">
-      <h3>记忆曲线<span class="sec-sub">你快要忘的，会自己回来找你</span></h3>
-      <div id="memPanel"><div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div></div>
-    </div>
-    <div class="side-sec">
-      <h3>技能卡</h3>
-      <div id="cards"><div class="empty-hint">完成验证后，<br>点亮你的第一张技能卡</div></div>
+    <!-- 03 进阶工具：还能玩什么（默认折叠，虚线暗示「还有更多」） -->
+    <div class="side-sec side-tools" id="secTools">
+      <h3 class="zone-h"><span class="zone-n">03</span> 进阶工具</h3>
+      <button class="tools-t" id="toolsToggle" type="button">＋ 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）<span class="tools-dot" id="toolsDot" style="display:none"></span></button>
+      <div class="tools-body" id="toolsBody" style="display:none">
+        <div class="tools-grp">
+          <div class="tools-cap" title="你以为不相干的两篇，其实是同一件事">洞察链</div>
+          <div class="insight-entry">
+            <button class="mm-btn" id="btnChain">
+              <span class="mm-ico">⟡</span>
+              <span><b>两件事其实是同一件</b><i>在你学过的文章里找结构</i></span>
+            </button>
+            <button class="mm-btn" id="btnGaps">
+              <span class="mm-ico">◈</span>
+              <span><b>你以为懂了的盲区</b><i>不是没学过，是缺一块</i></span>
+            </button>
+            <button class="mm-btn" id="btnGrowth">
+              <span class="mm-ico">↗</span>
+              <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
+            </button>
+            <button class="mm-btn" id="btnBadges">
+              <span class="mm-ico">✦</span>
+              <span><b>认知徽章</b><i id="badgeHint">奖励的是思维方式，不是打卡</i></span>
+            </button>
+          </div>
+        </div>
+        <div class="tools-grp">
+          <div class="tools-cap" title="升一级，换一件能立刻用的工具">升级礼物</div>
+          <div class="gift-wrap" id="giftWrap"></div>
+          <button class="mm-btn gift-open" id="btnGifts">
+            <span class="mm-ico">✦</span>
+            <span><b>你收到的思维工具</b><i id="giftHint">升级不只有权限，还有能立刻用的东西</i></span>
+          </button>
+        </div>
+        <div class="tools-grp">
+          <div class="tools-cap">带走 / 回溯</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <button class="km-exp-btn" id="btnCard" style="flex:1;min-width:0"
+              title="把你的认知状态生成一张可分享的名片">◈ 认知名片</button>
+            <button class="km-exp-btn" id="btnArch" style="flex:1;min-width:0"
+              title="把你的知乎收藏夹铺成时间长河">⌛ 收藏夹考古</button>
+          </div>
+          <div class="mm-entry" id="mmEntry">
+            <button class="mm-btn" id="mmBtnArticle">
+              <span class="mm-ico">🧠</span>
+              <span><b>当前文章导图</b><i id="mmArtName">还没读文章</i></span>
+            </button>
+            <button class="mm-btn" id="mmBtnTopic">
+              <span class="mm-ico">⚖️</span>
+              <span><b>热榜立场地图</b><i>把争议拆成 N 个立场</i></span>
+            </button>
+            <button class="mm-btn" id="mmBtnMap">
+              <span class="mm-ico">🗺️</span>
+              <span><b>我的知识地图</b><i id="kmCount">还没点亮技能</i></span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3310,12 +3465,18 @@ function renderLvDesc(remain){
     var _g = document.getElementById('lvGo');
     if (_g) _g.onclick = function () {
       try { showGifts(); } catch (e) {
-        var sec = [...document.querySelectorAll('.side-sec')]
-          .find(function (x) { return x.innerText.indexOf('升级礼物') >= 0; });
-        if (sec) sec.scrollIntoView({ block: 'center' });
+        // play5：升级礼物收进 03 工具折叠 → 先展开再滚过去
+        try{ sideOpenTools(true); }catch(e2){}
+        var gw = document.getElementById('giftWrap');
+        if (gw) gw.scrollIntoView({ block: 'center' });
       }
     };
   }
+  // play5：副标题在 01 区收进 tooltip（lvDesc 保留在 DOM，旧逻辑照常写它）
+  try{
+    var lc = document.getElementById('levelCard');
+    if(lc) lc.title = (d.textContent || '').trim();
+  }catch(e){}
 }
 function updateXP(gain){
   if(gain>0){
@@ -3328,6 +3489,7 @@ function updateXP(gain){
     const tierEl2=document.getElementById('lvlTier');
     if(tierEl2) tierEl2.textContent=level;
     $('#xpRemain').textContent=Math.max(0,160-xp);
+    try{ renderLvDesc(Math.max(0,160-xp)); }catch(e){}
     saveState();
     if(leveled){
       // ★ 升级奖励只说真的给了的东西。
@@ -4205,12 +4367,14 @@ async function renderMemory(){
   if(!st || typeof st !== 'object') st = {};
   if(!st.total || typeof st.total !== 'number'){
     holder.innerHTML = '<div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div>';
+    try{ nowDueSync(0); }catch(e){}
     return;
   }
 
   const dist = (st.distribution && typeof st.distribution === 'object') ? st.distribution : {};
   if(typeof st.avg_retrievability !== 'number') st.avg_retrievability = 0;
   if(typeof st.due !== 'number') st.due = 0;
+  try{ nowDueSync(st.due); }catch(e){}  // play5：到期红点提权到 01 此刻区
   const bars = [
     ['fresh','记得很牢','#34d399'],
     ['ok','还记着','#5b8cff'],
@@ -5740,6 +5904,11 @@ function renderGiftMini() {
       ? `已收 ${GIFTS.count}/${GIFTS.total} · 再升 ${GIFTS.next.levels_away} 级有下一份`
       : `全部 ${GIFTS.total} 份都收到了`;
   }
+  // play5：礼物收进 03 折叠区 → 「有新礼物」红点留在折叠按钮上，不丢提示
+  try {
+    const dot = document.getElementById('toolsDot');
+    if (dot) dot.style.display = (GIFTS.unlocked || []).some(g => g.is_new) ? '' : 'none';
+  } catch (e) {}
 }
 
 async function showGifts() {
@@ -6777,6 +6946,12 @@ async function ctQuickPeek(item, kind){
     + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
     // ★ 玩法②：三师会审——同一段三种读法一屏并排，你裁决出你的学法（零模型）
     + '<button class="qp-challenge qp-verdict" id="qpVerdict">⚖️ 三师会审：同一段，三种读法并排看</button>'
+    // ★ play5③：磨评论——想法 → 三条声线候选，复制去原文下贴（不代发）
+    + (kind === 'fav'
+        ? '<button class="qp-challenge qp-comment" id="qpComment">✍️ 磨评论：说个大概意思，磨成一条像样评论</button>'
+        : '')
+    // ★ play5④：观点场盘点——回答摘要/可溯源搜索盘成 2-3 个立场（三档诚实降级）
+    + '<button class="qp-challenge qp-discuss" id="qpDiscuss">🧭 看大家怎么看：盘一盘公开讨论的立场</button>'
     // ★ 玩法③：立场对撞——热榜话题上选边、和反方过两招、把立场写回知乎（只在热榜出现）
     + (kind === 'hot'
         ? '<button class="qp-challenge qp-stance" id="qpStance">⚔️ 立场对撞：选一边，和反方过两招，写回知乎</button>'
@@ -6791,6 +6966,10 @@ async function ctQuickPeek(item, kind){
   if(tri) tri.onclick = (e)=>{ e.stopPropagation(); qpTripleStart(item, kind); };
   const vd = pop.querySelector('#qpVerdict');
   if(vd) vd.onclick = (e)=>{ e.stopPropagation(); qpVerdictOpen(item, kind); };
+  const cm = pop.querySelector('#qpComment');
+  if(cm) cm.onclick = (e)=>{ e.stopPropagation(); cmOpen(item, kind); };
+  const dp = pop.querySelector('#qpDiscuss');
+  if(dp) dp.onclick = (e)=>{ e.stopPropagation(); dpOpen(item, kind); };
   const so = pop.querySelector('#qpStance');
   if(so) so.onclick = (e)=>{ e.stopPropagation(); qpStanceOpen(item, kind); };
   const fill = (p, line)=>{
@@ -7031,6 +7210,179 @@ async function vdSubmit(item, raw){
     if(st) st.textContent = '没发出去（网络打了个盹）——理由还留着，再点一次';
     if(go) go.disabled = false;
   }finally{ _vdBusy = false; }
+}
+
+// ── play5③：磨评论（想法 → 三条声线候选 → 复制去原文下贴，不代发）─────────
+// 数据不新造：只基于收藏摘要 + 用户亲口写的想法（≥4 字）；无摘要诚实拒。
+// 三人格并行各磨一条（/api/comment/polish，同一端点不同 persona 声线），
+// 声线特征：先生=追问前提 / 阿修=自曝同类 / 月见=接住戳点。busy 守卫 + try 包裹。
+let _cmBusy = false;
+const CM_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+function cmOpen(item, kind, seed){
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('cmOverlay');
+  if(!ov){
+    ov = el('div','cm-overlay'); ov.id = 'cmOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  const hasEx = !!String(item.excerpt||'').trim();
+  const url = item.url || '';
+  ov.innerHTML = '<div class="cm-box">'
+    + '<div class="cm-h"><b>✍️ 磨评论</b><span>《'+esc(item.title||'')+'》· 说个大概意思，三条声线帮你磨</span></div>'
+    + (hasEx
+        ? '<div class="cm-src">持有摘要（不是全文）：'+esc(String(item.excerpt).slice(0,120))+'</div>'
+        : '<div class="cm-src cm-none">只有标题，没有摘要——不替你编正文。先读一层再来磨。</div>')
+    + (seed ? '<div class="cm-seed">回应立场：'+esc(seed)+'</div>' : '')
+    + '<textarea id="cmIdea" maxlength="120" rows="2" placeholder="你想回的大概意思（至少 4 字）——比如：这个说法在我身上不成立"'
+    + (hasEx ? '' : ' disabled') + '></textarea>'
+    + '<div class="cm-acts"><span class="cm-st" id="cmSt"></span>'
+    + '<button class="cm-go" id="cmGo" disabled>磨出三条声线</button>'
+    + '<button class="cm-cancel" id="cmCancel">关闭</button></div>'
+    + '<div class="cm-grid" id="cmGrid"></div>'
+    + '<div class="cm-note">复制去原文下贴 · 产品没有代发权限，发不发由你'
+    + (url ? ' · <a class="cm-link" href="'+esc(url)+'" target="_blank" rel="noopener">打开原文 ↗</a>' : '')
+    + '</div></div>';
+  ov.classList.add('show');
+  const ta = ov.querySelector('#cmIdea'), go = ov.querySelector('#cmGo');
+  if(hasEx){
+    ta.oninput = ()=>{ go.disabled = [...ta.value.trim()].length < 4; };
+    setTimeout(()=>{ try{ ta.focus(); }catch(e){} }, 60);
+  }
+  ov.querySelector('#cmCancel').onclick = ()=> ov.classList.remove('show');
+  go.onclick = ()=> cmPolish(item, ta.value);
+}
+async function cmPolish(item, raw){
+  const idea = String(raw||'').trim();
+  const st = document.getElementById('cmSt');
+  if(_cmBusy) return;
+  if([...idea].length < 4){ if(st) st.textContent = '至少 4 字——说个大概意思'; return; }
+  _cmBusy = true;
+  const go = document.getElementById('cmGo'); if(go) go.disabled = true;
+  if(st) st.textContent = '三个人格各自在磨…';
+  const grid = document.getElementById('cmGrid');
+  try{
+    const rs = await Promise.all(QP_PERSONAS.map(p=>
+      api('/api/comment/polish', {method:'POST',
+        body:{title:item.title||'', excerpt:item.excerpt||'', idea:idea, persona:p}}).catch(()=>null)));
+    if(grid){
+      grid.innerHTML = QP_PERSONAS.map((p,i)=>{
+        const r = rs[i];
+        const cand = r && r.ok && (r.candidates||[])[0];
+        return '<div class="cm-cell" style="--cmc:'+(QP_COLORS[p]||'#7c8cff')+'">'
+          + '<div class="cm-name">'+(CM_NAMES[p]||p)+'<i>'+esc(r && r.ok ? (r.tone||'') : '')+'</i></div>'
+          + (cand
+              ? '<div class="cm-text">'+esc(cand)+'</div>'
+                + '<div class="cm-cell-acts"><button class="cm-copy" data-i="'+i+'">复制</button><span class="cm-cst"></span></div>'
+              : '<div class="cm-text cm-err">'+esc((r && r.error) || '这条没磨出来——再试一次')+'</div>')
+          + '</div>';
+      }).join('');
+      grid.querySelectorAll('.cm-copy').forEach(b=>{
+        b.onclick = async ()=>{
+          const t = ((rs[+b.dataset.i]||{}).candidates||[])[0] || '';
+          const note = b.parentNode.querySelector('.cm-cst');
+          let done = false;
+          try{ if(navigator.clipboard && window.isSecureContext){
+                 await navigator.clipboard.writeText(t); done = true; } }catch(e){}
+          if(!done){
+            try{
+              const ta2 = document.createElement('textarea');
+              ta2.value = t; ta2.style.cssText = 'position:fixed;opacity:0';
+              document.body.appendChild(ta2); ta2.select();
+              done = document.execCommand('copy'); document.body.removeChild(ta2);
+            }catch(e){}
+          }
+          if(note) note.textContent = done ? '已复制 ✓ 去原文下贴' : '复制失败——长按文本手动复制';
+        };
+      });
+    }
+    if(st) st.textContent = rs.some(r=>r&&r.ok) ? '磨好了——挑一条复制去贴' : '没磨出来——看看上面的提示';
+    if(go) go.disabled = false;
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——想法还留着，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _cmBusy = false; }
+}
+
+// ── play5④：观点场盘点（三档诚实降级 + 可溯源立场卡 + 三人格读法提示）──────
+// 数据源：问题型收藏 → 该问题下回答摘要；否则 → 可溯源搜索；都拿不到 → 诚实空态。
+// 来源标签（honest_note）由后端据实返回，前端原样渲染——绝不把搜索讨论标成评论。
+// 读法提示零模型（reading_tips 随盘点一次返回，切人格不重拉数据）。
+let _dpBusy = false;
+const DP_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+async function dpOpen(item, kind){
+  if(_dpBusy) return;
+  _dpBusy = true;
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('dpOverlay');
+  if(!ov){
+    ov = el('div','dp-overlay'); ov.id = 'dpOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  ov.innerHTML = '<div class="dp-box"><div class="dp-h"><b>🧭 观点场盘点</b>'
+    + '<span>《'+esc(item.title||'')+'》</span></div>'
+    + '<div class="dp-load">正在盘公开讨论…（回答摘要 / 可溯源搜索，拿不到就诚实说）</div></div>';
+  ov.classList.add('show');
+  try{
+    const r = await api('/api/discuss/panel', {method:'POST', body:{
+      title:item.title||'', url:item.url||'', type:item.type||'',
+      excerpt:item.excerpt||'', persona:persona}});
+    dpRender(ov, item, r);
+  }catch(e){
+    const box = ov.querySelector('.dp-box');
+    if(box) box.innerHTML = '<div class="dp-h"><b>🧭 观点场盘点</b></div>'
+      + '<div class="dp-load">盘点没发出去（网络打了个盹）——稍后再点。</div>'
+      + '<div class="dp-acts"><button class="dp-close">关闭</button></div>';
+    const c = ov.querySelector('.dp-close');
+    if(c) c.onclick = ()=> ov.classList.remove('show');
+  }finally{ _dpBusy = false; }
+}
+function dpRender(ov, item, r){
+  const mode = (r && r.data_mode) || 'empty';
+  const note = (r && r.honest_note) || '这篇的公开讨论暂时盘不出来——不是你没数据，是我们不装。';
+  const stances = (r && r.stances) || [];
+  const tips = (r && r.reading_tips) || window.DISCUSS_READING || {};
+  const p0 = (r && r.persona) || persona;
+  let h = '<div class="dp-box">'
+    + '<div class="dp-h"><b>🧭 观点场盘点</b><span>《'+esc(item.title||'')+'》· 大家在争什么，一眼看懂</span></div>'
+    + '<div class="dp-tag dp-tag-'+mode+'">'+esc(note)+'</div>';
+  if(stances.length){
+    h += '<div class="dp-grid">' + stances.map((s,i)=>
+      '<div class="dp-stance"><div class="dp-label">'+esc(s.label||'')+'</div>'
+      + '<div class="dp-people">'+esc(s.people_say||'')+'</div>'
+      + (s.quotes||[]).map(q=>'<div class="dp-quote">「'+esc(q.text||'')+'」'
+          + (q.source ? '<a href="'+esc(q.source)+'" target="_blank" rel="noopener">来源 ↗</a>' : '')
+          + '</div>').join('')
+      + '<button class="dp-cm" data-i="'+i+'">✍️ 磨条评论回应这个立场</button></div>').join('') + '</div>';
+  }else{
+    h += '<div class="dp-empty">没有可溯源的讨论就不硬凑立场。可以先读原文，或换个话题再盘。</div>';
+  }
+  h += '<div class="dp-read"><span class="dp-read-name" id="dpReadName">'+(DP_NAMES[p0]||p0)+' 的读法</span>'
+    + '<span class="dp-read-tip" id="dpReadTip">'+esc(tips[p0]||'')+'</span>'
+    + '<span class="dp-read-sw">' + QP_PERSONAS.map(p=>
+        '<button class="dp-rp'+(p===p0?' on':'')+'" data-p="'+p+'">'+(DP_NAMES[p]||p)+'</button>').join('')
+    + '</span></div>'
+    + '<div class="dp-acts"><button class="dp-close">关闭</button>'
+    + '<span class="dp-foot">盘点不是实时评论数据 · 引文都可溯源</span></div></div>';
+  ov.innerHTML = h;
+  const c = ov.querySelector('.dp-close');
+  if(c) c.onclick = ()=> ov.classList.remove('show');
+  ov.querySelectorAll('.dp-rp').forEach(b=>{
+    b.onclick = ()=>{
+      ov.querySelectorAll('.dp-rp').forEach(x=>x.classList.toggle('on', x===b));
+      const nm = ov.querySelector('#dpReadName'), tp = ov.querySelector('#dpReadTip');
+      if(nm) nm.textContent = (DP_NAMES[b.dataset.p]||b.dataset.p)+' 的读法';
+      if(tp) tp.textContent = tips[b.dataset.p]||'';
+    };
+  });
+  ov.querySelectorAll('.dp-cm').forEach(b=>{
+    b.onclick = ()=>{
+      const s = stances[+b.dataset.i] || {};
+      ov.classList.remove('show');
+      cmOpen(item, 'fav', s.label||'');
+    };
+  });
 }
 
 // ── 玩法③：立场对撞（选边 → 2 轮攻防 → 收束 → 立场坐标 → 回写知乎）─────────
@@ -7396,17 +7748,10 @@ function ctDoReview(){
   try{ renderMemory(); }catch(e){}
   const mp = document.getElementById('memPanel');
   const sec = mp && mp.closest('.side-sec');
-  // ★ 玩法④：记忆曲线被折进「更多工具」→ 先展开折叠再滚到面板（桌面端）
-  try{
-    const more = sec && sec.closest('.side-more');
-    if(more && more.style.display === 'none'){
-      more.style.display = '';
-      const t = more.parentNode.querySelector('.side-more-t');
-      if(t) t.textContent = '收起更多工具  ⌃';
-    }
-  }catch(e){}
+  // ★ play5：记忆曲线在 02 资产区的第三个 tab → 先切到该 tab 再滚到面板（桌面端）
+  try{ sideActivateTab('mem'); }catch(e){}
   if(sec && sec.offsetParent){
-    sec.scrollIntoView({behavior:'smooth', block:'center'});
+    (mp || sec).scrollIntoView({behavior:'smooth', block:'center'});
   }else{
     // 移动端侧栏不可见 → 打开认知面板抽屉
     const fab = document.getElementById('mobFab');
@@ -9298,6 +9643,36 @@ function initMobileDrawer(){
     const mc2 = clone.querySelector('#mob_btnCard');
     if(mc2) mc2.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>openCognitionCard(), 200); };
 
+    // ★ play5：三区交互在 clone 里重绑（资产 tabs / 工具折叠 / 到期红点）
+    const mtabs = clone.querySelector('#mob_assetTabs');
+    if(mtabs) mtabs.querySelectorAll('.asset-tab').forEach(b=>{
+      b.onclick = ()=>{
+        mtabs.querySelectorAll('.asset-tab').forEach(x=>x.classList.toggle('on', x===b));
+        const map = {tree:'mob_apTree', cards:'mob_apCards', mem:'mob_apMem'};
+        Object.keys(map).forEach(k=>{
+          const p = clone.querySelector('#'+map[k]);
+          if(p) p.classList.toggle('on', k===b.dataset.t);
+        });
+      };
+    });
+    const mtt = clone.querySelector('#mob_toolsToggle');
+    const mtb = clone.querySelector('#mob_toolsBody');
+    if(mtt && mtb) mtt.onclick = ()=>{
+      const show = mtb.style.display === 'none';
+      mtb.style.display = show ? '' : 'none';
+      if(mtt.firstChild) mtt.firstChild.nodeValue = show
+        ? '− 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）'
+        : '＋ 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）';
+    };
+    const mnd = clone.querySelector('#mob_nowDue');
+    if(mnd) mnd.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>{ try{ ctDoReview(); }catch(e){} }, 200); };
+    // 抽屉里的工具按钮（考古/立场地图/知识地图/洞察链）也重绑，点了有反应
+    [['mob_btnArch','btnArch'],['mob_mmBtnMap','mmBtnMap'],
+     ['mob_btnChain','btnChain'],['mob_btnGaps','btnGaps'],['mob_btnGrowth','btnGrowth']].forEach(([a,b])=>{
+      const n = clone.querySelector('#'+a);
+      if(n) n.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>document.getElementById(b)?.click(), 200); };
+    });
+
     // 等级数字
     const lvEl = clone.querySelector('#mob_lvl');
     if(lvEl) lvEl.textContent = level;
@@ -9326,125 +9701,65 @@ try{
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
 }catch(e){}
 
-// ★ 2026-11-29：1280x800 下侧栏 2082/800 = 2.6 屏，评委得滚很久。
-//   实测五块次要内容（技能树/知识图谱/学习轨迹/记忆曲线/技能卡）共占 1038px。
-//   收进「更多」折叠区，首屏只留 修行者/沉浸回顾/认知阶梯/洞察链 四块。
-//   不删功能 —— 点一下就能展开，也没有从 DOM 里移除（其他逻辑照常找得到）。
-function foldSideSecondary(){
+// ★ play5 §6：侧栏三区分层（01 此刻 / 02 认知资产 / 03 进阶工具）。
+//   取代 2026-11-29 的三个运行时重排补丁（foldSideSecondary / surfaceKeyEntries /
+//   reprioritizeSide）——三区现在直接写在静态 DOM 里：技能树 + 星图首屏零滚动可见，
+//   低频工具默认折叠。不删功能、不移除任何 id，其他逻辑照常找得到。
+function sideActivateTab(t){
   try{
-    const side = document.querySelector('.side');
-    if(!side || side.querySelector('.side-more')) return;
-    const names = ['技能树','知识图谱','学习轨迹','记忆曲线','技能卡'];
-    const secs = [...side.querySelectorAll(':scope > .side-sec')];
-    const picked = secs.filter(sec=>{
-      const h = sec.querySelector('h2,h3') || sec;
-      const t = (h.innerText||'').split(String.fromCharCode(10))[0];
-      return names.some(n=>t.indexOf(n) === 0);
+    document.querySelectorAll('#assetTabs .asset-tab').forEach(b=>
+      b.classList.toggle('on', b.dataset.t === t));
+    const panes = {tree:'apTree', cards:'apCards', mem:'apMem'};
+    Object.keys(panes).forEach(k=>{
+      const p = document.getElementById(panes[k]);
+      if(p) p.classList.toggle('on', k === t);
     });
-    if(picked.length < 2) return;
-    const more = document.createElement('div');
-    more.className = 'side-more';
-    more.style.display = 'none';
-    picked[0].parentNode.insertBefore(more, picked[0]);
-    picked.forEach(x=>more.appendChild(x));
-    const btn = document.createElement('button');
-    btn.className = 'side-more-t';
-    btn.type = 'button';
-    btn.textContent = '更多工具（升级礼物 · 知识图谱 · 轨迹 · 记忆曲线）  ⌄';
-    btn.onclick = ()=>{
-      const open = more.style.display !== 'none';
-      more.style.display = open ? 'none' : '';
-      btn.textContent = (open ? '更多工具（升级礼物 · 知识图谱 · 轨迹 · 记忆曲线）  ⌄'
-                             : '收起更多工具  ⌃');
-    };
-    more.parentNode.insertBefore(btn, more);
   }catch(e){}
 }
-try{ foldSideSecondary(); }catch(e){}
-
-// ★ 2026-11-29：认知名片和考古原来在「知识图谱」区块里，
-//   而那块被折叠进「更多工具」→ 高度 0，评委和导览都看不到。
-//   把这两个入口移到「沉浸式回顾」下面，保持一眼可见。
-function surfaceKeyEntries(){
+function sideOpenTools(open){
   try{
-    var side = document.querySelector('.side');
-    if(!side || document.getElementById('keyEntries')) return;
-    var card = document.getElementById('btnCard');
-    var arch = document.getElementById('btnArch');
-    // ★ 2026-11-29：星图入口原来在「知识图谱」区块 = 被折叠 → 尺寸 0，点不到。
-    //   星图是评委最想看的可视化之一，必须可见。
-    var sm = document.getElementById('btnStarMap');
-    if(!card && !arch && !sm) return;
-    var sec = document.createElement('div');
-    sec.className = 'side-sec';
-    sec.id = 'keyEntries';
-    sec.innerHTML = '<h3>可分享 / 可回溯'
-      + '<span class="sec-sub">看完能带走的两样东西</span></h3>';
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:6px';
-    [sm, card, arch].forEach(function(b){
-      if(!b) return;
-      b.style.flex = '1'; b.style.minWidth = '0';
-      row.appendChild(b);
-    });
-    sec.appendChild(row);
-    var imm = document.querySelector('.imm-entry');
-    if (imm && imm.parentNode === side) side.insertBefore(sec, imm.nextSibling);
-    else side.appendChild(sec);
-
-    // ★ 2026-11-29 按你的意见：技能树 / 技能卡 是出彩创新点，提到可见区。
-    //   放在「可分享 / 可回溯」之后；升级礼物则收进「更多工具」。
-    try{
-      var _secs = [].slice.call(document.querySelectorAll('.side .side-sec'));
-      function _pick(nm){
-        for (var i=0;i<_secs.length;i++){
-          var h=_secs[i].querySelector('h2,h3');
-          if (h && h.innerText.trim().indexOf(nm) === 0) return _secs[i];
-        }
-        return null;
-      }
-      var _tree=_pick('技能树'), _card=_pick('技能卡'), _gift=_pick('升级礼物');
-      var _more=document.querySelector('.side-more');
-      // 放在可见区最后（「更多工具」按钮之前），保持「读懂 → 沉淀」的顺序
-      var _btn=document.querySelector('.side-more-t');
-      var _at=_btn ? _btn : (document.querySelector('.side-more') || null);
-      if(_tree){ side.insertBefore(_tree, _at); }
-      if(_card){ side.insertBefore(_card, _at); }
-      if(_gift && _more){ _more.insertBefore(_gift, _more.firstChild); }
-    }catch(e){}
+    const body = document.getElementById('toolsBody');
+    const btn = document.getElementById('toolsToggle');
+    if(!body || !btn) return;
+    const show = (typeof open === 'boolean') ? open : body.style.display === 'none';
+    body.style.display = show ? '' : 'none';
+    if(btn.firstChild) btn.firstChild.nodeValue = show
+      ? '− 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）'
+      : '＋ 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）';
   }catch(e){}
 }
-try{ surfaceKeyEntries(); }catch(e){}
-
-// ★ 2026-11-29 按你的意见重排侧栏：
-//   升级礼物 → 收进「更多工具」；技能树 / 技能卡 → 提到可见区（这两个是出彩的创新点）。
-function reprioritizeSide(){
+function initSideZones(){
   try{
-    var side = document.querySelector('.side');
-    if(!side) return;
-    var secs = [].slice.call(side.querySelectorAll(':scope > .side-sec'));
-    function pick(name){
-      for (var i=0;i<secs.length;i++){
-        var h = secs[i].querySelector('h2,h3');
-        var t = h ? h.innerText.trim() : '';
-        if (t.indexOf(name) === 0) return secs[i];
-      }
-      return null;
-    }
-    var more = side.querySelector('.side-more');
-    var gift = pick('升级礼物');
-    var tree = pick('技能树');
-    var card = pick('技能卡');
-    if (more && gift && gift.parentNode !== more) more.insertBefore(gift, more.firstChild);
-    var after = document.getElementById('keyEntries');
-    var at = after ? after.nextSibling : null;
-    if (tree && tree.parentNode !== side) side.insertBefore(tree, at);
-    if (card && card.parentNode !== side){
-      side.insertBefore(card, tree ? tree.nextSibling : at);
+    const tabs = document.getElementById('assetTabs');
+    if(tabs) tabs.querySelectorAll('.asset-tab').forEach(b=>{
+      b.onclick = ()=> sideActivateTab(b.dataset.t);
+    });
+    const tt = document.getElementById('toolsToggle');
+    if(tt) tt.onclick = ()=> sideOpenTools();
+    const nd = document.getElementById('nowDue');
+    if(nd) nd.onclick = ()=>{ try{ ctDoReview(); }catch(e){} };
+    // 当前文章名：mmArtName 仍是唯一写入点（8 处写它的旧逻辑一字未动），
+    // 用观察器把文本镜像到 01 区，避免到处补写。
+    const src = document.getElementById('mmArtName');
+    const dst = document.getElementById('nowArtName');
+    if(src && dst){
+      const sync = ()=>{ dst.textContent = src.textContent; };
+      sync();
+      try{ new MutationObserver(sync).observe(src, {childList:true, characterData:true, subtree:true}); }catch(e){}
     }
   }catch(e){}
 }
-try{ reprioritizeSide(); }catch(e){}
+try{ initSideZones(); }catch(e){}
+// 到期复习红点：renderMemory 把 due 数写进 01 区（只显数字徽章，不抢戏）
+function nowDueSync(n){
+  try{
+    const b = document.getElementById('nowDue'), t = document.getElementById('nowDueN');
+    if(!b || !t) return;
+    const k = Math.max(0, Number(n) || 0);
+    t.textContent = k;
+    b.style.display = k > 0 ? '' : 'none';
+  }catch(e){}
+}
 
 
 // ★ 埋点：只记动作，不记内容
