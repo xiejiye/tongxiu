@@ -240,3 +240,7 @@
 ### 5. 重启规程
 
 PEB 读取运行进程 env 取 ZHIHU_ACCESS_SECRET 到 tmp 临时 env（用后即删、不打印）→ powershell Stop-Process 停 uvicorn → server 目录 source 后 nohup 启动 → sleep 16 → /api/health 200。本轮两次后端改动均按此完整重启。
+
+### 6. 提交
+
+- `17f0858` feat(play4): Sprint3 P2 ④温故知新——回原文重述微挑战 + play4_s3_test 52/52 + 套件全绿（spaced.py 零改动）（已推送 xiejiye/tongxiu main）
