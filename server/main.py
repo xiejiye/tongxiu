@@ -356,6 +356,41 @@ def _validate_rephrase(claim, user_rephrase):
     return matched >= 2 or len(user_rephrase) >= 30
 
 
+# ── 玩法 B：锚点验证「纠偏再试」──────────────────────────────
+# 复述不匹配不再无声循环：给一次纠偏——程序补锚点 insight 的前半句，
+# 用户接后半句。提示内容只来自程序持有的锚点文本（P0 诚实底线，不编）。
+def _split_anchor_insight(insight):
+    """把锚点 insight 切成前/后半句。只切持有文本；太短切不动就返回空。"""
+    s = (insight or "").strip()
+    if len(s) < 12:
+        return "", ""
+    import re as _re_sp
+    mid = len(s) // 2
+    # 优先在中点附近的标点处切，保证两半都有实义（各 ≥4 字）
+    cuts = [m.start() + 1 for m in _re_sp.finditer(r"[，。；！？、,;!?]", s)]
+    cuts = [c for c in cuts if 4 <= c <= len(s) - 4]
+    if cuts:
+        c = min(cuts, key=lambda x: abs(x - mid))
+        return s[:c].rstrip("，。；！？、,;!? "), s[c:].strip()
+    return s[:mid].strip(), s[mid:].strip()
+
+
+def _salvage_match(back, reply):
+    """纠偏补句判定：用户补的话命中后半句核心词（2 字滑窗 ≥2 个不同命中）。
+
+    宽进严出：用自己的话接上也算，只要抓住那几个关键词；
+    完全无关的话（共享不到 2 个二字组）不算补对。
+    """
+    import re as _re_sv
+    b = _re_sv.sub(r"[\s，。；！？、,;!?：:「」\"'（）()…]", "", back or "")
+    r = (reply or "").strip()
+    if len(b) < 4 or len(r) < 4:
+        return False
+    grams = {b[i:i + 2] for i in range(len(b) - 1)}
+    hits = sum(1 for g in grams if g in r)
+    return hits >= 2
+
+
 # ── P1.1 先生问题分层：追问要有方向，不是固定三句 ──────────────
 # 方案 A2.1/B1：按认知层级分四类问题池，判据只做关键词级的保守判断
 #（是什么→L1 / 为什么→L2 / 能用吗→L3 / 都对吗→L4），拿不准就落 L1，绝不跳级。
@@ -1201,8 +1236,14 @@ async def chat(req: ChatReq):
             if SESSION.get("pending_anchor"):
                 anchor = SESSION["pending_anchor"]
                 user_rephrase = _last_q  # 用户当前这句就是复述
-                
-                if _validate_rephrase(anchor.get("claim", ""), user_rephrase):
+                # ★ 玩法 B：纠偏阶段判「补后半句」；完整复述对了也算过
+                _stage = anchor.get("_stage") or "verify"
+                if _stage == "salvage":
+                    _ok = (_salvage_match(anchor.get("_salvage_back", ""), user_rephrase)
+                           or _validate_rephrase(anchor.get("claim", ""), user_rephrase))
+                else:
+                    _ok = _validate_rephrase(anchor.get("claim", ""), user_rephrase)
+                if _ok:
                     # 验证通过：写入 learned
                     _pm_bump("anchors_verified")
                     import time as _t
@@ -1212,12 +1253,17 @@ async def chat(req: ChatReq):
                     #  （复用 ladder.free_chat_anchor_layer，不另起一套）
                     _lay, _same_n, _promoted = _ld.free_chat_anchor_layer(
                         _learned, anchor["topic"])
+                    # ★ 玩法 B：纠偏补对的收录但稀有度降一级（最低精修）——必要难度感
+                    _demote = 1 if _stage == "salvage" else 0
+                    _rare = max(1, min(4, int(_lay)) - _demote)
                     _learned.append({
                         "topic": anchor["topic"],
                         "layer": _lay,
                         "one_line": anchor["claim"],
                         "insight": anchor["insight"],
                         "verified": True,
+                        "salvaged": bool(_demote),
+                        "rare": _rare,
                         "at": _t.time(),
                     })
                     SESSION["learned"] = _learned
@@ -1244,24 +1290,30 @@ async def chat(req: ChatReq):
                                 "title": _art + " · 对话锚点",
                                 "rows": ["你的主张：" + anchor["claim"][:60],
                                          "AI 指出的盲区：" + anchor["insight"][:60],
-                                         "你已用自己的话复述通过，纳入间隔复习。"],
+                                         ("你纠偏补对了后半句，纳入间隔复习（稀有度降一级）。"
+                                          if _demote else
+                                          "你已用自己的话复述通过，纳入间隔复习。")],
                                 "tree_name": _skill,
                                 "tags": ["自由对话"],
                                 # ★ P2.1 稀有度=认知层级（前端 RARITIES 下标）：
                                 #   L1→精修 / L2→罕见 / L3→史诗 / L4→传说。
                                 #   不随机 —— 同 badges.py「稀有度由难度自然产生」。
-                                "rare": max(1, min(4, int(_lay))),
+                                #   玩法 B：纠偏补对的降一级（_rare 已算好，最低精修）。
+                                "rare": _rare,
                             })
                             SESSION["cards"] = _cds
                         else:
                             # 同话题卡已存在：稀有度只升不降（跟着最高层走）
                             for _c in SESSION.get("cards") or []:
                                 if _c.get("title") == _art + " · 对话锚点":
-                                    _c["rare"] = max(int(_c.get("rare") or 0),
-                                                     max(1, min(4, int(_lay))))
+                                    _c["rare"] = max(int(_c.get("rare") or 0), _rare)
                     except Exception:
                         pass
                     yield f"\n\n✅ 认知锚点已记录：{anchor['claim'][:30]}..."
+                    if _demote:
+                        # 玩法 B：必要难度感——补对也收录，但这一条降一级
+                        _rn0 = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}[_rare]
+                        yield f"\n💪 补对了，这次算「{_rn0}」——打断的骨头重新接上更牢。"
                     if _promoted:
                         _pm_bump("promotions")
                         yield (f"\n🎯 你在「{anchor['topic']}」上已经有 {_same_n + 1} 个认知点了，"
@@ -1270,11 +1322,12 @@ async def chat(req: ChatReq):
                     #   稀有度=层级（不随机）。pending_anchor 弹出后本分支
                     #   不会再进，天然幂等。
                     try:
-                        _rare = max(1, min(4, int(_lay)))
+                        # _rare 在收录时已算好（玩法 B 纠偏补对会降一级）
                         _rname = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}[_rare]
                         _draws = SESSION.setdefault("anchor_draws", [])
                         _draws.append({"topic": anchor["topic"], "layer": _lay,
                                        "rare": _rare, "rarity": _rname,
+                                       "salvaged": bool(_demote),
                                        "at": int(_t.time())})
                         SESSION["anchor_draws"] = _draws[-30:]
                         _pm_bump("draws")
@@ -1303,16 +1356,51 @@ async def chat(req: ChatReq):
                         pass
                     SESSION.pop("pending_anchor")
                 else:
-                    # 未通过：给提示，不直接失败
+                    # ★ 玩法 B「纠偏再试」：未通过不再无声循环——
+                    #   第一次不匹配 → 给一次纠偏（程序补锚点核心前半句，用户接后半句）；
+                    #   补对 → 收录但稀有度降一级；再不对 → 诚实收尾 + 话题冷却。
+                    #   提示内容只来自程序持有的锚点文本（P0 诚实底线）。
                     _pm_bump("verify_fails")
-                    yield f"\n\n🤔 你刚才讲的，好像还没抓住核心。再想想：{anchor['why_key']}？"
-                    # 给一次机会，不清除 pending_anchor
-            
+                    _front, _back = _split_anchor_insight(anchor.get("insight", ""))
+                    if _stage == "verify" and _back:
+                        anchor["_stage"] = "salvage"
+                        anchor["_salvage_back"] = _back
+                        SESSION["pending_anchor"] = anchor
+                        yield ("\n\n🧭 纠偏一下——这条锚点核心的前半句是：「"
+                               + _front + "……」。你来把后半句接上，"
+                               "用自己的话也行，抓住那几个核心词就算。")
+                    else:
+                        # 纠偏也没补对（或 insight 太短切不出半句）→ 诚实收尾
+                        yield ("\n\n🌙 这次先不记，明天我们再过一遍。「"
+                               + str(anchor.get("topic", "这个话题"))[:16]
+                               + "」我记下了，过几天聊到它，我们再试。")
+                        try:
+                            # 该话题稍后再触发：10 轮内不再产锚点（约两个产出周期）
+                            _cd = SESSION.setdefault("anchor_cooldown", {})
+                            _cd[anchor.get("topic", "通用认知")] = (
+                                SESSION.get("free_chat_turns", 0) + 10)
+                            if len(_cd) > 20:
+                                for _k in sorted(_cd, key=_cd.get)[:len(_cd) - 20]:
+                                    _cd.pop(_k, None)
+                            SESSION["anchor_cooldown"] = _cd
+                        except Exception:
+                            pass
+                        SESSION.pop("pending_anchor")
+
             # 检查是否到了产出锚点的轮次
             SESSION["free_chat_turns"] = SESSION.get("free_chat_turns", 0) + 1
             if SESSION["free_chat_turns"] % 5 == 0 and not SESSION.get("pending_anchor"):
                 # 第 5/10/15... 轮，尝试提取锚点
                 anchor = _extract_anchor_from_turns(msgs + [{"role": "assistant", "content": _full}])
+                # ★ 玩法 B：诚实收尾过的话题在冷却期内不打扰（稍后再触发）
+                try:
+                    if anchor:
+                        _cd = SESSION.get("anchor_cooldown") or {}
+                        _until = _cd.get(anchor.get("topic", "通用认知"), 0)
+                        if _until and SESSION["free_chat_turns"] < _until:
+                            anchor = None
+                except Exception:
+                    pass
                 if anchor and anchor.get("claim"):
                     # 产出锚点，进入验证轮
                     _pm_bump("anchors_offered")
@@ -3426,9 +3514,162 @@ async def anchors_list():
                       "claim": claim,
                       "insight": (it.get("insight") or "").strip(),
                       "layer": it.get("layer") or 1,
+                      # 玩法 B/C 增量字段：纠偏降级标记 / 实际稀有度 / 三连来源
+                      "salvaged": bool(it.get("salvaged")),
+                      "rare": it.get("rare") or max(1, min(4, int(it.get("layer") or 1))),
+                      "triple": bool(it.get("triple")),
                       "at": it.get("at") or 0})
     items.sort(key=lambda x: -(x["at"] or 0))
     return {"ok": True, "count": len(items), "items": items[:12]}
+
+
+# ── 玩法 C：三连读法挑战（三人格 = 三种机制，数据驱动）─────────────
+# 每关问句由程序从「标题/摘要」构造——只用持有文本、零模型调用、不编内容；
+# 措辞复用现有人格机制池（先生拆前提 / 阿修共读自曝 / 月见情感锚）。
+# 用户逐关作答，每关输出+回答存 SESSION["triple"]["steps"]；
+# 三关全过 → 复用现有锚点/抽卡链路：learned 收录 + 双卡（第二张稀有度+1），
+# 金句卡由前端复用 P0-4 canvas 从 /api/anchors 绘制。done 标志保证奖励幂等。
+
+_TRIPLE_PERSONAS = ("先生", "同伴", "恋人")
+
+
+def _triple_sents(excerpt):
+    import re as _re_t
+    return [s.strip() for s in _re_t.split(r"[。！？；!?\n]", str(excerpt or ""))
+            if s.strip()]
+
+
+def _triple_ask(stage, title, excerpt):
+    """三关问句：只基于标题/摘要（程序持有文本），没有摘要就照实说只有标题。"""
+    sents = _triple_sents(excerpt)
+    t = str(title or "这篇")[:24]
+    if stage == 0:
+        # 先生：前提拷问
+        head = sents[0][:40] if sents else ""
+        if head:
+            return ("《" + t + "》开篇说「" + head + "」——这个说法依赖什么前提？"
+                    "要是前提不成立，它还站得住吗？说说你的判断。")
+        return "只有标题《" + t + "》——它隐含了什么前提？说说你的判断。"
+    if stage == 1:
+        # 阿修：卡点共读（先自曝，再请用户念卡住的那句）
+        mid = sents[len(sents) // 2][:40] if sents else ""
+        if mid:
+            return ("换阿修陪你抠。这段我第一遍读也没串起来：「" + mid + "」。"
+                    "你卡在哪一句？念给我听，咱俩对着过——我也说说我卡哪儿。")
+        return ("换阿修陪你抠。《" + t + "》我也没读过，只有标题。"
+                "你最想弄明白哪个词？说出来，咱俩一起猜。")
+    # 月见：情感锚点
+    return ("最后是月见。这三关里，哪一句最戳你？把它念给我听，"
+            "我帮你记成情感锚点——以后你累的时候，我们翻它出来。")
+
+
+@app.post("/api/triple/start")
+async def triple_start(body: Dict = None):
+    """开一场三连读法：同一篇，先生问 → 阿修抠 → 月见锚。"""
+    body = body or {}
+    title = str(body.get("title") or "").strip()[:60]
+    excerpt = str(body.get("excerpt") or "").strip()[:600]
+    if not title:
+        return {"ok": False, "error": "没有标题，开不了三连"}
+    st = {"title": title, "excerpt": excerpt, "stage": 0, "steps": [],
+          "done": False, "at": int(_time_mod.time())}
+    SESSION["triple"] = st
+    return {"ok": True, "stage": 0, "persona": _TRIPLE_PERSONAS[0],
+            "ask": _triple_ask(0, title, excerpt), "total": 3}
+
+
+@app.post("/api/triple/answer")
+async def triple_answer(body: Dict = None):
+    """收当前关的回答 → 下一关问句；三关全过 → 走现有锚点/抽卡链路发双卡。"""
+    body = body or {}
+    st = SESSION.get("triple")
+    if not st or st.get("done"):
+        return {"ok": False, "done": bool(st and st.get("done")),
+                "error": "没有进行中的三连挑战"}
+    text = str(body.get("text") or "").strip()
+    if len(text) < 2:
+        return {"ok": False, "stage": st.get("stage", 0),
+                "error": "再多说一点——一句话就行"}
+    stage = int(st.get("stage") or 0)
+    if not 0 <= stage < 3:
+        return {"ok": False, "error": "三连进度异常，重新开一场"}
+    ask = _triple_ask(stage, st["title"], st.get("excerpt"))
+    st.setdefault("steps", []).append({
+        "persona": _TRIPLE_PERSONAS[stage], "ask": ask,
+        "answer": text[:300], "at": int(_time_mod.time())})
+    st["stage"] = stage + 1
+    if st["stage"] < 3:
+        SESSION["triple"] = st
+        return {"ok": True, "done": False, "stage": st["stage"],
+                "persona": _TRIPLE_PERSONAS[st["stage"]],
+                "ask": _triple_ask(st["stage"], st["title"], st.get("excerpt"))}
+    # ── 三关全过：奖励只发一次（done 标志幂等）──
+    st["done"] = True
+    SESSION["triple"] = st
+    reward = {}
+    try:
+        import ladder as _ld3
+        import time as _t3
+        _learned = SESSION.setdefault("learned", [])
+        _lay, _same_n, _promoted = _ld3.free_chat_anchor_layer(_learned, st["title"])
+        # 收录的主张 = 用户第一关亲口说的判断（不替他编）
+        _claim = (st["steps"][0].get("answer") or "")[:100]
+        _insight = (st["steps"][0].get("ask") or "")[:100]
+        _rare = max(1, min(4, int(_lay)))
+        _rare_up = min(4, _rare + 1)
+        _rname = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}
+        _learned.append({"topic": st["title"], "layer": _lay,
+                         "one_line": _claim, "insight": _insight,
+                         "verified": True, "triple": True, "rare": _rare,
+                         "at": _t3.time()})
+        SESSION["learned"] = _learned
+        _add_xp(10)
+        _pm_bump("anchors_verified")
+        # 双卡：第一张按层级（同 P2.1 不随机），第二张挑战奖励稀有度+1
+        _draws = SESSION.setdefault("anchor_draws", [])
+        _draws.append({"topic": st["title"], "layer": _lay, "rare": _rare,
+                       "rarity": _rname[_rare], "triple": True,
+                       "at": int(_t3.time())})
+        _draws.append({"topic": st["title"], "layer": _lay, "rare": _rare_up,
+                       "rarity": _rname[_rare_up], "triple_bonus": True,
+                       "at": int(_t3.time())})
+        SESSION["anchor_draws"] = _draws[-30:]
+        _pm_bump("draws")
+        # 技能卡：复用现有 cards 结构（前端 showCardOverlay 直接渲染）
+        _cds = SESSION.setdefault("cards", [])
+        _cds.append({"title": "《" + st["title"][:20] + "》 · 三连读法过关",
+                     "rows": ["先生的前提拷问：" + _insight[:60],
+                              "你的判断：" + _claim[:60],
+                              "阿修共读：" + (st["steps"][1].get("answer") or "")[:60],
+                              "月见的情感锚：" + (st["steps"][2].get("answer") or "")[:60]],
+                     "tree_name": st["title"][:12], "tags": ["三连读法"],
+                     "rare": _rare})
+        _cds.append({"title": "《" + st["title"][:20] + "》 · 三连加成卡",
+                     "rows": ["三关全过：先生问、阿修抠、月见锚。",
+                              "加成卡稀有度+1：" + _rname[_rare] + " → " + _rname[_rare_up],
+                              "这是你用三种机制读通一篇挣来的认知卡。"],
+                     "tree_name": st["title"][:12], "tags": ["三连读法"],
+                     "rare": _rare_up})
+        SESSION["cards"] = _cds
+        # FSRS 记忆卡（复用 spaced，同对话锚点链路）
+        try:
+            _mc = SESSION.setdefault("memory_cards", [])
+            _art = "《" + st["title"] + "》"
+            _skill = st["title"][:12]
+            if not any(c.get("skill") == _skill and c.get("article") == _art
+                       for c in _mc):
+                _mc.append(spaced.create_card(_skill, _art,
+                                              rating=spaced.RATING_GOOD))
+                SESSION["memory_cards"] = _mc
+        except Exception:
+            pass
+        reward = {"rare": _rare, "rare_up": _rare_up,
+                  "rarity": _rname[_rare], "rarity_up": _rname[_rare_up],
+                  "layer": _lay, "claim": _claim}
+    except Exception:
+        reward = {"error": "奖励发放失败"}
+    return {"ok": True, "done": True, "stage": 3, "reward": reward,
+            "quote": {"topic": st["title"], "claim": reward.get("claim", "")}}
 
 
 @app.post("/api/persona")

@@ -891,7 +891,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
 .ct-chip[disabled]{opacity:.45;cursor:default}
 .ct-chip[disabled]:hover{border-color:var(--line-strong);color:var(--dim)}
+/* 玩法 A：「+ 更多」——虚线描边区分于功能 chip，点开/解锁后隐藏 */
+.ct-more{border-style:dashed;color:var(--p1)}
 .ct-hint{font-size:11px;color:var(--faint)}
+/* 玩法 C：人格速览层底部的三连读法挑战入口 */
+.qp-challenge{width:100%;margin:6px 0 2px;padding:9px 10px;border-radius:10px;cursor:pointer;
+  border:1px dashed var(--p1);background:color-mix(in srgb,var(--p1) 8%,transparent);
+  color:var(--p1);font-size:12px;font-family:inherit;text-align:left;transition:.18s;line-height:1.5}
+.qp-challenge:hover{background:color-mix(in srgb,var(--p1) 16%,transparent)}
 @media(max-width:720px){
   .composer-tools{padding:6px 12px 0;gap:6px}
   .ct-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -2223,23 +2230,26 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <!-- ★ 输入框上方的快捷引用：把热榜 / 自己的收藏直接引用进对话 -->
     <div class="composer-tools" id="composerTools">
-      <!-- 12 个 chip 分两行，每行 6 个：1440px 下各占一行不排爆，
+      <!-- ★ 玩法 A 梯队解锁：核心组 5 chip +「+ 更多」默认可见；
+           进阶组 7 chip 默认收起，第一个已验锚点（/api/anchors count>0）
+           出现时自动展开成完整两行。置灰逻辑仍由 ctRefreshGates 按真实数据刷新。
            ≤720px 每行横向滚动（见 .ct-row 媒体查询）。 -->
-      <div class="ct-row">
+      <div class="ct-row" id="ctRowCore">
         <button class="ct-chip" id="ctHot">知乎热榜</button>
         <button class="ct-chip" id="ctFav">我的收藏</button>
-        <button class="ct-chip" id="ctSearch" title="输入任意问题，搜知乎相关讨论并拆成 2-3 种立场">搜问题</button>
         <button class="ct-chip" id="ctResume" disabled title="还没有卡点记忆——聊几句，这里会记住你卡在哪">继续上次</button>
+        <button class="ct-chip" id="ctInsight" disabled title="至少 2 篇收藏（或读过 2 篇）才能找跨文章的联系">今日认知</button>
+        <button class="ct-chip" id="ctSearch" title="输入任意问题，搜知乎相关讨论并拆成 2-3 种立场">搜问题</button>
+        <button class="ct-chip ct-more" id="ctMore" title="点亮第一个认知锚点，进阶招式自动解锁">+ 更多</button>
+      </div>
+      <div class="ct-row" id="ctRowAdv" style="display:none">
+        <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
+        <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
+        <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
+        <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
         <button class="ct-chip" id="ctArch" disabled title="还没有收藏——导入后就能考古放了最久没读的那几篇">收藏考古</button>
         <button class="ct-chip" id="ctQuote" disabled title="还没有已验证的认知锚点——对话里验证通过一条，这里会亮">金句卡</button>
-      </div>
-      <div class="ct-row">
-        <button class="ct-chip" id="ctInsight" disabled title="至少 2 篇收藏（或读过 2 篇）才能找跨文章的联系">今日认知</button>
         <button class="ct-chip" id="ctHotCat" title="按分类看热榜，你收藏最多的话题排第一">热榜分类</button>
-        <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
-        <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
-        <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
-        <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
         <span class="ct-hint" id="ctHint"></span>
       </div>
     </div>
@@ -6230,6 +6240,9 @@ async function refreshProfileStrip(allowSeed){
       try{
         await api('/api/demo/seed', {method:'POST', body:{}});
         pc = await api('/api/persona/context');
+        // ★ 玩法 A 衔接：演示数据落地（learned 非空）→ 即时刷一次 chips 门控/解锁，
+        //   不等 60s 轮询。幂等、try 包裹，不改自动填数据机制本身。
+        try{ ctRefreshGates(); }catch(e){}
       }catch(e){}
     }
     if(pc && pc.has_favorites){
@@ -6515,12 +6528,16 @@ async function ctQuickPeek(item, kind){
     + QP_PERSONAS.map(p=>'<button class="qp-row" data-p="'+p+'" disabled>'
         + '<span class="qp-name" style="color:'+QP_COLORS[p]+'">'+p+'</span>'
         + '<span class="qp-line">'+(kind==='hot'?'正在想怎么说…':'…')+'</span></button>').join('')
+    // ★ 玩法 C：三连读法挑战——同一篇依次过三种机制，过关双倍卡
+    + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
     + '<div class="qp-foot"><button class="qp-back">‹ 返回列表</button>'
     + '<span>'+(kind==='hot'?'三句话来自热榜简介接口':'三句话只基于收藏摘要')+'</span></div>';
   pop.classList.add('show');
   const back = pop.querySelector('.qp-back');
   // 同样要 stopPropagation：返回会重画 pop，按钮脱离 DOM 会被误判成外部点击
   if(back) back.onclick = (e)=>{ e.stopPropagation(); _ctClose(); kind==='hot' ? ctOpenHot() : ctOpenFav(); };
+  const tri = pop.querySelector('#qpTriple');
+  if(tri) tri.onclick = (e)=>{ e.stopPropagation(); qpTripleStart(item, kind); };
   const fill = (p, line)=>{
     if(tok !== _qpTok) return;
     const row = pop.querySelector('.qp-row[data-p="'+p+'"]');
@@ -6557,6 +6574,157 @@ async function qpStart(p, item, kind){
   try{ if(persona !== p) await setPersona(p); }catch(e){}
   _ctQuote(item.title, kind);
   try{ ctRefreshGates(); }catch(e){}
+}
+
+// ── 玩法 C：三连读法挑战（先生问 → 阿修抠 → 月见锚）─────────────
+// 数据驱动：每关问句由后端从标题/摘要构造（零模型、只用持有文本），
+// 用户回答存 SESSION["triple"]["steps"]；三关全过 → 后端走现有锚点/抽卡
+// 链路发双卡（第二张稀有度+1），前端复用 P0-4 canvas 出金句卡。
+// send() 在三连激活期间把输入交给 tripleAnswer；busy 守卫 + try 包裹。
+let _tripleBusy = false;
+async function qpTripleStart(item, kind){
+  if(_tripleBusy) return;
+  _tripleBusy = true;
+  try{
+    _ctClose();
+    try{
+      CUR_TOPIC = {title:item.title, content:(item.excerpt||item.title)};
+      const mmName2 = document.getElementById('mmArtName');
+      if(mmName2) mmName2.textContent = item.title;
+    }catch(e){}
+    const r = await api('/api/triple/start', {method:'POST',
+      body:{title:item.title||'', excerpt:item.excerpt||''}});
+    if(!r || !r.ok){
+      try{ await aiSay('三连挑战没开起来——稍后再点一次试试。', 400); }catch(e){}
+      return;
+    }
+    window._triple = {active:true, stage:0, title:item.title||''};
+    try{ if(persona !== '先生') await setPersona('先生'); }catch(e){}
+    await aiSay('🗡️ <b>三连读法挑战</b>：《'+esc(item.title||'')+'》<br>'
+      + '<span style="font-size:12.5px;color:var(--dim)">三关：先生拷问前提 → 阿修陪你抠卡点 → '
+      + '月见记情感锚。三关全过，双倍卡 + 一张金句卡。直接在下面输入你的回答。</span>', 500);
+    await aiSay(esc(r.ask||''), 600);
+    try{ ctRefreshGates(); }catch(e){}
+    enableInput(true);
+  }catch(e){
+    try{ await aiSay('三连挑战没开起来——网络打了个盹，稍后再点一次。', 400); }catch(_){}
+  }finally{ _tripleBusy = false; }
+}
+async function tripleAnswer(v){
+  const t = window._triple;
+  if(!t || !t.active){ enableInput(true); return; }
+  const thinking = await aiSay('', 300);
+  const bub = thinking.querySelector('.bubble');
+  bub.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'
+    + '<span style="font-size:12px;color:var(--dim);margin-left:8px">记下这一关…</span>';
+  try{
+    const r = await api('/api/triple/answer', {method:'POST', body:{text:v}});
+    if(!r || !r.ok){
+      bub.textContent = (r && r.error) || '这一关没记上——再说一遍？';
+      enableInput(true);
+      return;
+    }
+    if(!r.done){
+      // 下一关：切到对应人格的窗口，问句写进那条对话线
+      t.stage = r.stage;
+      const p = r.persona || '先生';
+      try{ thinking.remove(); }catch(e){}
+      try{ if(persona !== p) await setPersona(p); }catch(e){}
+      await aiSay(esc(r.ask||''), 600);
+      enableInput(true);
+      return;
+    }
+    // ── 三关全过：双卡 + 金句卡 ──
+    t.active = false;
+    const rw = r.reward || {};
+    bub.innerHTML = '🎉 <b>三关全过！</b>先生问、阿修抠、月见锚——《'
+      + esc(t.title) + '》你用三种机制读了一遍。';
+    try{ await restoreFromServer(); }catch(e){}
+    const cb = await aiSay('🎴 双卡到手：认知卡 · <b>'+esc(rw.rarity||'')+'</b> + 加成卡 · <b>'
+      + esc(rw.rarity_up||'')+'</b>（稀有度+1）。<br>'
+      + '<span style="font-size:12.5px;color:var(--dim)">你第一关说的前提判断已收录为认知锚点——'
+      + '这就给你画一张金句卡。</span>', 600);
+    try{ foxTip(cb, '三连读法过关！<b>双倍卡</b>到手——这是三种机制都读通的证明。', 'cheer'); }catch(e){}
+    try{ ctRefreshGates(); }catch(e){}
+    // 加成卡卡面先弹（复用现有抽卡弹层），收起后接着画金句卡（P0-4 canvas）
+    try{
+      const d = await api('/api/cards');
+      const cs = (d && d.cards) || [];
+      const c = cs[cs.length-1];
+      if(c){
+        showCardOverlay(c.title||'三连加成卡', c.rows||[], false,
+          (typeof c.rare==='number' ? c.rare : null),
+          ()=>{ setTimeout(()=>{ try{ ctDoQuote(); }catch(e){} }, 350); });
+      }else{
+        setTimeout(()=>{ try{ ctDoQuote(); }catch(e){} }, 350);
+      }
+    }catch(e){
+      setTimeout(()=>{ try{ ctDoQuote(); }catch(e){} }, 350);
+    }
+    enableInput(true);
+  }catch(e){
+    bub.textContent = '这一关没发出去（网络打了个盹）。再说一遍——三关进度都存着。';
+    enableInput(true);
+  }
+}
+
+// ── 玩法 A：菜鸟→宗师 梯队解锁 ─────────────────────────────
+// 核心组 5 chip 常驻；进阶组默认收起在「+ 更多」后面。
+// 解锁判据 = /api/anchors count>0（learned 非空）。刷新时机：
+//   ① 页面打开 ctRefreshGates 首次跑（老会话有数据 → 静默直接展开）
+//   ② freeChat 流里出现「认知锚点已记录/🎴」→ 即时 ctRefreshGates
+// 首次在线解锁才弹 foxTip（加载恢复不重复打扰）；展开幂等、try 包裹。
+let _ctAdvOpen = false, _ctGateInit = false, _ctAnchorLive = false, _ctManualOpen = false;
+function ctUnlockTip(){
+  try{
+    const pane = document.getElementById('msgs-' + persona);
+    const bodies = pane ? pane.querySelectorAll('.msg-body') : [];
+    const last = bodies.length ? bodies[bodies.length - 1] : null;
+    if(last){
+      foxTip(last, '你点亮<b>第一个知识点</b>，更多招式解锁了。', 'cheer');
+      try{ scrollMsgs(); }catch(e){}
+    }
+  }catch(e){}
+}
+function ctApplyUnlock(n){
+  // 状态跟随数据（幂等）：有锚点 → 展开；空数据且没手动 peek → 收起。
+  try{
+    const row = document.getElementById('ctRowAdv');
+    const more = document.getElementById('ctMore');
+    if(!row) return;
+    const open = n > 0 || _ctManualOpen;
+    if(open && !_ctAdvOpen){
+      _ctAdvOpen = true;
+      row.style.display = '';
+      if(more) more.style.display = 'none';
+    }else if(!open && _ctAdvOpen){
+      _ctAdvOpen = false;
+      row.style.display = 'none';
+      if(more) more.style.display = '';
+    }
+    if(n > 0){
+      // 页面打开后的第一次 ctRefreshGates 静默（老会话/首访自动填数据恢复）；
+      // 之后在线看到第一个锚点才提示一次。
+      if(_ctGateInit && !_ctAnchorLive) ctUnlockTip();
+      _ctAnchorLive = true;
+    }else{
+      _ctAnchorLive = false;  // 数据清空（reset）后再学出锚点，仍算「第一个」
+    }
+    _ctGateInit = true;
+  }catch(e){}
+}
+function ctMoreExpand(){
+  // 手动点「+ 更多」：先 peek 进阶组（置灰说明仍在），不算锚点解锁、不弹 foxTip
+  try{
+    _ctManualOpen = true;
+    _ctAdvOpen = true;
+    const row = document.getElementById('ctRowAdv');
+    const more = document.getElementById('ctMore');
+    if(row) row.style.display = '';
+    if(more) more.style.display = 'none';
+    const hint = document.getElementById('ctHint');
+    if(hint) hint.textContent = '进阶招式会随你的修炼逐个点亮';
+  }catch(e){}
 }
 
 // ── chips 扩功能（需求B）：复用现有端点，没数据置灰并说明 ─────
@@ -6613,6 +6781,8 @@ async function ctRefreshGates(){
     const a = await api('/api/anchors');
     const n = (a && a.count) || 0;
     set('ctQuote', n>0, n>0 ? '用你验证过的 '+n+' 条主张画一张分享卡' : '还没有已验证的认知锚点——对话里验证通过一条，这里会亮');
+    // ★ 玩法 A：第一个已验锚点 → 进阶组自动展开（幂等）
+    ctApplyUnlock(n);
   }catch(e){ set('ctQuote', false, '认知锚点暂时取不到'); }
   // 今日认知：≥2 篇收藏或 ≥2 张技能卡才亮（洞察链冷启动要 ≥2 篇）
   try{
@@ -8104,6 +8274,8 @@ async function send(){
   userSay(v);
   $('#inp').value='';
   enableInput(false);
+  // ★ 玩法 C：三连读法激活期间，输入交给挑战链路（三关三人格）
+  if(window._triple && window._triple.active){ await tripleAnswer(v); return; }
   if(stage==='light'){ await submitLight(v); return; }
   if(stage==='stance'){ await judgeStance(v); return; }
   if(stage==='heavy'){
@@ -8333,6 +8505,11 @@ async function freeChat(text){
     bub.textContent = '我没接住这句。换个说法？或者点下面的收藏夹，挑一篇我带你读。';
   }else{
     bub.textContent = reply;
+  }
+  // ★ 玩法 A：锚点产生/验证通过 → 即时刷新 chips 门控 + 梯队解锁
+  //   （页面打开时 ctRefreshGates 已刷过一次，这里是「锚点产生时」的即时刷新）
+  if(reply.indexOf('认知锚点已记录')>=0 || reply.indexOf('🎴')>=0){
+    try{ ctRefreshGates(); }catch(e){}
   }
   // ★ P2.1 锚点抽卡：后端验证通过会按层级抽卡（回复里带 🎴）。
   //   前端用服务端稀有度重建技能卡，并把卡面弹出来 —— 认知增长变成可见奖励。
@@ -8689,6 +8866,8 @@ try{
   const _cqc=document.getElementById('ctQuote'); if(_cqc) _cqc.onclick=ctDoQuote;
   const _ci=document.getElementById('ctInsight'); if(_ci) _ci.onclick=ctDoInsight;
   const _chc=document.getElementById('ctHotCat'); if(_chc) _chc.onclick=()=>ctOpenHot(true);
+  // 玩法 A：「+ 更多」手动展开（锚点解锁时 ctApplyUnlock 自动展开）
+  const _cmore=document.getElementById('ctMore'); if(_cmore) _cmore.onclick=ctMoreExpand;
   ctRefreshGates();
   setInterval(()=>{ try{ ctRefreshGates(); }catch(e){} }, 60000);
   document.addEventListener('click',(e)=>{

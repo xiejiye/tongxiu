@@ -2,7 +2,8 @@
 """输入框 chips 第二批六功能（P0/P1）+ 12 chip 布局 真跑验证。
 
 P0-1 搜问题 / P0-2 继续上次 / P0-3 收藏考古 / P0-4 金句卡 / P1-1 今日认知 / P1-2 热榜分类
-布局：1440px 两行各 6 不排爆；820px 可用；390px 行内横滚。
+布局（玩法 A 后契约）：新手核心 5 chip +「+ 更多」；锚点解锁后 12 chip 两行；
+1440px 不排爆；820px 可用；390px 行内横滚。
 纪律：正常路径 + 空数据置灰 + 异常路径不崩 + 零 JS 错误。
 """
 import sys
@@ -30,17 +31,22 @@ def gate(pg, cid):
 
 
 def layout_js(pg):
+    # ★ 玩法 A 后：只数「可见」chip/行（进阶组收起时 display:none，
+    #   offsetTop 恒 0 会污染单行判定）。「+ 更多」单独报告。
     return pg.evaluate("""(()=>{
-      const rows=[...document.querySelectorAll('.composer-tools .ct-row')];
-      const chips=[...document.querySelectorAll('.composer-tools .ct-chip')];
+      const vis = el => !!(el && el.offsetParent !== null);
+      const rows=[...document.querySelectorAll('.composer-tools .ct-row')].filter(vis);
+      const chips=[...document.querySelectorAll('.composer-tools .ct-chip')].filter(vis);
       const rowInfo=rows.map(r=>{
-        const cs=[...r.querySelectorAll('.ct-chip')];
+        const cs=[...r.querySelectorAll('.ct-chip')].filter(vis);
         const tops=new Set(cs.map(c=>c.offsetTop));
         return {n:cs.length, oneLine:tops.size===1,
                 scrollW:r.scrollWidth, clientW:r.clientWidth};
       });
       const ct=document.getElementById('composerTools');
       return {chips:chips.length, rows:rowInfo,
+              moreVisible: vis(document.getElementById('ctMore')),
+              advVisible: vis(document.getElementById('ctRowAdv')),
               overflow: ct.scrollWidth>ct.clientWidth+2};
     })()""")
 
@@ -61,11 +67,26 @@ def main():
         pg.goto(BASE + "/")
         pg.wait_for_timeout(9000)
 
-        # ── 0. 布局：12 chip = 两行 × 6 ──
+        # ── 0. 布局 · 玩法 A 梯队解锁：新手核心 5 +「+ 更多」；解锁后 12 chip 两行 ──
+        # 首访会自动填演示数据（既有机制，不动）→ 先 reset 本会话拿真空状态
+        pg.evaluate("async()=>{await api('/api/reset',{method:'POST',body:{}});"
+                    "await ctRefreshGates();}")
+        pg.wait_for_timeout(600)
+        L0 = layout_js(pg)
+        check("布局·新手核心 5 + 更多",
+              L0["chips"] == 6 and L0["moreVisible"] and not L0["advVisible"]
+              and len(L0["rows"]) == 1,
+              "visible=" + str(L0["chips"]) + " more=" + str(L0["moreVisible"])
+              + " adv=" + str(L0["advVisible"]))
+        # 种数据（learned 非空）→ 进阶组自动展开成完整两行
+        pg.evaluate("async()=>{await api('/api/demo/seed',{method:'POST',body:{}});"
+                    "await ctRefreshGates();}")
+        pg.wait_for_timeout(800)
         L = layout_js(pg)
-        check("布局·共 12 个 chip", L["chips"] == 12, "chips=" + str(L["chips"]))
-        check("布局·两行各 6", len(L["rows"]) == 2 and all(r["n"] == 6 for r in L["rows"]),
-              str([r["n"] for r in L["rows"]]))
+        check("布局·解锁后 12 chip 两行",
+              L["chips"] == 12 and len(L["rows"]) == 2
+              and not L["moreVisible"] and L["advVisible"],
+              "chips=" + str(L["chips"]) + " rows=" + str([r["n"] for r in L["rows"]]))
         check("布局·1440px 每行单行不排爆",
               all(r["oneLine"] for r in L["rows"]) and not L["overflow"],
               str([(r["oneLine"], r["scrollW"], r["clientW"]) for r in L["rows"]]))
