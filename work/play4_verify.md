@@ -164,6 +164,5 @@
 
 ## 6. 提交
 
-- `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿
-  （play3 B harness 修模型内容假红，判据项数不变）（已推送 xiejiye/tongxiu main）
-- 本补记提交：docs(work): play4_verify 补提交哈希
+- `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿（已推送 xiejiye/tongxiu main）
+- `b571785` fix(test): play3 B harness 终版（从纠偏提示解析实际前半句，两分支真跑 36/36）+ 本验证文档
