@@ -364,6 +364,35 @@ def ladder_state(learned: List[Dict]) -> Dict:
     }
 
 
+def free_chat_anchor_layer(learned: List[Dict], topic: str):
+    """P1.4：自由对话新锚点该记在第几层（复用四层定义，不另起一套）。
+
+    规则（对应方案 C2.4「两个 L1 → 推他去 L2」与 F3「产出 2 个同话题
+    锚点，确认触发层级提升」——计数含即将写入的新锚点）：
+    - 该话题还没有锚点 → 新锚点记 L1
+    - 已有锚点 → 新锚点升一层（封顶 L4）：同话题站住两次，就往下一层推
+    - 每次只升一层，不跳级
+
+    Returns:
+        (layer, same_topic_count_before, promoted)
+    """
+    tp = (topic or "").strip()
+    same = [it for it in (learned or [])
+            if (it.get("topic") or "").strip() == tp]
+    if not same:
+        return 1, 0, False
+    mx = 1
+    for it in same:
+        try:
+            lay = int(it.get("layer") or 1)
+        except (TypeError, ValueError):
+            lay = 1
+        mx = max(mx, min(4, max(1, lay)))
+    if mx < 4:
+        return mx + 1, len(same), True
+    return mx, len(same), False
+
+
 # ============ 沉迷度度量（可验证，不吹） ============
 
 def engagement_signals(session: Dict) -> Dict:

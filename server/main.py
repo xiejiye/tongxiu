@@ -356,6 +356,49 @@ def _validate_rephrase(claim, user_rephrase):
     return matched >= 2 or len(user_rephrase) >= 30
 
 
+# ── P1.1 先生问题分层：追问要有方向，不是固定三句 ──────────────
+# 方案 A2.1/B1：按认知层级分四类问题池，判据只做关键词级的保守判断
+#（是什么→L1 / 为什么→L2 / 能用吗→L3 / 都对吗→L4），拿不准就落 L1，绝不跳级。
+# 层级语义复用 ladder.DEPTH_LAYERS（现象/机制/结构/范式），不另起一套。
+_SIR_FALLBACK = {
+    1: ["——那这个说法依赖什么前提？",
+        "——反过来问一句：要是它不成立呢？",
+        "——所以你觉得，卡住你的到底是哪一步？"],
+    2: ["——什么情况下它会失效？",
+        "——它的边界在哪？"],
+    3: ["——这个结构在别的地方成立吗？",
+        "——能搬到另一个领域吗？"],
+    4: ["——如果这整套假设本身就是错的呢？",
+        "——最初是谁教给你这个假设的？"],
+}
+_SIR_LAYER_CUES = (
+    (4, ("都对吗", "都是错", "全错了", "整套", "假设本身", "前提本身", "根本就不对")),
+    (3, ("能用吗", "能不能用", "别的地方", "别的领域", "其他地方", "换个领域",
+         "迁移", "搬到")),
+    (2, ("为什么", "为啥", "机制", "原理", "怎么做到", "怎么生效", "失效", "边界")),
+    (1, ("是什么", "什么意思", "我觉得", "我认为", "应该", "结论")),
+)
+
+
+def _cog_layer_of(text: str) -> int:
+    """用户这句话停在第几层（保守：高层 cues 先判，命不中一律 L1）。"""
+    t = text or ""
+    for lay, cues in _SIR_LAYER_CUES:
+        if any(k in t for k in cues):
+            return lay
+    return 1
+
+
+def _sir_fallback_question(last_q: str) -> str:
+    """按用户这句话的认知层级选兜底追问；同层轮换，避免相邻重复。"""
+    lay = _cog_layer_of(last_q)
+    pool = _SIR_FALLBACK[lay]
+    key = f"_sir_idx_l{lay}"
+    i = (int(SESSION.get(key, -1)) + 1) % len(pool)
+    SESSION[key] = i
+    return pool[i]
+
+
 def session_stats() -> Dict:
     return {"active_sessions": len(_SESSIONS), "max": _SESSION_MAX, "ttl_s": _SESSION_TTL}
 
@@ -579,6 +622,61 @@ def _save_ritual(text: str):
         return
 
 
+# ── P1.3 恋人卡点记忆：记住他亲口说过的「不懂/卡住」──────────────
+# 方案 A4.2：恋人只记 rituals 不记「上次卡在哪」，锚定没有连续性。
+# 反编造边界与 _remember_facts 完全一致：只从**用户消息**规则式抽取，
+# 宁缺毋滥；注入时只许提列出的卡点，且只在话题相关时提。
+_STUCK_PAT = ("不懂", "看不懂", "不明白", "没弄懂", "没想通", "想不通",
+              "卡在", "是什么意思", "是啥意思")
+
+
+def _extract_stuck(text: str):
+    """按小句抽取卡点：整句保留（「我不懂复利怎么算」），不做语义推测。"""
+    t = (text or "").strip().replace(chr(10), " ")
+    for sep in ("。", "！", "？", "；", "!", "?", ";"):
+        t = t.replace(sep, "，")
+    out = []
+    for seg in t.split("，"):
+        seg = seg.strip()
+        if not (5 <= len(seg) <= 26):
+            continue
+        if any(p in seg for p in _STUCK_PAT) and seg not in out:
+            out.append(seg)
+    return out
+
+
+def _lover_stuck_points(msgs):
+    """记录他亲口说的卡点（三人格共享记录）；只在恋人上下文注入。"""
+    try:
+        last_user = ""
+        for m in reversed(msgs or []):
+            if m.get("role") == "user":
+                last_user = m.get("content") or ""
+                break
+        pts = SESSION.setdefault("stuck_points", [])
+        for s in _extract_stuck(last_user):
+            if s not in pts:
+                pts.append(s)
+        SESSION["stuck_points"] = pts[-5:]
+        if not pts:
+            return msgs
+        for m in msgs:
+            if m.get("role") != "system":
+                continue
+            c = m.get("content") or ""
+            if ("恋人" in c or "月见" in c) and "【他上次卡的地方】" not in c:
+                body = "；".join(f"{i+1}) {x}" for i, x in enumerate(pts))
+                m["content"] = c + (
+                    chr(10) + "【他上次卡的地方】" + body
+                    + chr(10) + "只在他这次的话题和某条相关时，轻轻提一句"
+                    "「是不是又碰到那个坎了」；不相关就别硬扯，"
+                    "更不许编他没说过的新卡点。")
+            break
+    except Exception:
+        pass
+    return msgs
+
+
 # ★ 2026-11-29 赛道护栏：本项目报名「AI × 知识与探索」。
 #   三个人格是"三种读知乎的方式"，不是三种陪聊。
 #   鲜活可以有，但每一轮的落点必须回到「他收藏的内容 / 那个问题」上，
@@ -679,6 +777,37 @@ def _apply_mode(msgs):
         pass
 
     mode = _mode_of(last_user)
+    # ★ P1.4 自由对话接入四层阶梯（方案 A5.2）：他抛出主张时，
+    #   告诉先生这句停在第几层、下一层该问什么。层级定义复用 ladder.py，
+    #   判据保守（关键词级，拿不准不注入），只在 study 场景生效。
+    try:
+        if mode == "study":
+            _claim_cues = ("我觉得", "我认为", "我的理解", "说到底", "说白了",
+                           "其实就是", "我想通了", "应该")
+            _t = (last_user or "").strip()
+            if (len(_t) >= 12 and not _t.endswith(("？", "?"))
+                    and any(k in _t for k in _claim_cues)):
+                import ladder as _ld
+                _lay = _cog_layer_of(_t)
+                _nxt = min(4, _lay + 1)
+                _push = {1: "问他这个结论依赖什么前提",
+                         2: "问他什么情况下它会失效",
+                         3: "问他这个结构在别的地方成立吗",
+                         4: "问他如果这整套假设本身就是错的呢"}[_nxt]
+                _suf = (f"〈认知阶梯〉他这句主张停在第{_lay}层"
+                        f"（{_ld.DEPTH_LAYERS[_lay]['name']}）。"
+                        f"用一个第{_nxt}层（{_ld.DEPTH_LAYERS[_nxt]['name']}）的问题"
+                        f"把他往上推：{_push}。只推一层，别跳级，"
+                        f"也别把「层」这个字说出口。")
+                for m in msgs:
+                    if m.get("role") != "system":
+                        continue
+                    c = m.get("content") or ""
+                    if "「先生」" in c and "〈认知阶梯〉" not in c:
+                        m["content"] = c + chr(10) + _suf
+                    break
+    except Exception:
+        pass
     if mode != "chitchat":
         return msgs
     for m in msgs:
@@ -715,6 +844,7 @@ async def chat(req: ChatReq):
         pass
     msgs = _remember_facts(msgs)
     msgs = _rituals_of_msgs(msgs)
+    msgs = _lover_stuck_points(msgs)
     msgs = _inject_fav_manifest(msgs)
     msgs = _apply_mode(msgs)
     _is_lover = any(("恋人" in (m.get("content") or "") or "月见" in (m.get("content") or ""))
@@ -828,11 +958,9 @@ async def chat(req: ChatReq):
                         "——这篇你打算一口气读完，还是先读第一段？",
                     ])
                 else:
-                    yield _rnd.choice([
-                        "——那这个说法依赖什么前提？",
-                        "——反过来问一句：要是它不成立呢？",
-                        "——所以你觉得，卡住你的到底是哪一步？",
-                    ])
+                    # ★ P1.1：按他这句话的认知层级（L1-L4）选追问池，
+                    #   不再固定三句 —— 追问要有方向。
+                    yield _sir_fallback_question(_last_q)
             elif ("月见" in _sys_all or "恋人" in _sys_all) and not _cited_now:
                 # ★ 2026-11-29 压测发现：恋人 100 轮里有 46 轮回复**完全不出现"我"**，
                 #   只剩讲解和提问，关系锚定丢了 —— 那就和先生没区别了。
@@ -871,16 +999,55 @@ async def chat(req: ChatReq):
                 if _validate_rephrase(anchor.get("claim", ""), user_rephrase):
                     # 验证通过：写入 learned
                     import time as _t
-                    SESSION.setdefault("learned", []).append({
+                    import ladder as _ld
+                    _learned = SESSION.setdefault("learned", [])
+                    # ★ P1.4 锚点接入四层阶梯：同话题已有 ≥2 个锚点 → 升一层
+                    #  （复用 ladder.free_chat_anchor_layer，不另起一套）
+                    _lay, _same_n, _promoted = _ld.free_chat_anchor_layer(
+                        _learned, anchor["topic"])
+                    _learned.append({
                         "topic": anchor["topic"],
-                        "layer": 1,  # 自由对话默认 L1
+                        "layer": _lay,
                         "one_line": anchor["claim"],
                         "insight": anchor["insight"],
                         "verified": True,
                         "at": _t.time(),
                     })
+                    SESSION["learned"] = _learned
                     _add_xp(10)
+                    # ★ P1.5 验证通过的锚点自动建 FSRS 记忆卡（复用 spaced.create_card），
+                    #   同步点亮知识地图和技能卡 —— 对话产出从此可复习、可见。
+                    try:
+                        _skill = (anchor["topic"] if anchor["topic"] != "通用认知"
+                                  else anchor["claim"][:12])
+                        _art = ("《" + anchor["topic"] + "》"
+                                if anchor["topic"] != "通用认知" else "自由对话")
+                        _mc = SESSION.setdefault("memory_cards", [])
+                        if not any(c.get("skill") == _skill and c.get("article") == _art
+                                   for c in _mc):
+                            _mc.append(spaced.create_card(
+                                _skill, _art, rating=spaced.RATING_GOOD))
+                            SESSION["memory_cards"] = _mc
+                            _km = SESSION.setdefault("knowledge_map", [])
+                            _km.append({"skill": _skill, "article": _art,
+                                        "tags": ["自由对话"], "at": int(_t.time())})
+                            SESSION["knowledge_map"] = _km
+                            _cds = SESSION.setdefault("cards", [])
+                            _cds.append({
+                                "title": _art + " · 对话锚点",
+                                "rows": ["你的主张：" + anchor["claim"][:60],
+                                         "AI 指出的盲区：" + anchor["insight"][:60],
+                                         "你已用自己的话复述通过，纳入间隔复习。"],
+                                "tree_name": _skill,
+                                "tags": ["自由对话"],
+                            })
+                            SESSION["cards"] = _cds
+                    except Exception:
+                        pass
                     yield f"\n\n✅ 认知锚点已记录：{anchor['claim'][:30]}..."
+                    if _promoted:
+                        yield (f"\n🎯 你在「{anchor['topic']}」上已经有 {_same_n + 1} 个认知点了，"
+                               f"这个记到了第 {_lay} 层。下次聊它，我会问你更深一层的问题。")
                     SESSION.pop("pending_anchor")
                 else:
                     # 未通过：给提示，不直接失败
