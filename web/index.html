@@ -888,8 +888,11 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ct-chip:hover{border-color:var(--p1);color:var(--p1)}
 .ct-chip.on{border-color:var(--p1);color:var(--p1);
   background:color-mix(in srgb,var(--p1) 10%,var(--panel-strong))}
+.ct-chip[disabled]{opacity:.45;cursor:default}
+.ct-chip[disabled]:hover{border-color:var(--line-strong);color:var(--dim)}
 .ct-hint{font-size:11px;color:var(--faint)}
 @media(max-width:720px){.composer-tools{padding:6px 12px 0;overflow-x:auto}}
+@media(min-width:721px){.composer-tools{flex-wrap:wrap;row-gap:6px}}
 
 /* 引用选择面板 */
 .ct-pop{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:360;
@@ -905,6 +908,23 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .ct-item:hover{background:var(--panel-strong)}
 .ct-item i{display:block;font-style:normal;font-size:11px;color:var(--faint);margin-top:2px}
 .ct-empty{text-align:center;color:var(--faint);font-size:12px;padding:16px 0}
+
+/* 人格速览层：选文后，三个人格各一句（≤35字），点谁就跟谁开聊 */
+.qp-title{font-size:13px;color:var(--text);font-weight:600;padding:2px 4px;line-height:1.5}
+.qp-src{font-size:11px;color:var(--faint);padding:2px 4px 8px}
+.qp-row{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;
+  padding:9px 10px;border-radius:10px;border:none;background:transparent;cursor:pointer;
+  color:var(--text);font-size:12px;line-height:1.55;transition:.15s;font-family:inherit}
+.qp-row:hover{background:var(--panel-strong)}
+.qp-row[disabled]{cursor:default;opacity:.6}
+.qp-row[disabled]:hover{background:transparent}
+.qp-name{flex-shrink:0;font-weight:700;font-size:12px;min-width:34px}
+.qp-line{flex:1;color:var(--dim)}
+.qp-row:hover .qp-line{color:var(--text)}
+.qp-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:8px 4px 0;font-size:11px;color:var(--faint)}
+.qp-back{border:none;background:transparent;color:var(--p1);font-size:11px;cursor:pointer;
+  padding:4px 6px;font-family:inherit;flex-shrink:0}
 
 /* 首层次入口 chips：星图 / 挑收藏 */
 .first-cta-sub{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
@@ -2164,6 +2184,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     <div class="composer-tools" id="composerTools">
       <button class="ct-chip" id="ctHot">知乎热榜</button>
       <button class="ct-chip" id="ctFav">我的收藏</button>
+      <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
+      <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
+      <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
+      <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
       <span class="ct-hint" id="ctHint"></span>
     </div>
     <div class="input-bar">
@@ -6223,17 +6247,20 @@ async function ctOpenHot(){
   }
   _ctClose();
   if(btn) btn.classList.add('on');
-  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条引用进对话</span></div>'
+  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
   try{
     const d = await api('/api/zhihu/hot');
     const items = (d.items||[]).slice(0, 8);
-    pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条引用进对话</span></div>'
+    pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
       + items.map((it,i)=>`<button class="ct-item" data-i="${i}">${i+1}. ${esc(it.title)}`
           + `<i>🔥 ${esc(it.hot||'')}</i></button>`).join('');
     pop.querySelectorAll('.ct-item').forEach(b2=>{
-      b2.onclick = ()=> _ctQuote(items[+b2.dataset.i].title, 'hot');
+      // ★ 需求A：选文先过「人格速览层」——三人格各一句，点谁跟谁开聊
+      // stopPropagation：ctQuickPeek 会替换 pop 内容，本按钮随即脱离 DOM，
+      // 冒泡到 document 的「点外面关面板」会误判成外部点击、把刚开的面板关掉
+      b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(items[+b2.dataset.i], 'hot'); };
     });
   }catch(e){
     pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b></div>'
@@ -6248,7 +6275,7 @@ async function ctOpenFav(){
   }
   _ctClose();
   if(btn) btn.classList.add('on');
-  pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>按收藏时间从近到远</span></div>'
+  pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>点一篇，先看三个人格怎么说</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
   try{
@@ -6272,13 +6299,204 @@ async function ctOpenFav(){
           + `<i>${it.days_ago!=null ? it.days_ago+' 天前收藏' : '收藏时间未知'}`
           + `${it.read_pct!=null ? ' · 已读 '+it.read_pct+'%' : ''}</i></button>`).join('');
     pop.querySelectorAll('.ct-item').forEach(b2=>{
-      b2.onclick = ()=> _ctQuote(items[+b2.dataset.i].title, 'fav');
+      // ★ 需求A：收藏同样先过速览层（摘要重写；无摘要诚实说只有标题）
+      b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(items[+b2.dataset.i], 'fav'); };
     });
   }catch(e){
     pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b></div>'
       + '<div class="ct-empty">收藏夹暂时取不到，稍后再试</div>';
   }
 }
+// ── 人格速览层（需求A）───────────────────────────────────────
+// 选文后不直接开聊：先生/同伴/恋人各给一句 ≤35 字的速览，
+// 用户点谁，就以谁的人格带着这篇进现有 chat 链路。
+// 内容来源（不编造）：热榜 = /api/zhihu/brief（三 persona 并行）；
+// 收藏 = 摘要前 120 字按人格重写；无摘要 = 诚实写「只有标题」。
+let _qpTok = 0;
+const QP_PERSONAS = ['先生','同伴','恋人'];
+const QP_COLORS = {'先生':'#7c8cff','同伴':'#34d399','恋人':'#f472b6'};
+function _qpClamp(s, n){
+  s = String(s||'').trim().replace(/\s+/g,'');
+  const a = [...s];
+  return a.length > n ? a.slice(0, n-1).join('') + '…' : s;
+}
+// 热榜：brief.what 优先；撞句降级 brief.why；再撞用人格专属前缀+标题（只基于标题，不编内容）
+function _qpHotLine(p, brief, used, title){
+  const fb = {'先生':'拆前提：'+_qpClamp(title,31),
+              '同伴':'我也没想通：'+_qpClamp(title,29),
+              '恋人':'戳心的是：'+_qpClamp(title,30)}[p];
+  const cand = [];
+  if(brief && brief.what) cand.push(_qpClamp(brief.what, 35));
+  if(brief && brief.why) cand.push(_qpClamp(brief.why, 35));
+  cand.push(fb);
+  for(const c of cand){ if(c && !used.has(c)) return c; }
+  return fb;
+}
+// 收藏：摘要前 120 字重写——先生拆结构（首句）/同伴接自身（次句）/恋人情绪钩子（末句）
+function _qpFavLines(item){
+  const ex = String(item.excerpt||'').trim();
+  if(!ex) return {
+    '先生':'只有标题——它隐含了什么前提？',
+    '同伴':'只有标题，我也没读过，一起猜猜？',
+    '恋人':'只有标题——你当初为何收藏它？'};
+  const core = [...ex].slice(0,120).join('');
+  const parts = core.split(/[。！？；!?;\n]/).map(s=>s.trim()).filter(Boolean);
+  const sents = parts.length ? parts : [core];
+  // 只有一句时再按逗号拆：先生拿前半（结构主张）、同伴拿后半（接自身）——
+  // 三句切入的是摘要里不同的肉，不是同一句换前缀
+  const cc = sents[0].split(/[，、,]/).map(s=>s.trim()).filter(Boolean);
+  const c1 = sents.length>1 ? sents[0] : (cc[0]||core);
+  const c2 = sents.length>1 ? sents[1] : (cc[1]||cc[0]||core);
+  // 恋人（情绪钩子）：优先末句 / 末句的收尾分句 / 整段，取第一个与前两句不同的
+  const lastSent = sents[sents.length-1];
+  const tail = lastSent.split(/[，、,]/).map(s=>s.trim()).filter(Boolean).pop() || lastSent;
+  const used = new Set([_qpClamp(c1,30), _qpClamp(c2,30)]);
+  let c3 = null;
+  for(const cand of [sents.length>2 ? lastSent : null, tail, core]){
+    if(cand && !used.has(_qpClamp(cand,30))){ c3 = cand; break; }
+  }
+  if(!c3) c3 = core;
+  return {
+    '先生':'拆结构：'+_qpClamp(c1,31),
+    '同伴':'我也想过：'+_qpClamp(c2,30),
+    '恋人':'戳心的是：'+_qpClamp(c3,30)};
+}
+async function ctQuickPeek(item, kind){
+  const pop = _ctPop();
+  const tok = ++_qpTok;
+  const hasEx = !!String(item.excerpt||'').trim();
+  const src = kind === 'hot'
+    ? '知乎热榜' + (item.hot ? ' · 🔥 '+esc(item.hot) : '') + ' · 简介由 AI 生成'
+    : '我的收藏' + (item.days_ago!=null ? ' · '+item.days_ago+' 天前收藏' : '')
+      + (hasEx ? ' · 摘要速览（不代表全文）' : ' · 只有标题，没有摘要');
+  pop.innerHTML = '<div class="ct-pop-h"><b>人格速览</b><span>点一个人格，带着这篇开聊</span></div>'
+    + '<div class="qp-title">《'+esc(item.title||'')+'》</div>'
+    + '<div class="qp-src">'+src+'</div>'
+    + QP_PERSONAS.map(p=>'<button class="qp-row" data-p="'+p+'" disabled>'
+        + '<span class="qp-name" style="color:'+QP_COLORS[p]+'">'+p+'</span>'
+        + '<span class="qp-line">'+(kind==='hot'?'正在想怎么说…':'…')+'</span></button>').join('')
+    + '<div class="qp-foot"><button class="qp-back">‹ 返回列表</button>'
+    + '<span>'+(kind==='hot'?'三句话来自热榜简介接口':'三句话只基于收藏摘要')+'</span></div>';
+  pop.classList.add('show');
+  const back = pop.querySelector('.qp-back');
+  // 同样要 stopPropagation：返回会重画 pop，按钮脱离 DOM 会被误判成外部点击
+  if(back) back.onclick = (e)=>{ e.stopPropagation(); _ctClose(); kind==='hot' ? ctOpenHot() : ctOpenFav(); };
+  const fill = (p, line)=>{
+    if(tok !== _qpTok) return;
+    const row = pop.querySelector('.qp-row[data-p="'+p+'"]');
+    if(!row) return;
+    row.querySelector('.qp-line').textContent = line;
+    row.disabled = false;
+    row.onclick = ()=> qpStart(p, item, kind);
+  };
+  if(kind === 'fav'){
+    const lines = _qpFavLines(item);
+    QP_PERSONAS.forEach(p=> fill(p, lines[p]));
+    return;
+  }
+  // 热榜：三个人格并行要简介（同一接口，不同 persona 声线），互不相同由 _qpHotLine 保证
+  const briefs = await Promise.all(QP_PERSONAS.map(p=>
+    api('/api/zhihu/brief', {method:'POST', body:{title:item.title, hot:item.hot||'', persona:p}})
+      .catch(()=>null)));
+  if(tok !== _qpTok) return;
+  const used = new Set();
+  QP_PERSONAS.forEach((p,i)=>{
+    const line = _qpHotLine(p, briefs[i], used, item.title);
+    used.add(line);
+    fill(p, line);
+  });
+}
+async function qpStart(p, item, kind){
+  _ctClose();
+  // 把选中的篇目带进现有链路：CUR_TOPIC 供立场地图等复用，第一句由 _ctQuote 发出
+  try{
+    CUR_TOPIC = {title:item.title, content:(item.excerpt||item.title)};
+    const mmName2 = document.getElementById('mmArtName');
+    if(mmName2) mmName2.textContent = item.title;
+  }catch(e){}
+  try{ if(persona !== p) await setPersona(p); }catch(e){}
+  _ctQuote(item.title, kind);
+  try{ ctRefreshGates(); }catch(e){}
+}
+
+// ── chips 扩功能（需求B）：复用现有端点，没数据置灰并说明 ─────
+async function ctRefreshGates(){
+  const set = (id, on, tip)=>{
+    const b = document.getElementById(id);
+    if(!b) return;
+    b.disabled = !on; b.title = tip;
+  };
+  // 今天复习：FSRS 到期队列非空才亮
+  try{
+    const d = await api('/api/review/due');
+    const n = (d && d.count) || 0;
+    set('ctReview', n>0, n>0 ? '今天有 '+n+' 项快忘了，点击复习' : '记忆曲线里还没有到期项——学会后这里会亮');
+  }catch(e){ set('ctReview', false, '复习队列暂时取不到'); }
+  // 考我一下：范式迁移出题端点（零模型调用）
+  try{
+    const c = await api('/api/transfer/challenge?idx=0');
+    const ok = !!(c && c.ok);
+    window._ctQuizLevel = (c && c.unlocked) ? 1 : 0;
+    set('ctQuiz', ok, ok ? '3 道迁移题，当场验证你会不会搬结构' : '挑战题库暂不可用');
+  }catch(e){ set('ctQuiz', false, '挑战题库暂不可用'); }
+  // 立场地图：手上得先有一篇（热榜/收藏选文或深读都会写 CUR_TOPIC）
+  const hasTopic = (typeof CUR_TOPIC !== 'undefined') && CUR_TOPIC && CUR_TOPIC.title;
+  set('ctMap', !!hasTopic, hasTopic
+    ? '把《'+String(CUR_TOPIC.title).slice(0,18)+'》拆成对立立场'
+    : '先在热榜/收藏里选一篇，才有立场可拆');
+  // 写成知乎回答：有学习记录（技能卡）才亮
+  try{
+    const h = await api('/api/health');
+    const n = (h && h.cards) || 0;
+    set('ctPub', n>0, n>0 ? '把你学过的写成知乎回答草稿' : '还没有学习记录——先读懂一篇再来写回答');
+  }catch(e){ set('ctPub', false, '学习记录暂时取不到'); }
+}
+function ctDoReview(){
+  _ctClose();
+  try{ renderMemory(); }catch(e){}
+  const mp = document.getElementById('memPanel');
+  const sec = mp && mp.closest('.side-sec');
+  if(sec && sec.offsetParent){
+    sec.scrollIntoView({behavior:'smooth', block:'center'});
+  }else{
+    // 移动端侧栏不可见 → 打开认知面板抽屉
+    const fab = document.getElementById('mobFab');
+    if(fab) fab.click();
+  }
+}
+function ctDoQuiz(){
+  _ctClose();
+  const ov = document.getElementById('depthOverlay');
+  if(!ov) return;
+  ov.classList.add('show');
+  const x = document.getElementById('depthClose');
+  if(x) x.onclick = ()=> ov.classList.remove('show');
+  const acts = document.getElementById('depthActions');
+  if(acts) acts.innerHTML = '';
+  startTransferChallenge(0, 0, window._ctQuizLevel||0);
+}
+async function ctDoMap(){
+  _ctClose();
+  if(typeof CUR_TOPIC === 'undefined' || !CUR_TOPIC || !CUR_TOPIC.title) return;
+  const b = document.getElementById('ctMap');
+  const old = b ? b.textContent : '';
+  if(b){ b.textContent = '拆解中…'; b.disabled = true; }
+  try{
+    const r = await api('/api/mindmap', {method:'POST', body:{
+      mode:'topic', title:CUR_TOPIC.title, content:CUR_TOPIC.content || CUR_TOPIC.title}});
+    renderMindMap(r.mindmap, 'topic');
+  }catch(e){
+    try{ aiSay('立场地图没拆出来，再点一次试试。', 400); }catch(_){}
+  }finally{
+    if(b) b.textContent = old;
+    try{ ctRefreshGates(); }catch(e){}
+  }
+}
+function ctDoPub(){
+  _ctClose();
+  showPublish();
+}
+
 // ── 收藏夹导入 ───────────────────────────────────────────────
 // 用户手动粘贴真实收藏夹 → 全站立刻改用真实数据（不再演示）
 function openImportPanel(){
@@ -7859,6 +8077,13 @@ try{
 try{
   const _ch=document.getElementById('ctHot'); if(_ch) _ch.onclick=ctOpenHot;
   const _cf=document.getElementById('ctFav'); if(_cf) _cf.onclick=ctOpenFav;
+  // 需求B：扩功能 chips（置灰逻辑由 ctRefreshGates 按真实数据刷新）
+  const _crv=document.getElementById('ctReview'); if(_crv) _crv.onclick=ctDoReview;
+  const _cq=document.getElementById('ctQuiz'); if(_cq) _cq.onclick=ctDoQuiz;
+  const _cm=document.getElementById('ctMap'); if(_cm) _cm.onclick=ctDoMap;
+  const _cp=document.getElementById('ctPub'); if(_cp) _cp.onclick=ctDoPub;
+  ctRefreshGates();
+  setInterval(()=>{ try{ ctRefreshGates(); }catch(e){} }, 60000);
   document.addEventListener('click',(e)=>{
     const pop=document.getElementById('ctPop');
     if(!pop || !pop.classList.contains('show')) return;
