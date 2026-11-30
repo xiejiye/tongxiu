@@ -1354,6 +1354,15 @@ async def chat(req: ChatReq):
                                 _aio2.create_task(_anchor_chain_bg(list(_learned)))
                     except Exception:
                         pass
+                    # ★ 玩法①「打捞沉船」：这篇产出已验证锚点 → 标「已打捞」（幂等）
+                    try:
+                        if _salvage_try_mark(anchor["topic"]):
+                            yield ("\n⚓ 打捞成功——《"
+                                   + str(SESSION.get("salvage_target")
+                                         or anchor["topic"])[:24]
+                                   + "》从收藏夹底捞起来了，考古时间轴已标「已打捞」。")
+                    except Exception:
+                        pass
                     SESSION.pop("pending_anchor")
                 else:
                     # ★ 玩法 B「纠偏再试」：未通过不再无声循环——
@@ -2526,6 +2535,12 @@ async def ladder_depth(body: Dict):
         "at": _time.time(),
     })
     SESSION["learned"] = learned[-80:]
+    # ★ 玩法①「打捞沉船」：这篇读透一层（升层记录）→ 尝试标「已打捞」（幂等）
+    try:
+        if _salvage_try_mark(topic):
+            r["salvaged"] = True
+    except Exception:
+        pass
     # 记住刚读完的话题，供 /api/next-read 排除——避免"刚读完又推继续读"
     SESSION["last_article_topic"] = topic
 
@@ -2857,6 +2872,13 @@ async def favorites_archaeology():
                       "tag_source": "import" if not (f.get("tags")) else "seed"})
     items.sort(key=lambda x: -x["days"])   # 最久的排前面
 
+    # ★ 玩法①「打捞沉船」：打捞标记只读 SESSION["salvaged_favs"]——
+    #   绝不回写 real_favorites 元数据、不触发 auto_sync（红线：真实收藏只读）。
+    #   ghost/oldest/newest 是 items 里同一 dict 的引用，标记自动带上。
+    _sf = SESSION.get("salvaged_favs") or {}
+    for it in items:
+        it["salvaged"] = it["title"] in _sf
+
     oldest = items[0] if items else {}
     newest = items[-1] if items else {}
     # 兴趣漂移：最早收藏的领域 vs 最近收藏的领域
@@ -2905,7 +2927,72 @@ async def favorites_archaeology():
             "drift_new": drift, "interest_kept": kept,
             "top_domains": [{"tag": t, "n": n} for t, n in top],
             "ghost": ghost,
+            "salvaged_count": len(_sf),
             "story": story}
+
+
+# ── 玩法①「打捞沉船」（play4 Sprint1）─────────────────────────────
+# 考古时间轴上「最久没碰」的 ghost 一键捞起读透。标记只进 SESSION["salvaged_favs"]，
+# 绝不回写 real_favorites 元数据、不触发 auto_sync（红线：真实收藏只读）。
+# 终止条件 = 该篇产出一条 learned 锚点（对话验证 / 阶梯升层 / 会审 / 三连任一链路），
+# 与 learned 解耦、独立记账；同篇只标一次（幂等）。读不动就诚实收尾，不编造。
+
+def _salvage_try_mark(topic):
+    """锚点收录后尝试把当前打捞目标标「已打捞」。
+
+    topic 提取会截断到 20 字（_extract_anchor_from_turns），故用前缀/包含匹配，
+    不要求全等；匹配不上就不标（诚实：别的篇的锚点不算这篇读透）。
+    """
+    try:
+        tgt = str(SESSION.get("salvage_target") or "").strip()
+        t = str(topic or "").strip()
+        if not tgt or not t:
+            return False
+        if not (t == tgt or tgt.startswith(t) or t.startswith(tgt)):
+            return False
+        sf = SESSION.setdefault("salvaged_favs", {})
+        if tgt in sf:
+            return False
+        sf[tgt] = {"at": int(_time_mod.time()), "topic": t}
+        SESSION["salvaged_favs"] = sf
+        return True
+    except Exception:
+        return False
+
+
+@app.post("/api/salvage/start")
+async def salvage_start(body: Dict = None):
+    """点「打捞」：记下目标篇名（只存标题，不动收藏元数据）。重复 start 幂等覆盖目标。"""
+    body = body or {}
+    title = str(body.get("title") or "").strip()[:60]
+    if not title:
+        return {"ok": False, "error": "没有标题，捞不了"}
+    SESSION["salvage_target"] = title
+    return {"ok": True, "title": title,
+            "salvaged": title in (SESSION.get("salvaged_favs") or {})}
+
+
+@app.post("/api/salvage/mark")
+async def salvage_mark(body: Dict = None):
+    """手动补标入口（幂等）：只认当前打捞目标，且 learned 里已有该篇锚点才给标。
+
+    诚实防线：没产出锚点就不给「已打捞」——读透才是打捞的判据，不点一下就算。
+    """
+    body = body or {}
+    title = str(body.get("title") or "").strip()[:60]
+    sf = SESSION.get("salvaged_favs") or {}
+    if title and title in sf:
+        return {"ok": True, "salvaged": True, "already": True}
+    tgt = str(SESSION.get("salvage_target") or "").strip()
+    if not title or title != tgt:
+        return {"ok": False, "salvaged": False, "error": "这篇不是当前打捞目标"}
+    _has = any(str(it.get("topic") or "").strip() == title
+               for it in (SESSION.get("learned") or []))
+    if not _has:
+        return {"ok": False, "salvaged": False,
+                "error": "这篇还没产出认知锚点——先把它读懂一次"}
+    ok = _salvage_try_mark(title)
+    return {"ok": bool(ok), "salvaged": bool(ok)}
 
 
 @app.get("/api/immersion")
@@ -3518,6 +3605,8 @@ async def anchors_list():
                       "salvaged": bool(it.get("salvaged")),
                       "rare": it.get("rare") or max(1, min(4, int(it.get("layer") or 1))),
                       "triple": bool(it.get("triple")),
+                      # 玩法② 增量字段：三师会审来源（只读暴露）
+                      "verdict": bool(it.get("verdict")),
                       "at": it.get("at") or 0})
     items.sort(key=lambda x: -(x["at"] or 0))
     return {"ok": True, "count": len(items), "items": items[:12]}
@@ -3663,6 +3752,11 @@ async def triple_answer(body: Dict = None):
                 SESSION["memory_cards"] = _mc
         except Exception:
             pass
+        # ★ 玩法①「打捞沉船」衔接：三连读透的若是打捞目标 → 同样标「已打捞」
+        try:
+            _salvage_try_mark(st["title"])
+        except Exception:
+            pass
         reward = {"rare": _rare, "rare_up": _rare_up,
                   "rarity": _rname[_rare], "rarity_up": _rname[_rare_up],
                   "layer": _lay, "claim": _claim}
@@ -3670,6 +3764,147 @@ async def triple_answer(body: Dict = None):
         reward = {"error": "奖励发放失败"}
     return {"ok": True, "done": True, "stage": 3, "reward": reward,
             "quote": {"topic": st["title"], "claim": reward.get("claim", "")}}
+
+
+# ── 玩法②「三师会审」（play4 Sprint1：三读法并置，用户裁决）─────────────
+# 与「三连读法」的语义区分：三连 = 接力闯关（triple/start 分 3 阶段）；
+# 会审 = 并置裁决（verdict/ask 一次返回 3 格，一屏并排，零模型 3 秒出）。
+# 措辞复用 _triple_ask 的人格机制池（先生拆前提 / 阿修自曝共读 / 月见情感锚），
+# 只引用持有的 title/excerpt 切句，只有标题就照实说只有标题（诚实底线）。
+# 用户三选一 + 一句自己的理由（≥4 字）→ 理由当 claim 收录 learned（不替用户编主张）；
+# read_methods 只做自我倾向计数（soft bias），绝不进入任何排名/公开计数；
+# 本玩法不触发回写草稿（回写判据仍走 publish-draft 原生判据，不绕过）。
+
+_VERDICT_PERSONAS = ("先生", "同伴", "恋人")
+
+
+def _verdict_cells(title, excerpt):
+    """三格读法：纯函数、零模型。只切持有文本，三格各取不同的肉、互不相同。"""
+    sents = _triple_sents(excerpt)
+    t = str(title or "这篇")[:24]
+    head = sents[0][:40] if sents else ""
+    mid = sents[len(sents) // 2][:40] if sents else ""
+    if head:
+        sir = ("《" + t + "》开篇说「" + head + "」——这个说法依赖什么前提？"
+               "要是前提不成立呢？说说你的判断。")
+    else:
+        sir = ("只有标题《" + t + "》，没有摘要——这个题面隐含了什么前提？"
+               "要是前提不成立呢？说说你的判断。")
+    if mid:
+        xiu = ("这段我第一遍也卡：「" + mid + "」。"
+               "咱把这一句圈出来，你念我对——我也说说我卡哪。")
+    else:
+        xiu = ("《" + t + "》我也没读过，只有标题——这个题面我也卡。咱俩一起猜："
+               "你最想弄明白哪个词？你念我对——我也说说我卡哪。")
+    yue = ("这三格里，哪句最扎你？把它念给我听，"
+           "我帮你记成一个只有咱俩懂的锚——以后你累的时候，我们翻它出来。")
+    return [{"persona": "先生", "key": "sir", "text": sir},
+            {"persona": "同伴", "key": "xiu", "text": xiu},
+            {"persona": "恋人", "key": "yue", "text": yue}]
+
+
+@app.post("/api/verdict/ask")
+async def verdict_ask(body: Dict = None):
+    """开一场会审：同一段话，三种读法一次并置返回（零模型、不占预算）。"""
+    body = body or {}
+    title = str(body.get("title") or "").strip()[:60]
+    excerpt = str(body.get("excerpt") or "").strip()[:600]
+    if not title:
+        return {"ok": False, "error": "没有标题，开不了会审"}
+    cells = _verdict_cells(title, excerpt)
+    SESSION["verdict"] = {"title": title, "excerpt": excerpt, "cells": cells,
+                          "done": False, "at": int(_time_mod.time())}
+    return {"ok": True, "mode": "side_by_side", "title": title,
+            "cells": cells, "total": 3}
+
+
+@app.post("/api/verdict/choose")
+async def verdict_choose(body: Dict = None):
+    """裁决：三选一 + 一句自己的理由（≥4 字）。
+
+    理由 = claim 收录 learned（复用 free_chat_anchor_layer 定层 + 锚点链路）；
+    done 标志保证幂等：重复选择拒绝、read_methods 不重复计数。
+    空理由不产锚点（诚实：写不出理由就不记）。
+    """
+    body = body or {}
+    st = SESSION.get("verdict")
+    if not st:
+        return {"ok": False, "error": "没有进行中的会审——先点「三师会审」"}
+    if st.get("done"):
+        return {"ok": False, "done": True, "error": "这场会审已经裁决过了"}
+    choice = str(body.get("choice") or "").strip()
+    if choice not in _VERDICT_PERSONAS:
+        return {"ok": False, "error": "三种读法里选一种"}
+    reason = str(body.get("reason") or "").strip()
+    if len(reason) < 4:
+        return {"ok": False,
+                "error": "写一句你自己的理由（至少 4 字）——写不出理由就不产锚点"}
+    cell = next((c for c in st.get("cells") or []
+                 if c.get("persona") == choice), {})
+    st["done"] = True
+    st["choice"] = choice
+    st["reason"] = reason[:300]
+    SESSION["verdict"] = st
+    reward = {}
+    try:
+        import ladder as _ldv
+        import time as _tv
+        _learned = SESSION.setdefault("learned", [])
+        _lay, _same_n, _promoted = _ldv.free_chat_anchor_layer(_learned, st["title"])
+        _rare = max(1, min(4, int(_lay)))
+        _rname = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}
+        # 收录的主张 = 用户亲口写的理由（不替他编）；insight = 他选中的那格读法
+        _learned.append({"topic": st["title"], "layer": _lay,
+                         "one_line": reason[:100],
+                         "insight": (cell.get("text") or "")[:100],
+                         "verified": True, "verdict": True, "rare": _rare,
+                         "at": _tv.time()})
+        SESSION["learned"] = _learned
+        _add_xp(10)
+        _pm_bump("anchors_verified")
+        # 读法偏好：仅自我倾向计数（供未来默认人格 soft bias），非排行榜
+        _rm = SESSION.setdefault("read_methods", {})
+        _rm[choice] = int(_rm.get(choice, 0)) + 1
+        SESSION["read_methods"] = _rm
+        # 抽卡 / 技能卡 / FSRS：与对话锚点同链路（单卡，稀有度=层级，不随机）
+        try:
+            _draws = SESSION.setdefault("anchor_draws", [])
+            _draws.append({"topic": st["title"], "layer": _lay, "rare": _rare,
+                           "rarity": _rname[_rare], "verdict": True,
+                           "at": int(_tv.time())})
+            SESSION["anchor_draws"] = _draws[-30:]
+            _pm_bump("draws")
+            _cds = SESSION.setdefault("cards", [])
+            _cds.append({"title": "《" + st["title"][:20] + "》 · 三师会审",
+                         "rows": ["你选的读法：" + choice + "——"
+                                  + (cell.get("text") or "")[:50],
+                                  "你的理由：" + reason[:60],
+                                  "这是你从三种教法里裁决出的自己的学法。"],
+                         "tree_name": st["title"][:12], "tags": ["三师会审"],
+                         "rare": _rare})
+            SESSION["cards"] = _cds
+            _mc = SESSION.setdefault("memory_cards", [])
+            _art = "《" + st["title"] + "》"
+            _skill = st["title"][:12]
+            if not any(c.get("skill") == _skill and c.get("article") == _art
+                       for c in _mc):
+                _mc.append(spaced.create_card(_skill, _art,
+                                              rating=spaced.RATING_GOOD))
+                SESSION["memory_cards"] = _mc
+        except Exception:
+            pass
+        # 打捞衔接：这篇若正是打捞目标 → 产出锚点即标「已打捞」
+        try:
+            _salvage_try_mark(st["title"])
+        except Exception:
+            pass
+        reward = {"rare": _rare, "rarity": _rname[_rare], "layer": _lay,
+                  "claim": reason[:100], "choice": choice,
+                  "read_methods": dict(_rm)}
+    except Exception:
+        reward = {"error": "锚点收录失败"}
+    return {"ok": True, "done": True, "reward": reward,
+            "quote": {"topic": st["title"], "claim": reason[:100]}}
 
 
 @app.post("/api/persona")

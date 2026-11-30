@@ -899,6 +899,53 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   border:1px dashed var(--p1);background:color-mix(in srgb,var(--p1) 8%,transparent);
   color:var(--p1);font-size:12px;font-family:inherit;text-align:left;transition:.18s;line-height:1.5}
 .qp-challenge:hover{background:color-mix(in srgb,var(--p1) 16%,transparent)}
+/* 玩法②：三师会审入口（与三连并列，含义不同：三连=接力闯关，会审=并置裁决） */
+.qp-challenge.qp-verdict{border-color:var(--amber);color:var(--amber);
+  background:color-mix(in srgb,var(--amber) 8%,transparent)}
+.qp-challenge.qp-verdict:hover{background:color-mix(in srgb,var(--amber) 16%,transparent)}
+/* 玩法②：三师会审弹层——一屏三格并排，三选一 + 一句自己的理由 */
+.vd-overlay{position:fixed;inset:0;z-index:430;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.vd-overlay.show{display:flex}
+.vd-box{width:min(880px,94vw);max-height:88vh;overflow:auto;background:var(--bg);
+  border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px;
+  box-shadow:0 16px 50px rgba(0,0,0,.3)}
+.vd-h{display:flex;flex-direction:column;gap:3px;padding:0 2px 10px}
+.vd-h b{font-size:14px;color:var(--text)}
+.vd-h span{font-size:11.5px;color:var(--dim);line-height:1.5}
+.vd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.vd-cell{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;
+  border:1px solid var(--line-strong);border-top:3px solid var(--vdc,var(--p1));
+  background:var(--panel-strong);transition:.15s}
+.vd-cell.on{border-color:var(--vdc,var(--p1));
+  background:color-mix(in srgb,var(--vdc,var(--p1)) 10%,var(--panel-strong))}
+.vd-name{font-size:12.5px;font-weight:700;color:var(--vdc,var(--p1))}
+.vd-text{flex:1;font-size:12.5px;line-height:1.7;color:var(--text)}
+.vd-pick{border:1px solid var(--vdc,var(--p1));background:transparent;color:var(--vdc,var(--p1));
+  border-radius:999px;padding:7px 10px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px}
+.vd-cell.on .vd-pick{background:color-mix(in srgb,var(--vdc,var(--p1)) 18%,transparent)}
+.vd-reason{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.vd-reason textarea{width:100%;box-sizing:border-box;background:var(--panel-strong);
+  border:1px solid var(--line-strong);border-radius:10px;color:var(--text);
+  font-size:12.5px;line-height:1.6;padding:9px 12px;font-family:inherit;outline:none;resize:vertical}
+.vd-reason textarea:focus{border-color:var(--p1)}
+.vd-acts{display:flex;align-items:center;gap:10px}
+.vd-st{flex:1;font-size:11.5px;color:var(--faint);line-height:1.5}
+.vd-go{border:1px solid var(--p1);background:color-mix(in srgb,var(--p1) 16%,transparent);color:var(--p1);
+  border-radius:999px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.vd-go[disabled]{opacity:.5;cursor:default}
+.vd-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit;min-height:36px}
+.vd-note{font-size:10.5px;color:var(--faint);padding:10px 2px 0;line-height:1.5}
+@media(max-width:720px){.vd-grid{grid-template-columns:1fr}}
+/* 玩法①：打捞沉船——考古面板打捞按钮 + 已打捞态 + 首屏副 CTA 置灰态 */
+.ct-salvage{display:block;width:100%;text-align:left;margin:2px 0 8px;padding:9px 10px;border-radius:10px;
+  cursor:pointer;border:1px dashed var(--amber);background:color-mix(in srgb,var(--amber) 10%,transparent);
+  color:var(--amber);font-size:12px;font-family:inherit;line-height:1.5;transition:.18s}
+.ct-salvage:hover{background:color-mix(in srgb,var(--amber) 18%,transparent)}
+.ct-salvage.done{border-style:solid;opacity:.75;cursor:default;color:var(--dim);
+  border-color:var(--line-strong);background:transparent}
+.fs-chip[disabled]{opacity:.6;cursor:default}
 @media(max-width:720px){
   .composer-tools{padding:6px 12px 0;gap:6px}
   .ct-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -6530,6 +6577,8 @@ async function ctQuickPeek(item, kind){
         + '<span class="qp-line">'+(kind==='hot'?'正在想怎么说…':'…')+'</span></button>').join('')
     // ★ 玩法 C：三连读法挑战——同一篇依次过三种机制，过关双倍卡
     + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
+    // ★ 玩法②：三师会审——同一段三种读法一屏并排，你裁决出你的学法（零模型）
+    + '<button class="qp-challenge qp-verdict" id="qpVerdict">⚖️ 三师会审：同一段，三种读法并排看</button>'
     + '<div class="qp-foot"><button class="qp-back">‹ 返回列表</button>'
     + '<span>'+(kind==='hot'?'三句话来自热榜简介接口':'三句话只基于收藏摘要')+'</span></div>';
   pop.classList.add('show');
@@ -6538,6 +6587,8 @@ async function ctQuickPeek(item, kind){
   if(back) back.onclick = (e)=>{ e.stopPropagation(); _ctClose(); kind==='hot' ? ctOpenHot() : ctOpenFav(); };
   const tri = pop.querySelector('#qpTriple');
   if(tri) tri.onclick = (e)=>{ e.stopPropagation(); qpTripleStart(item, kind); };
+  const vd = pop.querySelector('#qpVerdict');
+  if(vd) vd.onclick = (e)=>{ e.stopPropagation(); qpVerdictOpen(item, kind); };
   const fill = (p, line)=>{
     if(tok !== _qpTok) return;
     const row = pop.querySelector('.qp-row[data-p="'+p+'"]');
@@ -6572,6 +6623,15 @@ async function qpStart(p, item, kind){
     if(mmName2) mmName2.textContent = item.title;
   }catch(e){}
   try{ if(persona !== p) await setPersona(p); }catch(e){}
+  // ★ 玩法①：打捞目标开读 → 当前人格一句「开光开场」（只引用标题/天数，不编）。
+  //   注入一次即清（幂等）：返回再点别人格不重复念。
+  try{
+    const sv = window._salvage;
+    if(sv && sv.title === item.title && window.SALVAGE_OPEN && window.SALVAGE_OPEN[p]){
+      window._salvage = null;
+      await aiSay(esc(window.SALVAGE_OPEN[p](item.title, sv.days)), 500);
+    }
+  }catch(e){}
   _ctQuote(item.title, kind);
   try{ ctRefreshGates(); }catch(e){}
 }
@@ -6666,6 +6726,104 @@ async function tripleAnswer(v){
     bub.textContent = '这一关没发出去（网络打了个盹）。再说一遍——三关进度都存着。';
     enableInput(true);
   }
+}
+
+// ── 玩法②：三师会审（三读法并置，用户裁决）─────────────────────
+// 零模型：/api/verdict/ask 程序化切句产三格（复用三连的人格机制池），一屏三格并排；
+// 三选一 + 一句自己的理由（≥4 字）→ /api/verdict/choose 把理由当 claim 收录 learned
+// （复用锚点链路），read_methods 仅自我倾向、非排行榜。与三连语义区分：
+// 三连=接力闯关，会审=并置裁决。busy 守卫 + try 包裹；成功后复用得卡/金句卡刷新。
+let _vdBusy = false, _vdPick = '';
+const VD_NAMES = {'先生':'先生问','同伴':'阿修抠','恋人':'月见锚'};
+async function qpVerdictOpen(item, kind){
+  if(_vdBusy) return;
+  _vdBusy = true;
+  try{
+    const r = await api('/api/verdict/ask', {method:'POST',
+      body:{title:item.title||'', excerpt:item.excerpt||''}});
+    if(!r || !r.ok || !(r.cells||[]).length){
+      try{ await aiSay('会审没开起来——稍后再点一次试试。', 400); }catch(e){}
+      return;
+    }
+    _ctClose();
+    try{
+      CUR_TOPIC = {title:item.title, content:(item.excerpt||item.title)};
+      const mn = document.getElementById('mmArtName'); if(mn) mn.textContent = item.title;
+    }catch(e){}
+    _vdPick = '';
+    let ov = document.getElementById('vdOverlay');
+    if(!ov){
+      ov = el('div','vd-overlay'); ov.id = 'vdOverlay';
+      document.body.appendChild(ov);
+      ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+    }
+    ov.innerHTML = '<div class="vd-box">'
+      + '<div class="vd-h"><b>⚖️ 三师会审</b><span>《'+esc(item.title||'')+'》· 同一段话，三种读法——选最戳你的一种</span></div>'
+      + '<div class="vd-grid">' + r.cells.map(c=>
+          '<div class="vd-cell" data-p="'+c.persona+'" style="--vdc:'+(QP_COLORS[c.persona]||'#7c8cff')+'">'
+          + '<div class="vd-name">'+(VD_NAMES[c.persona]||c.persona)+'</div>'
+          + '<div class="vd-text">'+esc(c.text)+'</div>'
+          + '<button class="vd-pick">这种读法最戳我</button></div>').join('') + '</div>'
+      + '<div class="vd-reason" id="vdReasonRow" style="display:none">'
+      + '<textarea id="vdReason" maxlength="200" rows="2" placeholder="写一句你自己的理由：为什么这种读法最帮到你？（至少 4 字——这句会收录成你的认知锚点）"></textarea>'
+      + '<div class="vd-acts"><span class="vd-st" id="vdSt"></span>'
+      + '<button class="vd-go" id="vdGo" disabled>记下我的理解</button>'
+      + '<button class="vd-cancel" id="vdCancel">关闭</button></div></div>'
+      + '<div class="vd-note">三格只引用本篇标题/摘要 · 零模型 · 你的理由是你自己的学法，不进任何排行榜</div>'
+      + '</div>';
+    ov.classList.add('show');
+    ov.querySelectorAll('.vd-cell').forEach(cell=>{
+      cell.querySelector('.vd-pick').onclick = ()=>{
+        _vdPick = cell.dataset.p;
+        ov.querySelectorAll('.vd-cell').forEach(c2=>c2.classList.toggle('on', c2===cell));
+        const row = ov.querySelector('#vdReasonRow'); if(row) row.style.display = '';
+        const ta = ov.querySelector('#vdReason');
+        setTimeout(()=>{ try{ ta.focus(); }catch(e){} }, 60);
+      };
+    });
+    const ta = ov.querySelector('#vdReason'), go = ov.querySelector('#vdGo');
+    ta.oninput = ()=>{ go.disabled = [...ta.value.trim()].length < 4; };
+    ov.querySelector('#vdCancel').onclick = ()=> ov.classList.remove('show');
+    go.onclick = ()=> vdSubmit(item, ta.value);
+  }catch(e){
+    try{ await aiSay('会审没开起来——网络打了个盹，稍后再点一次。', 400); }catch(_){}
+  }finally{ _vdBusy = false; }
+}
+async function vdSubmit(item, raw){
+  const reason = String(raw||'').trim();
+  const st = document.getElementById('vdSt');
+  if(_vdBusy) return;
+  if(!_vdPick){ if(st) st.textContent = '先选一种最戳你的读法'; return; }
+  if([...reason].length < 4){ if(st) st.textContent = '至少 4 字——写一句你自己的理由'; return; }
+  _vdBusy = true;
+  const go = document.getElementById('vdGo'); if(go) go.disabled = true;
+  if(st) st.textContent = '正在收录你的学法…';
+  try{
+    const r = await api('/api/verdict/choose', {method:'POST',
+      body:{choice:_vdPick, reason:reason}});
+    if(!r || !r.ok){
+      if(st) st.textContent = (r && r.error) || '没记上——再试一次';
+      if(go) go.disabled = false;
+      return;
+    }
+    const ov = document.getElementById('vdOverlay'); if(ov) ov.classList.remove('show');
+    const rw = r.reward || {};
+    try{ await restoreFromServer(); }catch(e){}
+    const rm = rw.read_methods || {};
+    const pname = {'先生':'先生','同伴':'阿修','恋人':'月见'}[_vdPick] || _vdPick;
+    const cb = await aiSay('⚖️ <b>会审完成</b>：你选了 <b>'+esc(pname)+'</b> 的读法。<br>'
+      + '「'+esc(reason)+'」已收录为认知锚点（《'+esc(item.title||'')+'》 · '+esc(rw.rarity||'')+'）。<br>'
+      + '<span style="font-size:12.5px;color:var(--dim)">你的读法倾向：先生 '+(rm['先生']||0)
+      + ' · 阿修 '+(rm['同伴']||0)+' · 月见 '+(rm['恋人']||0)
+      + '——只记你更吃哪套教法，不是排行榜。</span>', 600);
+    try{ foxTip(cb, '你裁决出了自己的<b>学法</b>——这句是你亲口的读法，给你画张金句卡。', 'cheer'); }catch(e){}
+    try{ await ctRefreshGates(); }catch(e){}
+    setTimeout(()=>{ try{ ctDoQuote(); }catch(e){} }, 350);
+    try{ enableInput(true); }catch(e){}
+  }catch(e){
+    if(st) st.textContent = '没发出去（网络打了个盹）——理由还留着，再点一次';
+    if(go) go.disabled = false;
+  }finally{ _vdBusy = false; }
 }
 
 // ── 玩法 A：菜鸟→宗师 梯队解锁 ─────────────────────────────
@@ -6767,6 +6925,8 @@ async function ctRefreshGates(){
     const a = await api('/api/favorites/archaeology');
     _archN = (a && a.ok && a.count) || 0;
     set('ctArch', _archN>0, _archN>0 ? '挖出放了最久、一直没读的收藏' : '还没有收藏——导入后就能考古');
+    // ★ 玩法①：首屏副 CTA 随考古数据刷新（ghost 空则隐藏；已打捞则翻转态）
+    try{ ctRenderHeroSalvage(a); }catch(e){}
   }catch(e){ set('ctArch', false, '收藏状态暂时取不到'); }
   // 继续上次：有卡点记忆或最近话题才亮
   try{
@@ -7014,13 +7174,29 @@ async function ctOpenArch(){
       days_ago: (typeof it.days === 'number' && it.days > 0) ? it.days : null,
       excerpt: exMap[it.title] || '',
       read_pct: it.read_pct || 0,
-      url: it.url || ''
+      url: it.url || '',
+      salvaged: !!it.salvaged
     }));
+    // ★ 玩法①：打捞沉船——考古 ghost（最久没碰）一键捞起，走速览层开读。
+    //   ghost 为空不出现（不造假入口）；已打捞 → 可见翻转成「已打捞」态。
+    const g = a.ghost || {};
+    const gDays = (typeof g.days === 'number' && g.days > 0) ? g.days : null;
+    const salvageHtml = g.title
+      ? (g.salvaged
+          ? '<button class="ct-salvage done" disabled>⚓ 《'+esc(g.title)+'》已打捞 · 坟场长出了活叶子</button>'
+          : '<button class="ct-salvage" id="ctSalvageGo">⚓ 打捞《'+esc(g.title)+'》'
+            + (gDays!=null ? '（沉了 '+gDays+' 天）' : '（天数未知）')
+            + '——一键捞起，读透它</button>')
+      : '';
     pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b><span>点一篇，先看三个人格怎么说</span></div>'
       + '<div class="ct-cat-note">'+esc(note)+'</div>'
+      + salvageHtml
       + items.map((it,i)=>'<button class="ct-item" data-i="'+i+'">'+esc(it.title||'')
           + '<i>'+(it.days_ago!=null ? '放了 '+it.days_ago+' 天' : '天数未知')
-          + ' · '+(it.read_pct<20 ? '一直没读完' : '已读 '+it.read_pct+'%')+'</i></button>').join('');
+          + ' · '+(it.read_pct<20 ? '一直没读完' : '已读 '+it.read_pct+'%')
+          + (it.salvaged ? ' · ⚓ 已打捞' : '')+'</i></button>').join('');
+    const sg = pop.querySelector('#ctSalvageGo');
+    if(sg) sg.onclick = (e)=>{ e.stopPropagation(); ctSalvageStart(g, exMap); };
     pop.querySelectorAll('.ct-item').forEach(b2=>{
       b2.onclick = (e)=>{ e.stopPropagation(); ctQuickPeek(items[+b2.dataset.i], 'fav'); };
     });
@@ -7028,6 +7204,69 @@ async function ctOpenArch(){
     pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b></div>'
       + '<div class="ct-empty">考古暂时挖不动，稍后再试</div>';
   }
+}
+
+// ★ 玩法①「打捞沉船」：ghost 一键捞起 → 记目标（/api/salvage/start，SESSION 独立
+//   记账，绝不回写真实收藏）→ 复用 pick-article 设当前篇目（不新造选文逻辑，
+//   异步不阻塞：抓原文可能慢，速览层先开）→ 走速览层选人格开读。
+//   开读后当前人格给「开光开场」（qpStart 里注入）；读透产锚点 → 后端标「已打捞」。
+let _salvBusy = false;
+async function ctSalvageStart(g, exMap){
+  if(_salvBusy || !g || !g.title) return;
+  _salvBusy = true;
+  try{
+    const days = (typeof g.days === 'number' && g.days > 0) ? g.days : null;
+    const item = {title:g.title, days_ago:days,
+                  excerpt:(exMap && exMap[g.title]) || '',
+                  read_pct:g.read_pct||0, url:g.url||''};
+    try{ await api('/api/salvage/start', {method:'POST', body:{title:g.title}}); }catch(e){}
+    try{
+      api('/api/zhihu/pick-article', {method:'POST', body:{
+        title:item.title, excerpt:item.excerpt, summary:item.excerpt,
+        days_ago:days!=null?days:0, read_pct:item.read_pct, url:item.url
+      }}).catch(()=>{});
+    }catch(e){}
+    window._salvage = {title:item.title, days:days};
+    ctQuickPeek(item, 'fav');
+  }catch(e){
+    try{ await aiSay('这篇没捞起来——稍后再点一次试试。', 400); }catch(_){}
+  }finally{ _salvBusy = false; }
+}
+// 首屏副 CTA：把考古 ghost 推上第一屏（零模型；ghost 为空 → 不出现，不造假入口）。
+// 刷新时机：ctRefreshGates 每轮带上（页面打开 / 60s / 锚点产生即时刷新），
+// 打捞完成锚点落地后同一链路自动翻成「已打捞 ✓」。幂等：只改同一个按钮。
+function ctRenderHeroSalvage(a){
+  try{
+    const b = document.getElementById('fsSalvage');
+    if(!b) return;
+    const g = (a && a.ok && a.ghost) || null;
+    if(!g || !g.title){ b.style.display = 'none'; b.onclick = null; return; }
+    const days = (typeof g.days === 'number' && g.days > 0) ? g.days : null;
+    b.style.display = '';
+    if(g.salvaged){
+      b.textContent = '⚓ 《'+String(g.title).slice(0,12)+'》已打捞 ✓';
+      b.disabled = true;
+      b.title = '这篇已捞起读透——长出了你的认知锚点';
+      b.onclick = null;
+      return;
+    }
+    b.disabled = false;
+    b.textContent = '⚓ 打捞《'+String(g.title).slice(0,12)+'》'
+      + (days!=null ? '（沉了 '+days+' 天）' : '') + ' →';
+    b.title = '收藏考古里最久没碰的一篇——捞起来读透';
+    b.onclick = async ()=>{
+      if(b.disabled) return;
+      let exMap = {};
+      try{
+        const f = await api('/api/zhihu/my-favorites');
+        ((f && f.favorites)||[]).forEach(x=>{ if(x && x.title) exMap[x.title] = x.excerpt||''; });
+      }catch(e){}
+      ctSalvageStart(g, exMap);
+    };
+  }catch(e){}
+}
+async function ctHeroSalvage(){
+  try{ const a = await api('/api/favorites/archaeology'); ctRenderHeroSalvage(a); }catch(e){}
 }
 
 // 【P0-4 金句卡】纯前端 canvas：背景=当前皮肤渐变，内容=已验证主张 + 人格批注
@@ -7645,8 +7884,11 @@ async function main(){
     msgBox.appendChild(cta);
     const cta2 = el('div', 'first-cta-sub');
     cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
-      + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>';
+      + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>'
+      // ★ 玩法①：打捞沉船副 CTA——ghost 数据到了才显示（ctRenderHeroSalvage）
+      + '<button class="fs-chip" id="fsSalvage" style="display:none"></button>';
     msgBox.appendChild(cta2);
+    try{ ctHeroSalvage(); }catch(e){}
     const _fs = document.getElementById('fsStar');
     if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
     const _ff = document.getElementById('fsFav');
@@ -7765,8 +8007,11 @@ async function main(){
   //   这里补一个次入口 chip：不抢主入口的位置，但一键可达。
   const cta2 = el('div', 'first-cta-sub');
   cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
-    + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>';
+    + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>'
+    // ★ 玩法①：打捞沉船副 CTA——ghost 数据到了才显示（ctRenderHeroSalvage）
+    + '<button class="fs-chip" id="fsSalvage" style="display:none"></button>';
   body1.appendChild(cta2);
+  try{ ctHeroSalvage(); }catch(e){}
   const _fs = document.getElementById('fsStar');
   if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
   const _ff = document.getElementById('fsFav');
