@@ -3527,16 +3527,26 @@ async def _auto_sync_once():
     try:
         if SESSION.get(key):
             return
-        # 已经有人工导入 / OAuth / 本人账号数据时，自动同步不得覆盖。
-        # 只有「空会话」或「演示数据占位」才需要自动接真实收藏。
-        if SESSION.get("fav_from_user") or SESSION.get("fav_source") in (
-                "import", "cli_self_account", "oauth", "demo"):
+        _favs = SESSION.get("real_favorites") or []
+        _src = SESSION.get("fav_source")
+        if SESSION.get("fav_from_user") or _src in ("import", "oauth", "demo"):
             # ★ 2026-11-30：demo 也算「已有状态」：用户/演示主动切了演示 profile
-            #   （沉浸流切换 study↔market），自动同步不得把它顶回真实收藏，
-            #   否则「同一产品、两个收藏夹、两种剖面」的演示动作失效。
+            #   （沉浸流切换 study↔market），自动同步不得把它顶回真实收藏。
             SESSION[key] = True
             return
-        SESSION[key] = True   # 同一会话只试一次，避免每次状态查询都去打扰 CLI
+        if _src == "cli_self_account" and _favs:
+            # ★ 2026-11-30：接入过本人账号、但条目全部没有摘要（昨晚旧版拉取
+            #   不带 excerpt）→ 视为「没接完」，允许补拉一次。
+            #   否则用户点名人格永远只会说「只有标题，读不了内容」。
+            _has_ex = any((f.get("excerpt") or "").strip() for f in _favs)
+            if _has_ex:
+                SESSION[key] = True
+                return
+            # 无摘要 → 不置成功标记，继续往下补拉
+        # ★ 2026-11-30：成功标记改为「确实拉到带摘要的条目」之后才置位；
+        #   最多重试 3 次，防止网络坏时每次请求都打 CLI。
+        _tries = int(SESSION.get("auto_sync_tries", 0))
+        got_ok = False
         if os.environ.get("ZHIHU_ACCESS_SECRET"):
             try:
                 import zhihu_cli as _zc
@@ -3545,6 +3555,7 @@ async def _auto_sync_once():
                     SESSION["real_favorites"] = r["items"]
                     SESSION["fav_source"] = "cli_self_account"
                     SESSION["fav_from_user"] = True
+                    got_ok = True
                     # 真实收藏已就位，顺带后台预热洞察链（首屏轮询用）
                     try:
                         asyncio.create_task(_prewarm_chain())
@@ -3552,6 +3563,11 @@ async def _auto_sync_once():
                         pass
             except Exception:
                 pass
+        _has_ex = any((f.get("excerpt") or "").strip()
+                      for f in (SESSION.get("real_favorites") or []))
+        if (got_ok and _has_ex) or _tries >= 2:
+            SESSION[key] = True
+        SESSION["auto_sync_tries"] = _tries + 1
     except Exception:
         pass
 
