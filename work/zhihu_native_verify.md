@@ -358,7 +358,7 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 
 ### 4.9 清理与提交
 - scratch 清理：`tmp/_arch2_move.py` / `_arch2_peb.py` / `_arch2_restart.sh` / `_arch2_probe.py` / `arch2_probe_before|after.json` 验毕即删；PEB 临时 env 文件三次均用后即删；密钥未入库未打印（只打印变量名）。
-- git 提交推送：三域提交 b06cfd5 / 41a2497 / 73aff8f + 校准提交 aacaaac + 文档提交（补提交号），已推送 xiejiye/tongxiu main。
+- git 提交推送：三域提交 b06cfd5 / 41a2497 / 73aff8f + 校准提交 aacaaac + 文档提交 91e9ae4（与收尾轮同件，见 §五），已推送 xiejiye/tongxiu main。
 
 ## 五、收尾轮：末屏 CTA 真按钮化 + 洞察判据加固（full11 遗留两项 → 696/696 全绿）
 
@@ -409,4 +409,4 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 ### 5.4 清理与提交
 - scratch 清理：`tmp/lastmile_ab.py`（A/B 脚本，跑完即删）、`tmp/_kill_regress.ps1` / `_list_py.ps1`（进程管理临时件）验毕即删；insight_probe*.py/log 为本轮判据演进的探针实证，随 tmp/ gitignore 留存本地。
 - 语法层：`ast.parse` last_mile_test.py / insight_quality_test.py 全过；前端改动经浏览器套件真跑 + 无 JS 报错背书。
-- git 提交推送：（补提交号），已推送 xiejiye/tongxiu main。
+- git 提交推送：**91e9ae4**（fix+test(收尾): 末屏CTA真按钮化+洞察判据加固——产品 web/index.html + 判据 last_mile/insight_quality + verify §4.7/§五 + ARCHITECTURE Sprint-2 现状 + 全量/套件结果件），已推送 xiejiye/tongxiu main ✅。
