@@ -199,3 +199,74 @@ Playwright node driver 启动即 `Connection closed while reading from the drive
 - 后端零改动，主服务无需重启，health 200 ✅。
 - 红线：登录入口/三态保护/护栏/回写判据/玩法机制/auto_sync 零改动；前端/仓库零密钥。
 - git 提交推送：**578ba60**（feat(zhihu_native Sprint2): UI 知乎化——新增知乎皮肤并设默认 + 六区域迁移 + zhihu_native_ui_test 41/41 + 视觉审计 34/34 + 十四套全绿），已推送 xiejiye/tongxiu main ✅。
+
+---
+
+## 三、大事③ 可吸收架构 · Sprint-1（地基 · 端口-适配器）
+
+> 依据 `work/zhihu_native_plan.md` §4（分层图 / 5 Port / 映射表 / 密钥规范 / schema 版本化 / ARCHITECTURE 大纲 / 3 Sprint）。
+> 本轮只做地基：**立契约 + 登记既有函数 + 收藏数据源薄封装 + 架构文档**；Sprint-2（抽域/路由切 Port）与 Sprint-3（拆 routes/schema_version 落地）不做。
+
+### 3.1 改动范围（纯新增，现有模块零改动）
+| 文件 | 性质 | 内容 |
+|---|---|---|
+| `server/ports.py`（新增，~300 行） | 契约 | 5 个能力 Port（`FavoritesReadPort` / `ContentUnderstandPort` / `PersonaChatPort` / `ReviewSchedulePort` / `WriteBackPort`），Protocol 方式，**只定方法签名 + 说明注释，不做实现**；每条 Port 只依赖 typing，不 import 任何 adapter/业务模块。`PortRegistry` 把既有函数按能力口径登记（31 个「模块:函数」引用），**只登记不改被登记方**；字符串引用 + `resolve()` 懒解析 → `import ports` 零副作用（不加载 main.py、不打网络/子进程） |
+| `server/adapters/__init__.py`（新增） | 包入口 | 声明 ARCH-1 边界：只收收藏读取一条链，无状态只读 |
+| `server/adapters/data_source_adapter.py`（新增，~150 行） | 薄封装 | 统一入口 `list_favorites(source=cli/oauth/mock/auto)` 闭合三态，内部**只是转发** `zhihu_cli.recent_favorites` / `zhihu_auth.get_favorites` / `MOCK_FAVORITES`；另有 `auth_status/favlists/quota/session_favorites/get_item` 纯转发。不写 SESSION、不触发 `_auto_sync_once`、重复调用幂等；失败字段（error/code/action_url/hint）原样透传 |
+| `server/adapters/README.md`（新增） | 映射表 | 「若知乎接入：把哪些函数替换成官方服务」函数级映射 + 其余四域替换点存照 + 替换规程 |
+| `docs/ARCHITECTURE.md`（新增） | 架构文档 | 按 plan §4.6 大纲九节：分层图（含**现状诚实清单**：main.py ~6150 行单体渐进中、routes/domain 未拆、路由尚未切 Port）、能力清单、映射表、文字版序列图（登录→收藏→内容理解→人格对话→复习→回写）、密钥管理规范、schema 迁移路径、红线、部署打包 |
+| `work/arch1_ports_test.py`（新增） | 验证套件 | 14 项真跑（见 3.3） |
+
+- **`server/main.py` 及其余全部现有模块：零行改动**（`git status` 仅新增文件）→ 服务期内**无需重启**。
+- **`server/store.py` 不改**：现无 schema/version 概念，按任务 E 与 plan §4.5，迁移路径（schema_version 常量 + migrations 表 + n→n+1 纯函数链 + user_zhihu_map 预留）写入 ARCHITECTURE.md §7，落地归 Sprint-3。
+- 红线不动：auto_sync 三态、护栏、`_publish_gate` 回写判据、玩法机制、登录入口与 UI 知乎化（已交付件）全部原样。
+
+### 3.2 语法层
+`python -c "import ast; ast.parse(...)"` 对 `server/ports.py` / `server/adapters/__init__.py` / `server/adapters/data_source_adapter.py` 三件全过 ✅（main.py 未动，不涉重启语法闸）。
+
+### 3.3 契约层真跑：`work/arch1_ports_test.py` → **14/14 通过**（墙钟 ~1.5s）
+任务指定命令原样真跑：
+```
+python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_source_adapter"
+```
+成功 ✅；`ports.describe()` 列出 5 个能力与登记函数名：
+`favorites_read→FavoritesReadPort(7 引用)` / `content_understand→ContentUnderstandPort(8)` / `persona_chat→PersonaChatPort(6)` / `review_schedule→ReviewSchedulePort(5)` / `write_back→WriteBackPort(5)`。
+
+| 组 | 覆盖 | 结果 |
+|---|---|---|
+| 契约（4） | 五能力齐全；非 main 登记项 `registry.resolve` 真解析 17 个全 callable；main 登记项 AST 核对 14 个函数名真实存在（不 import 装配层，零副作用）；适配器模块 `isinstance(dsa, FavoritesReadPort)` 协议结构检查 | 4/4 |
+| 三态（6） | mock 统一结构（5 条，六字段齐全）；幂等（重复调用结果一致）；副本隔离（下游改不动 MOCK 源）；未知 source 诚实报错；oauth 未配置诚实失败（「Access Secret 未配置」原样透传）；auto 三态闭合（本 shell 无 secret → 探测后落 demo） | 6/6 |
+| 会话/安全（4） | `session_favorites` 只读快照（mock 会话 5 条）；无会话返回 None；cli 态无凭证诚实失败（不假成功）；`auth_status` 只报配没配、不回传密钥 | 4/4 |
+
+线上服务旁证（不重启、不触碰）：`GET /api/zhihu/favorites-status` → `mode=real, count=40, source=cli_self_account` —— 服务进程 env 密钥下的 auto_sync 真实收藏链完好。
+
+### 3.4 既有套件回归（十三套件 + 已交付两套，顺序真跑全绿）
+| 套件 | 结果 | 墙钟 |
+|---|---|---|
+| persona_stress | **9/9** | 48s |
+| persona_diff_test | **7/7** | 14s |
+| free_chat_test | **6/6** | 35s |
+| launcher_test | **40/40** | 92s |
+| quickpeek_test | **31/31** | 29s |
+| play3_test | **36/36** | 133s |
+| play4_test | **48/48** | 76s |
+| play4_s2_test | **14/14** | 24s |
+| play4_s3_test | **52/52** | 57s |
+| play5_test | **109/109** | 63s |
+| play5_s2_test | **77/77**（本轮一次过，无驱动抖动） | 48s |
+| favorites_personalization_test | **8/8** | 20s |
+| import_favorites_test | **24/24** | 45s |
+| zhihu_native_login_test（大事①已交付件） | **49/49** | 30s |
+| zhihu_native_ui_test（大事②已交付件） | **41/41** | 17s |
+
+十三套件合计 **461/461**；加已交付两套 **551/551**；加本轮新件 14 项 → **565/565 全绿**（总墙钟 ~734s）。登录入口与 UI 知乎化零冲突实证。`/api/health` 200 ✅。
+
+### 3.5 诚实边界（本轮没做什么）
+- 路由**尚未**走 Port/适配器：`my-favorites`/`favorites-status`/`sync-from-cli` 仍走 main.py 旧 import 路径（plan ARCH-1 的「改走 Port」一步连同抽域归 Sprint-2，本轮任务范围明确「现有模块零改动」优先）。
+- `domain/`、`routes/` 未拆；`schema_version`/migrations 表未落地；`/api/zhihu/capabilities` 未改读注册表——均归 Sprint-2/3，ARCHITECTURE.md §2 现状表逐项标注。
+- Port 签名是目标契约，与现有函数签名的出入（chat 流式、各源参数差异）如实注明，统一化归 Sprint-2。
+
+### 3.6 清理与提交
+- scratch 清理：`tmp/_arch1_check.py` 转正为 `work/arch1_ports_test.py`（项目惯例：每 Sprint 留一套可复跑验证件）；`tmp/_arch1_out/` 回归日志已删（tmp/ 已 gitignore）。
+- 现有模块零改动 → 主服务未重启，health 200 ✅；前端/仓库零密钥（ports/adapters 不含任何密钥值，`auth_status` 只报 set 与否）。
+- git 提交推送：**（待填）**。
