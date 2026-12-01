@@ -1280,6 +1280,29 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   padding:7px 12px;font-size:11.5px;cursor:pointer;font-family:inherit;min-height:34px;margin-top:8px}
 .so-frame:hover{background:color-mix(in srgb,var(--amber) 12%,transparent)}
 @media(max-width:720px){.af-grid{grid-template-columns:1fr}}
+/* play5 Sprint3：选题推荐 / 我的评论区（复用 aq/af 设计语言，零新圆角/字号/间距档） */
+.qr-grp{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.qr-basis{font-size:11px;color:var(--p2);letter-spacing:1px}
+.qr-item{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line-strong);
+  border-radius:10px;background:var(--panel-strong)}
+.qr-item a{flex:1;min-width:0;color:var(--text);font-size:12.5px;line-height:1.5;text-decoration:none}
+.qr-item a:hover{color:var(--p1)}
+.qr-go{border:1px solid var(--p1);background:transparent;color:var(--p1);border-radius:999px;
+  padding:4px 10px;font-size:10.5px;cursor:pointer;font-family:inherit;flex-shrink:0}
+.qr-go:hover{background:color-mix(in srgb,var(--p1) 12%,transparent)}
+.qr-pick{align-items:flex-start}
+.qr-idx{flex-shrink:0;width:20px;height:20px;line-height:20px;text-align:center;font-size:11px;color:var(--p1);border:1px solid var(--p1);border-radius:999px}
+.qr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.qr-main a{flex:none}
+.qr-why{font-size:11px;color:var(--p2);line-height:1.5}
+.qr-zero{font-size:12.5px;color:var(--faint);padding:8px 10px;border:1px dashed var(--line-strong);border-radius:10px}
+.mc-cm{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--line-strong);
+  border-radius:10px;background:var(--panel-strong)}
+.mc-cm b{font-size:11px;color:var(--p2)}
+.mc-cm p{margin:0;font-size:12.5px;color:var(--text);line-height:1.6}
+.mc-cm i{font-style:normal;font-size:10.5px;color:var(--faint)}
+.mc-child{border-left:2px solid var(--line-strong);padding-left:8px;display:flex;flex-direction:column;gap:2px}
+.aq-voice{color:var(--text)}
 /* 玩法③：立场对撞（热榜速览层入口 + 选边/攻防/收束弹层 + 立场地图「你站这里」） */
 .qp-challenge.qp-stance{border-color:var(--p2);color:var(--p2);
   background:color-mix(in srgb,var(--p2) 9%,transparent)}
@@ -2859,6 +2882,19 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
             <span class="mm-ico">✦</span>
             <span><b>你收到的思维工具</b><i id="giftHint">升级不只有权限，还有能立刻用的东西</i></span>
           </button>
+        </div>
+        <div class="tools-grp">
+          <div class="tools-cap" title="从学到写再到参与：官方选题推荐、看自己创作下的评论（只读）">知乎参与</div>
+          <div class="insight-entry">
+            <button class="mm-btn" id="btnQr">
+              <span class="mm-ico">▦</span>
+              <span><b>选题推荐</b><i>收藏话题 + 热榜，值得答的问题</i></span>
+            </button>
+            <button class="mm-btn" id="btnMc">
+              <span class="mm-ico">◈</span>
+              <span><b>我的评论区</b><i>只看本人创作下的评论（只读）</i></span>
+            </button>
+          </div>
         </div>
         <div class="tools-grp">
           <div class="tools-cap">带走 / 回溯</div>
@@ -7775,6 +7811,7 @@ function afRender(seed){
     + '<div class="af-read"><span style="font-size:11px;color:var(--dim)">占位追问随人格变：</span>'
     + QP_PERSONAS.map(p=>'<button class="af-rp'+(p===_af.persona?' on':'')+'" data-p="'+p+'">'+(AF_NAMES[p]||p)+'</button>').join('')
     + '</div>'
+    + '<div class="af-hint" id="afVoice">'+esc((r.draft_voices||{})[_af.persona] || (window.ANSWER_DRAFT_VOICE||{})[_af.persona] || '')+'</div>'
     + '<div class="af-acts"><span class="af-st" id="afSt">'+esc(r.frame_note||'')+'</span>'
     + '<button class="af-go" id="afGo">写成回答（400-600字）</button>'
     + '<button class="af-cancel" id="afCancel">关闭</button></div>'
@@ -7799,6 +7836,9 @@ function afRender(seed){
       const s1 = ov.querySelector('#afStance'), s3 = ov.querySelector('#afCounter');
       if(s1) s1.placeholder = pp.stance || '';
       if(s3) s3.placeholder = pp.counter || '';
+      const vn = ov.querySelector('#afVoice');
+      if(vn) vn.textContent = (r.draft_voices||{})[b.dataset.p]
+        || (window.ANSWER_DRAFT_VOICE||{})[b.dataset.p] || '';
     };
   });
   const go = ov.querySelector('#afGo'); if(go) go.onclick = ()=> afGenerate();
@@ -7820,7 +7860,7 @@ async function afGenerate(){
   if(st) st.textContent = '正在把你写的依据磨成 400-600 字回答（约 10 秒）…';
   try{
     const r = await api('/api/publish-draft', {method:'POST', body:{
-      mode:'answer', title:_af.topic, understanding:evidence,
+      mode:'answer', title:_af.topic, understanding:evidence, persona:_af.persona || persona,
       stance:get('afStance'), counterpoint:get('afCounter'), example:get('afExample'),
       sources:(_af.frame.supports||[]).filter(s=>s.source)
         .map(s=>({site:s.source, title:'', snippet:s.text})),
@@ -7848,7 +7888,18 @@ async function afGenerate(){
 // ── play5①：问个好问题（模糊想法 → 3 候选 + 描述模板 + 标签 + 查重）─────────
 // 不代发：只复制 + 打开知乎提问页；无想法（<6 字）诚实拒；查重只列真实命中。
 // 入口：「搜问题」chip 弹层里的虚线按钮（12 chip 布局契约不动，见 launcher/play3）。
-let _aqBusy = false, _aq = null;
+let _aqBusy = false, _aq = null, _aqPersona = null;
+// Sprint3 声线补齐：开场随人格变（后端 openings 优先，前端 ASK_OPENING 兜底）
+function aqVoiceText(p, r){
+  const ops = (r && r.openings) || {};
+  if(ops[p]) return ops[p];
+  const f = (window.ASK_OPENING || {})[p];
+  try{ return f ? f((r && r.core) || '') : ''; }catch(e){ return ''; }
+}
+function aqVoiceSync(){
+  const v = document.getElementById('aqVoice');
+  if(v && _aq) v.textContent = aqVoiceText(_aqPersona || persona, _aq);
+}
 function aqOpen(){
   if(_aqBusy) return;
   try{ _ctClose(); }catch(e){}
@@ -7858,13 +7909,18 @@ function aqOpen(){
     document.body.appendChild(ov);
     ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
   }
+  _aqPersona = persona;
   ov.innerHTML = '<div class="aq-box"><div class="aq-h"><b>❓ 问个好问题</b>'
     + '<span>把心里的疙瘩磨成一句能被认真回答的知乎问题——3 个候选 + 描述建议 + 话题标签</span></div>'
+    + '<div class="af-read" style="margin-top:0"><span style="font-size:11px;color:var(--dim)">提问开场随人格变：</span>'
+    + QP_PERSONAS.map(p=>'<button class="af-rp aq-rp'+(p===_aqPersona?' on':'')+'" data-p="'+p+'">'+(AF_NAMES[p]||p)+'</button>').join('')
+    + '</div>'
     + '<textarea id="aqIdea" rows="2" maxlength="120" placeholder="你的模糊想法（至少 6 字）——比如：感觉读书没用又不能不读"></textarea>'
     + '<div class="aq-acts"><span class="aq-st" id="aqSt"></span>'
     + '<button class="aq-go" id="aqGo" disabled>磨成好问题</button>'
     + '<button class="aq-cancel" id="aqCancel">关闭</button></div>'
     + '<div class="aq-result" id="aqResult"></div>'
+    + '<button class="ct-ask-entry" id="aqQrEntry">▦ 没想好问什么？看看选题推荐（收藏话题 + 热榜）→</button>'
     + '<div class="aq-note">复制标题去知乎提问框 · 产品没有代发权限，发不发由你</div></div>';
   ov.classList.add('show');
   const ta = ov.querySelector('#aqIdea'), go = ov.querySelector('#aqGo');
@@ -7872,6 +7928,15 @@ function aqOpen(){
   setTimeout(()=>{ try{ ta.focus(); }catch(e){} }, 60);
   ov.querySelector('#aqCancel').onclick = ()=> ov.classList.remove('show');
   go.onclick = ()=> aqPolish(ta.value);
+  const qe = ov.querySelector('#aqQrEntry');
+  if(qe) qe.onclick = ()=>{ ov.classList.remove('show'); try{ qrOpen(); }catch(e){} };
+  ov.querySelectorAll('.aq-rp').forEach(b=>{
+    b.onclick = ()=>{
+      _aqPersona = b.dataset.p;
+      ov.querySelectorAll('.aq-rp').forEach(x=>x.classList.toggle('on', x===b));
+      aqVoiceSync();
+    };
+  });
 }
 async function aqPolish(raw){
   const idea = String(raw||'').trim();
@@ -7885,7 +7950,7 @@ async function aqPolish(raw){
   const go = document.getElementById('aqGo'); if(go) go.disabled = true;
   if(st) st.textContent = '正在磨：3 个候选问法 + 描述建议 + 标签，顺手查重相似问题…';
   try{
-    const r = await api('/api/ask/polish', {method:'POST', body:{idea:idea, backend:backend}});
+    const r = await api('/api/ask/polish', {method:'POST', body:{idea:idea, backend:backend, persona:_aqPersona || persona}});
     if(!r || !r.ok){
       if(st) st.textContent = (r && r.error) || '没磨出来——再试一次';
       if(go) go.disabled = false;
@@ -7904,7 +7969,8 @@ function aqRender(r){
   const box = document.getElementById('aqResult'); if(!box) return;
   const cands = r.candidates || [];
   const dup = r.already_asked || [];
-  box.innerHTML = '<div class="aq-sec">候选问法（选一个，可在下方微调）</div>'
+  box.innerHTML = '<div class="aq-dup aq-voice" id="aqVoice">'+esc(aqVoiceText(_aqPersona || persona, r))+'</div>'
+    + '<div class="aq-sec">候选问法（选一个，可在下方微调）</div>'
     + '<div class="aq-cands">' + cands.map((c,i)=>
         '<button class="aq-cand'+(i===0?' on':'')+'" data-i="'+i+'"><i>'+(i+1)+'</i>'+esc(c)+'</button>').join('') + '</div>'
     + '<input type="text" id="aqTitle" maxlength="60" value="'+esc(cands[0]||'')+'">'
@@ -7953,6 +8019,196 @@ function aqRender(r){
     copy(t + String.fromCharCode(10,10) + d
       + (tags ? String.fromCharCode(10,10) + '建议话题：' + tags : ''));
   };
+}
+
+// ── play5 Sprint3：选题推荐（官方推荐 · 画像/收藏话题 + 热榜，每条标来源）─────
+// 红线：只列真实命中；推荐不可用 → 热榜（标明非个性化）→ 诚实空态，不编题。
+let _qrBusy = false;
+async function qrOpen(){
+  if(_qrBusy) return;
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('qrOverlay');
+  if(!ov){
+    ov = el('div','aq-overlay'); ov.id = 'qrOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  ov.innerHTML = '<div class="aq-box"><div class="aq-h"><b>▦ 选题推荐 · 值得答的问题</b>'
+    + '<span>知乎官方推荐（你的画像 / 收藏话题）+ 今日热榜，每条标来源——不编题</span></div>'
+    + '<div class="af-load">正在取推荐…（官方接口 + 热榜，约 5-15 秒）</div></div>';
+  ov.classList.add('show');
+  _qrBusy = true;
+  try{
+    const r = await api('/api/question/recommend', {method:'POST', body:{}});
+    qrRender(r);
+  }catch(e){
+    ov.innerHTML = '<div class="aq-box"><div class="aq-h"><b>▦ 选题推荐</b></div>'
+      + '<div class="af-load">推荐没取到（网络打了个盹）——稍后再点。</div>'
+      + '<div class="aq-acts"><button class="aq-cancel" id="qrCancel">关闭</button></div></div>';
+    const c = ov.querySelector('#qrCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+  }finally{ _qrBusy = false; }
+}
+function qrRender(r){
+  const ov = document.getElementById('qrOverlay'); if(!ov) return;
+  const groups = (r && r.groups) || [];
+  const picks = (r && r.picks) || [];
+  const zero = !groups.length;
+  // 「你能写」3 个（后端 _qr_picks 确定性挑选，每条附一句为什么适合他）是主区；
+  // 分组明细（官方推荐 / 热榜各自来源标签）折叠在下方；零数据诚实置灰，不编题。
+  let h = '<div class="aq-box"><div class="aq-h"><b>▦ 选题推荐 · 你能写的 3 个</b>'
+    + '<span>'+esc((r && r.honest_note) || '每条标来源——不编题')+'</span></div>';
+  if(zero){
+    h += '<div class="qr-zero">'+esc((r && r.honest_note) || '暂时拿不到推荐——稍后再点。')+'</div>';
+  }else{
+    if(picks.length){
+      h += '<div class="qr-grp" id="qrPicks">' + picks.map((it,i)=>'<div class="qr-item qr-pick">'
+        + '<span class="qr-idx">'+(i+1)+'</span>'
+        + '<div class="qr-main"><a href="'+esc(it.url)+'" target="_blank" rel="noopener">'+esc(it.title)+' ↗</a>'
+        + '<div class="qr-why">为什么适合你：'+esc(it.why||'')+'</div></div>'
+        + '<button class="qr-go" data-t="'+esc(it.title)+'" data-u="'+esc(it.url)+'">搭四格</button></div>').join('') + '</div>';
+    }
+    h += '<button class="ct-ask-entry" id="qrMore">看全部来源明细（官方推荐 / 热榜，各自标来源）→</button>'
+      + '<div id="qrAll" style="display:none">'
+      + groups.map(g=>'<div class="qr-grp"><div class="qr-basis">'+esc(g.basis||'')+'</div>'
+        + (g.items||[]).map(it=>'<div class="qr-item">'
+          + '<a href="'+esc(it.url)+'" target="_blank" rel="noopener">'+esc(it.title)+' ↗</a>'
+          + '<button class="qr-go" data-t="'+esc(it.title)+'" data-u="'+esc(it.url)+'">搭四格</button></div>').join('')
+        + '</div>').join('') + '</div>';
+  }
+  h += '<div class="aq-acts"><button class="aq-cancel" id="qrCancel">关闭</button></div>'
+    + '<div class="aq-note">选题只列真实命中：官方推荐 / 热榜各有来源标签 · 「为什么适合你」只引用你的收藏话题篇数与来源，不是模型猜的 · 发不发由你</div></div>';
+  ov.innerHTML = h;
+  const c = ov.querySelector('#qrCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+  const more = ov.querySelector('#qrMore'), all = ov.querySelector('#qrAll');
+  if(more && all) more.onclick = ()=>{ const open = all.style.display !== 'none';
+    all.style.display = open ? 'none' : ''; more.textContent = open ? '看全部来源明细（官方推荐 / 热榜，各自标来源）→' : '收起来源明细 ↑'; };
+  ov.querySelectorAll('.qr-go').forEach(b=>{
+    b.onclick = ()=>{ ov.classList.remove('show'); afOpen({title:b.dataset.t||'', url:b.dataset.u||''}); };
+  });
+}
+
+// ── play5 Sprint3：我的评论区（本人创作下的评论，只读）──────────────────────
+// 红线：CLI 只开放「你自己创作」下的评论；第三方收藏的评论区拿不到——
+// 失败诚实展示原因 + 能力边界 + 配置引导，绝不假数据；回复请去知乎，不代发。
+let _mcBusy = false, _mc = null;
+const MC_HEAD = '<div class="aq-h"><b>◈ 我的评论区 · 本人创作下</b>'
+  + '<span>只读你自己发布过的创作下的评论——别人文章下的评论拿不到（CLI 能力边界）</span></div>';
+function mcBox(inner){
+  const ov = document.getElementById('mcOverlay');
+  if(ov) ov.innerHTML = '<div class="aq-box">'+inner+'</div>';
+  return ov;
+}
+function mcBind(ov, it, nextOffset){
+  if(!ov) return;
+  const c = ov.querySelector('#mcCancel'); if(c) c.onclick = ()=> ov.classList.remove('show');
+  const b = ov.querySelector('#mcBack');
+  if(b) b.onclick = ()=> mcRenderList(_mc && _mc.contents);
+  const m = ov.querySelector('#mcMore');
+  if(m && it) m.onclick = ()=> mcLoadComments(it, nextOffset, true);
+}
+async function mcOpen(){
+  if(_mcBusy) return;
+  try{ _ctClose(); }catch(e){}
+  let ov = document.getElementById('mcOverlay');
+  if(!ov){
+    ov = el('div','aq-overlay'); ov.id = 'mcOverlay';
+    document.body.appendChild(ov);
+    ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
+  }
+  mcBox(MC_HEAD + '<div class="af-load">正在取你的创作列表…（只读）</div>');
+  ov.classList.add('show');
+  _mcBusy = true;
+  try{
+    const r = await api('/api/zhihu/my-contents?limit=20');
+    _mc = {contents:r, cur:null};
+    mcRenderList(r);
+  }catch(e){
+    const ov2 = mcBox(MC_HEAD + '<div class="af-load">创作列表没取到（网络打了个盹）——再点一次。</div>'
+      + '<div class="aq-acts"><button class="aq-cancel" id="mcCancel">关闭</button></div>');
+    mcBind(ov2);
+  }finally{ _mcBusy = false; }
+}
+function mcRenderList(r){
+  let h = MC_HEAD;
+  if(!r || !r.ok){
+    h += '<div class="aq-dup">'+esc((r && r.error) || '创作列表取不到')+'</div>'
+      + '<div class="af-load">'+esc((r && r.capability_note) || '能力边界：只读本人创作下的评论；第三方收藏的评论区拿不到。')+'</div>'
+      + '<div class="af-hint">'+esc((r && r.guide) || '')+'</div>'
+      + '<div class="aq-acts"><a class="aq-zhihu" href="'+esc((r && r.action_url) || 'https://developer.zhihu.com/profile')+'" target="_blank" rel="noopener">去配置 Access Secret ↗</a>'
+      + '<button class="aq-cancel" id="mcCancel">关闭</button></div>';
+  }else{
+    const items = r.items || [];
+    h += '<div class="aq-sec">'+esc(r.honest_note || '你本人的创作（只读）')+'</div>';
+    if(!items.length){
+      h += '<div class="af-load">你的账号还没有公开创作——先用「写成回答」磨一篇发出去，再回来看它下面的评论。</div>';
+    }else{
+      h += '<div class="qr-grp">'+items.map((it,i)=>'<div class="qr-item">'
+        + '<a href="'+esc(it.url)+'" target="_blank" rel="noopener">'+esc(it.title)+' ↗</a>'
+        + '<button class="qr-go mc-go" data-i="'+i+'">看评论'+(it.comment_count != null ? '('+it.comment_count+')' : '')+'</button></div>').join('')
+        + '</div>';
+    }
+    h += '<div class="aq-acts"><button class="aq-cancel" id="mcCancel">关闭</button></div>';
+  }
+  h += '<div class="aq-note">'+esc((r && r.capability_note) || '能力边界：只读本人创作下的评论；第三方收藏的评论区拿不到。')+' · 回复请去知乎原文下，产品没有代发权限</div>';
+  const ov = mcBox(h);
+  mcBind(ov);
+  if(ov && r && r.ok) ov.querySelectorAll('.mc-go').forEach(b=>{
+    b.onclick = ()=> mcLoadComments((r.items||[])[+b.dataset.i], 0, false);
+  });
+}
+async function mcLoadComments(it, offset, append){
+  if(_mcBusy || !it) return;
+  _mcBusy = true;
+  if(!append) mcBox(MC_HEAD + '<div class="af-load">正在取《'+esc(it.title||'')+'》下的评论…（只读）</div>');
+  try{
+    const r = await api('/api/me/comments', {method:'POST', body:{url:it.url, limit:20, offset:offset||0}});
+    if(append && r && r.ok && _mc && _mc.cur && _mc.cur.it === it){
+      _mc.cur.items = (_mc.cur.items||[]).concat(r.items||[]);
+      _mc.cur.paging = r.paging || {};
+      _mc.cur.err = null;
+    }else{
+      _mc.cur = {it:it, items:(r && r.ok ? (r.items||[]) : []), paging:(r && r.paging)||{}, err:(r && !r.ok) ? r : null,
+        meta:(r && r.ok && r.content) ? r.content : null};
+    }
+    mcRenderComments();
+  }catch(e){
+    const ov = mcBox(MC_HEAD + '<div class="af-load">评论没取到（网络打了个盹）——再点一次。</div>'
+      + '<div class="aq-acts"><button class="aq-cancel" id="mcBack">返回创作列表</button>'
+      + '<button class="aq-cancel" id="mcCancel">关闭</button></div>');
+    mcBind(ov);
+  }finally{ _mcBusy = false; }
+}
+function mcRenderComments(){
+  const cur = _mc && _mc.cur; if(!cur) return;
+  const it = cur.it, r = cur.err, items = cur.items || [], pg = cur.paging || {};
+  // 所属创作：后端 content（本人创作列表真实命中）优先，其次前端传入的 it；都没有就只给链接，不编标题
+  const meta = cur.meta || {};
+  const cTitle = meta.title || it.title || '';
+  let h = MC_HEAD + '<div class="aq-sec">所属创作：'+(cTitle ? '《'+esc(cTitle)+'》' : '<a href="'+esc(it.url||'')+'" target="_blank" rel="noopener">查看原文 ↗</a>')
+    + (meta.type ? ' <span style="color:var(--dim)">· '+esc(meta.type==='article'?'文章':meta.type==='answer'?'回答':meta.type)+'</span>' : '')
+    + ' · 你自己创作下的评论（只读）</div>';
+  if(r){
+    h += '<div class="aq-dup">'+esc(r.error || '评论取不到')+'</div>'
+      + '<div class="af-hint">'+esc(r.guide || '')+'</div>'
+      + '<div class="af-load">'+esc(r.capability_note || '')+'</div>';
+  }else if(!items.length){
+    h += '<div class="af-load">这篇下面还没有评论——发出去被讨论需要时间，不是数据坏了。</div>';
+  }else{
+    h += '<div class="qr-grp">'+items.map(cm=>'<div class="mc-cm"><b>'+esc(cm.author || '知乎用户')+'</b>'
+      + '<p>'+esc(cm.text||'')+'</p>'
+      + '<i>'+(cm.like_count||0)+' 赞'+(cm.days_ago != null ? ' · '+cm.days_ago+' 天前' : '')+'</i>'
+      + (cm.children||[]).map(ch=>'<div class="mc-child"><b>'+esc(ch.author||'知乎用户')+'</b><p>'+esc(ch.text||'')+'</p></div>').join('')
+      + '</div>').join('')+'</div>';
+    if(!pg.is_end && pg.next_offset != null){
+      h += '<div class="aq-acts"><button class="aq-copy" id="mcMore">加载更多评论</button></div>';
+    }
+  }
+  h += '<div class="aq-acts"><button class="aq-cancel" id="mcBack">返回创作列表</button>'
+    + '<a class="aq-zhihu" href="'+esc(it.url || 'https://www.zhihu.com/')+'" target="_blank" rel="noopener">去原文下回复 ↗</a>'
+    + '<button class="aq-cancel" id="mcCancel">关闭</button></div>'
+    + '<div class="aq-note">评论按知乎官方接口只读 · 子评论不保证完整（官方口径）· 想回复请去知乎——产品没有代发权限</div>';
+  const ov = mcBox(h);
+  mcBind(ov, it, pg.next_offset);
 }
 
 // ── 玩法③：立场对撞（选边 → 2 轮攻防 → 收束 → 立场坐标 → 回写知乎）─────────
@@ -10384,7 +10640,8 @@ function initMobileDrawer(){
     if(mnd) mnd.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>{ try{ ctDoReview(); }catch(e){} }, 200); };
     // 抽屉里的工具按钮（考古/立场地图/知识地图/洞察链）也重绑，点了有反应
     [['mob_btnArch','btnArch'],['mob_mmBtnMap','mmBtnMap'],
-     ['mob_btnChain','btnChain'],['mob_btnGaps','btnGaps'],['mob_btnGrowth','btnGrowth']].forEach(([a,b])=>{
+     ['mob_btnChain','btnChain'],['mob_btnGaps','btnGaps'],['mob_btnGrowth','btnGrowth'],
+     ['mob_btnQr','btnQr'],['mob_btnMc','btnMc']].forEach(([a,b])=>{
       const n = clone.querySelector('#'+a);
       if(n) n.onclick = ()=>{ drawer.classList.remove('show'); setTimeout(()=>document.getElementById(b)?.click(), 200); };
     });
@@ -10460,6 +10717,11 @@ function initSideZones(){
     });
     const tt = document.getElementById('toolsToggle');
     if(tt) tt.onclick = ()=> sideOpenTools();
+    // play5 Sprint3：知乎参与两个入口（选题推荐 / 我的评论区，均只读）
+    const qr = document.getElementById('btnQr');
+    if(qr) qr.onclick = ()=>{ try{ qrOpen(); }catch(e){} };
+    const mcb = document.getElementById('btnMc');
+    if(mcb) mcb.onclick = ()=>{ try{ mcOpen(); }catch(e){} };
     const nd = document.getElementById('nowDue');
     if(nd) nd.onclick = ()=>{ try{ ctDoReview(); }catch(e){} };
     // 当前文章名：mmArtName 仍是唯一写入点（8 处写它的旧逻辑一字未动），

@@ -1497,12 +1497,35 @@ def _pub_stance_prompt(title, src, side_label, evidence):
 只输出回答正文，不要任何解释或前缀。"""
 
 
-def _pub_answer_prompt(title, src, stance, understanding, counterpoint, example):
+# ── play5 Sprint3 ②声线补齐：四格回答草稿的三人格声线（只换生产语境，判据不动）──
+# 特征词：先生=前提/成立；阿修=我也/小动作；月见=戳/在意。声线只管「怎么讲」，
+# 例子仍只用用户自己写下的场景（红线 §3.5 一字不改）。
+_ANS_VOICE = {
+    "先生": "声线=先把结论成立的前提说清：自然用到「前提」「成立」，承认边界条件再下结论，不喊口号。",
+    "同伴": "声线=像跟同桌讲话一样平实：可以说「我也纠结过」，给一个具体可操作的小动作；不编用户没写的经历。",
+    "恋人": "声线=先接住这件事戳中人的那一点再讲理：自然用到「戳」「在意」，语气温和但立场清楚。",
+}
+_ANS_VOICE_NOTE = {
+    "先生": "草稿声线：先说清前提与边界",
+    "同伴": "草稿声线：平实口语，给一个小动作",
+    "恋人": "草稿声线：先接住在意的点，再讲理",
+}
+_ANS_FALL_OPEN = {
+    "先生": "先把前提说清：这个立场在什么条件下成立，我就在什么条件下站它。",
+    "同伴": "我也纠结过这个问题——不喊口号，就把我的理由平实摆出来。",
+    "恋人": "这件事真正戳到我的，是我最在意的那一点。我把它说清楚。",
+}
+
+
+def _pub_answer_prompt(title, src, stance, understanding, counterpoint, example,
+                       persona="先生"):
     """四格回答 prompt（play5 Sprint2 功能②）：判据与 favorite/stance 完全一致，只换语境。
 
     四百-六百字 / 第一人称 / 不要 AI 腔 / 结尾留问题 —— 与 _pub_stance_prompt 同一套要求；
     例子只用用户自己写下的场景，没写就不许编「我以前的经历」（红线 §3.5）。
+    play5 Sprint3：加一行三人格声线（怎么讲），七条硬要求一字不动。
     """
+    voice = _ANS_VOICE.get(persona, _ANS_VOICE["先生"])
     return f"""你在帮一个知乎用户把「他搭好的四格框架」写成一篇能发到知乎的回答。
 
 【话题】{title}
@@ -1517,6 +1540,8 @@ def _pub_answer_prompt(title, src, stance, understanding, counterpoint, example)
 
 【他自己的例子】{example if example else '（他没写例子——不许编「我以前的经历」，用讲道理代替）'}
 
+【声线】{voice}
+
 写一篇 400-600 字的知乎回答草稿，要求：
 1. 第一人称，像真人在认真讲清自己的理由，不喊口号、不骂反方
 2. 把他那句依据讲透（原意不许改，只能说得更准）
@@ -1529,11 +1554,16 @@ def _pub_answer_prompt(title, src, stance, understanding, counterpoint, example)
 只输出回答正文，不要任何解释或前缀。"""
 
 
-def _pub_answer_fallback(topic, stance, evidence):
-    """四格回答的降级草稿：只重述他自己写下的立场与依据，不编场景、不编数据。"""
+def _pub_answer_fallback(topic, stance, evidence, persona="先生"):
+    """四格回答的降级草稿：只重述他自己写下的立场与依据，不编场景、不编数据。
+
+    play5 Sprint3：开头加一句人格声线（纯讲理姿态，不编经历），其余逐字保留。
+    """
     ev = (evidence or "").strip()
     st = (stance or "").strip()
-    return ("关于「" + topic + "」，我的立场是：" + (st or ev) + "。" + chr(10) + chr(10)
+    opener = _ANS_FALL_OPEN.get(persona, _ANS_FALL_OPEN["先生"])
+    return (opener + chr(10) + chr(10)
+            + "关于「" + topic + "」，我的立场是：" + (st or ev) + "。" + chr(10) + chr(10)
             + "依据就一句：" + ev + chr(10) + chr(10)
             + "这句是我自己写下的，不是捡来的观点。反方最有力的一点我也认——"
               "但认了之后我还是站这边，因为上面那句依据在我身上成立。" + chr(10) + chr(10)
@@ -1557,7 +1587,7 @@ def _pub_fav_fallback(quote, blind_spot):
 
 async def _publish_draft_build(title, src, understanding, blind_spot, backend="auto",
                                fallback="", tail_q="", mode="favorite", side_label="",
-                               counterpoint="", example=""):
+                               counterpoint="", example="", persona="先生"):
     """生产草稿（判据不在这里 —— 在 _publish_gate，调用前必须先过闸）。
 
     mode="favorite"：学习回写，prompt 与 2026-11-29 版逐字一致；
@@ -1566,7 +1596,7 @@ async def _publish_draft_build(title, src, understanding, blind_spot, backend="a
     """
     if mode == "answer":
         prompt = _pub_answer_prompt(title, src, side_label, understanding,
-                                    counterpoint, example)
+                                    counterpoint, example, persona=persona)
     elif mode == "stance":
         prompt = _pub_stance_prompt(title, src, side_label, understanding)
     else:
@@ -1624,14 +1654,20 @@ async def publish_draft(body: Dict):
                             + str(_s.get("snippet") or _s.get("summary") or "")[:120] + chr(10))
         if not src:
             src = quote if quote else _para
+        # play5 Sprint3 ②声线补齐：草稿声线随人格变（gate 已在上面过完，判据不动）
+        _p = str(body.get("persona") or SESSION.get("persona") or "先生").strip()
+        if _p not in _ANS_VOICE:
+            _p = "先生"
         _r = await _publish_draft_build(
             title=title, src=src,
             understanding=my_understanding, blind_spot=blind_spot,
             backend=body.get("backend", "auto"), mode="answer", side_label=stance,
-            counterpoint=counterpoint, example=example,
-            fallback=_pub_answer_fallback(title, stance, my_understanding),
+            counterpoint=counterpoint, example=example, persona=_p,
+            fallback=_pub_answer_fallback(title, stance, my_understanding, _p),
             tail_q="这个话题，你会怎么站？")
         return {**_r, "mode": "answer",
+                "persona": _p, "persona_name": _STANCE_PERSONA_NAME.get(_p, _p),
+                "voice_note": _ANS_VOICE_NOTE[_p],
                 "origin": "zhihu" if "zhihu.com" in (body.get("url") or "") else "topic"}
 
     _r = await _publish_draft_build(
@@ -4718,9 +4754,27 @@ def _aq_prompt(idea):
             + "3. tags 给 2~3 个知乎话题标签（短词）。")
 
 
+# ── play5 Sprint3 ①声线补齐：三人格「提问开场」（§2.4，零模型确定性文案）──────
+# 特征词：先生=前提/定义；阿修=我也/卡；月见=在意。只引用抠出的 core，不编内容。
+def _aq_opening(p, core):
+    c = core or "这件事"
+    if p == "先生":
+        return ("先把你的想法拆成一个前提：「" + c + "」你是怎么定义的？"
+                + "按这个定义，最值得问的是哪一句？")
+    if p == "同伴":
+        return ("我也老有这种疙瘩。你把最卡的那一个字挑出来，把它变成主语——"
+                + "是「" + c + "」卡，还是你对它的感觉卡？")
+    return ("让你不舒服的，是「" + c + "」这件事本身，还是怕白费了力气？"
+            + "把「在意」的那一点写进问题，才会有人认真答你。")
+
+
 @app.post("/api/ask/polish")
 async def ask_polish(body: Dict):
-    """①问个好问题：模糊想法 → 3 候选 + 描述建议 + 标签 + 相似问题查重（不代发）。"""
+    """①问个好问题：模糊想法 → 3 候选 + 描述建议 + 标签 + 相似问题查重（不代发）。
+
+    play5 Sprint3：声线补齐——三人格「提问开场」随人格变（§2.4，零模型），
+    候选判据与 S2 定盘一字不动。
+    """
     idea = str((body or {}).get("idea") or "").strip()
     if len(idea) < 6:
         return {"ok": False, "need": "idea",
@@ -4728,6 +4782,9 @@ async def ask_polish(body: Dict):
                 "hint": "比如：感觉读书没用又不能不读。把心里那个疙瘩说出来就行。"}
     idea = idea[:120]
     core = _aq_core(idea)
+    p = str((body or {}).get("persona") or SESSION.get("persona") or "先生").strip()
+    if p not in ("先生", "同伴", "恋人"):
+        p = "先生"
 
     # 相似问题查重：只列真实命中（问题型 URL + 与想法相关），查不到/查不了都诚实说
     already = []
@@ -4784,6 +4841,9 @@ async def ask_polish(body: Dict):
             "candidates": candidates, "description": desc, "tags": tags,
             "already_asked": already, "dup_checked": dup_checked, "dup_note": dup_note,
             "degraded": degraded,
+            "persona": p, "persona_name": _STANCE_PERSONA_NAME.get(p, p),
+            "opening": _aq_opening(p, core),
+            "openings": {k: _aq_opening(k, core) for k in ("先生", "同伴", "恋人")},
             "note": "复制标题去知乎提问——产品没有代发权限，发不发由你。"}
 
 
@@ -4874,9 +4934,296 @@ async def answer_frame(body: Dict = None):
             "counter_hint": counter_hint, "assist_degraded": assist_degraded,
             "example_placeholder": _AF_EXAMPLE_PH,
             "placeholders": {k: dict(v) for k, v in _AF_PLACE.items()},
+            "draft_voice": _ANS_VOICE_NOTE[p],
+            "draft_voices": dict(_ANS_VOICE_NOTE),
             "frame_note": ("依据格引用的是真实来源摘要，点来源可核对。" if has_real
                            else "没有现成来源——依据格给的是可验证的通用提示，不附来源。"),
             "note": "填好你的立场和依据，再走 publish-draft 生成草稿——没依据不生成。"}
+
+
+# ================= play5 Sprint3：选题推荐 + 本人创作下的评论 =================
+# 红线（play5_plan §1.2 / §9，2026-12-01 CLI 0.6.3 实测）：
+#   · me comments 只读「我自己写的」内容下的评论（creator 配额）；第三方创作实测
+#     Code=10001 —— 诚实失败返回原因 + 能力边界说明 + 配置引导，绝不编数据
+#   · 选题推荐只列知乎官方推荐接口 / 真实热榜的命中，每条标来源；
+#     推荐不可用 → 热榜话题（标明「非个性化推荐」）→ 诚实空态
+#   · 全程只读：想回复/发布请去知乎，产品没有代发权限
+
+_MC_BOUNDARY = ("能力边界：知乎 CLI 只开放「你自己创作」下的评论（creator 配额）。"
+                "你收藏的别人文章/回答下的评论拿不到——我们不冒充、不编造。")
+_MC_GUIDE_AUTH = ("先在知乎开放平台获取 Access Secret，运行 zhihu-cli init 配置后回来再点一次。")
+_MC_GUIDE_OTHER = ("这篇可能不可公开访问，或不是你本人的创作——从上面的创作列表里换一篇试试。")
+_MC_GUIDE_QUOTA = ("今天的知乎开放接口额度用完了（官方按天配额）——评论读不了，明天再点，"
+                   "或直接去知乎 App 里看这篇的评论区。列表与推荐不受影响。")
+
+
+@app.get("/api/zhihu/my-contents")
+async def zhihu_my_contents(limit: int = 20, ctype: str = "all"):
+    """本人公开创作列表（只读）——「我的评论区」第一步：先选你自己的一篇。"""
+    import zhihu_cli as _zc
+    try:
+        r = await asyncio.to_thread(_zc.me_contents, limit, ctype)
+    except Exception as e:
+        r = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    if not r.get("ok"):
+        return {"ok": False, "error": r.get("error"), "code": r.get("code") or "",
+                "capability_note": _MC_BOUNDARY, "guide": _MC_GUIDE_AUTH, "hint": _MC_GUIDE_AUTH,
+                "action_url": r.get("action_url") or "https://developer.zhihu.com/profile"}
+    return {"ok": True, "data_mode": "own_contents",
+            "honest_note": "这是你本人在知乎发布过的创作（只读）。点一篇看它下面的评论。",
+            "capability_note": _MC_BOUNDARY,
+            "items": r.get("items") or [], "count": r.get("count", 0),
+            "paging": r.get("paging") or {}}
+
+
+@app.post("/api/me/comments")
+async def me_comments_view(body: Dict = None):
+    """本人创作下的评论（只读）。第三方 URL / 未配置 / 不可访问 → 诚实失败 + 引导。"""
+    body = body or {}
+    url = str(body.get("url") or "").strip()
+    if not url.startswith("https://") or "zhihu.com" not in url:
+        return {"ok": False, "need": "url", "capability_note": _MC_BOUNDARY,
+                "hint": "从你的创作列表里选一篇（GET /api/zhihu/my-comments 不带 url），再带 url 读评论。",
+                "error": "给一个你自己创作的知乎 HTTPS 链接（从创作列表里选一篇）。"}
+    try:
+        limit = max(1, min(50, int(body.get("limit") or 20)))
+        offset = max(0, int(body.get("offset") or 0))
+    except (TypeError, ValueError):
+        limit, offset = 20, 0
+    order = str(body.get("order") or "score").strip()
+    import zhihu_cli as _zc
+    try:
+        r = await asyncio.to_thread(_zc.me_comments, url, limit, offset, order)
+    except Exception as e:
+        r = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    if not r.get("ok"):
+        code = r.get("code") or ""
+        if code == "AUTH_REQUIRED":
+            guide = _MC_GUIDE_AUTH
+        elif str(code) == "30002" or "额度" in str(r.get("error") or "") or "quota" in str(r.get("error") or "").lower():
+            guide = _MC_GUIDE_QUOTA
+        else:
+            guide = _MC_GUIDE_OTHER
+        return {"ok": False, "error": r.get("error"), "code": code,
+                "hint": guide, "guide": guide,
+                "capability_note": _MC_BOUNDARY,
+                "action_url": r.get("action_url") or "https://developer.zhihu.com/profile"}
+    return {"ok": True, "data_mode": "own_comments",
+            "honest_note": "你自己创作下的评论 · 只读。想回复请去知乎原文下——产品没有代发权限。",
+            "capability_note": _MC_BOUNDARY,
+            # 所属创作（面板「所属回答」列）：标题来自本人创作列表的真实命中，查不到就只给 url，不编标题
+            "content": await _mc_content_meta(url),
+            "url": url, "items": r.get("items") or [], "count": r.get("count", 0),
+            "paging": r.get("paging") or {}, "note": r.get("note") or ""}
+
+
+async def _mc_content_meta(url):
+    """从本人创作列表里找回这篇的标题/类型（只读一次，最多翻 2 页，10 分钟缓存防额度）。
+
+    查不到 → title 为空（面板只显示链接），不编标题。
+    """
+    import zhihu_cli as _zc
+    ck = "mcm:" + url
+    hit = _CACHE.get(ck)
+    if hit and _time.time() - hit[0] < 600:
+        return hit[1]
+    meta = {"title": "", "url": url, "type": ""}
+    try:
+        for off in (0, 20):
+            r = await asyncio.to_thread(_zc.me_contents, 20, "all", off)
+            if not r.get("ok"):
+                break
+            for it in r.get("items") or []:
+                if (it.get("url") or "").rstrip("/") == url.rstrip("/"):
+                    meta = {"title": it.get("title") or "", "url": url, "type": it.get("type") or ""}
+                    break
+            if meta["title"] or (r.get("paging") or {}).get("is_end", True):
+                break
+    except Exception:
+        pass
+    _CACHE[ck] = (_time.time(), meta)
+    return meta
+
+
+@app.post("/api/question/recommend")
+async def question_recommend_view(body: Dict = None):
+    """选题推荐：知乎官方推荐（账号画像 / 收藏话题）+ 今日热榜，每条标来源。
+
+    三档诚实降级：recommend（有官方推荐命中）→ hot_only（推荐不可用，只列热榜，
+    标明非个性化）→ empty（都拿不到，诚实空态）。结果缓存 10 分钟防额度。
+    """
+    body = body or {}
+    q = str(body.get("query") or "").strip()[:40]
+    cache_key = "qr:" + q
+    hit = _CACHE.get(cache_key)
+    ttl = 600 if (hit and hit[1].get("data_mode") != "empty") else 60
+    if hit and _time.time() - hit[0] < ttl:
+        data = hit[1]
+    else:
+        import zhihu_cli as _zc
+        groups, seen = [], set()
+
+        def _add(from_kind, basis, items):
+            out = []
+            for it in items or []:
+                u = (it.get("url") or "").strip()
+                t = (it.get("title") or "").strip()
+                if t and u and "/question/" in u and u not in seen:
+                    seen.add(u)
+                    out.append({"title": t[:80], "url": u,
+                                "from": from_kind, "basis": basis})
+            if out:
+                groups.append({"basis": basis, "from": from_kind, "items": out})
+
+        async def _rec(query):
+            try:
+                return await asyncio.to_thread(_zc.question_recommend, query, 6)
+            except Exception:
+                return {"ok": False}
+
+        rec_ok = False
+        if q:
+            r = await _rec(q)
+            if r.get("ok"):
+                rec_ok = True
+                _add("recommend_topic", "知乎官方推荐 · 主题「" + q + "」", r.get("items"))
+        else:
+            r = await _rec(None)
+            if r.get("ok"):
+                rec_ok = True
+                _add("recommend_profile", "知乎官方推荐 · 按你账号画像", r.get("items"))
+            # 收藏话题：统一走 server/topics.py（单一事实来源），取前 2 个主题
+            favs = SESSION.get("real_favorites") or []
+            if favs:
+                import topics as _tp
+                try:
+                    _cnt, tops = _tp.profile(favs, top_n=2)
+                except Exception:
+                    tops = []
+                for tag, n in tops:
+                    if not tag or tag == "其他":
+                        continue
+                    r2 = await _rec(tag)
+                    if r2.get("ok"):
+                        rec_ok = True
+                        _add("recommend_topic",
+                             "知乎官方推荐 · 你的收藏话题「" + tag + "」（" + str(n) + " 篇）",
+                             r2.get("items"))
+        # 热榜补充：真实热榜话题，单列标注来源，不冒充个性化推荐
+        # ★ hot 端点的 URL 是 api.zhihu.com/questions/<id>（既有格式，别处依赖，不动它）；
+        #   这里按真实问题 id 归一化成 www.zhihu.com/question/<id>，否则会被「问题型」过滤
+        #   静默拒掉——热榜组整组丢失（2026-12-01 真跑发现）。
+        def _hot_url(u):
+            u = (u or "").strip()
+            if "/question/" in u and "api.zhihu.com" not in u:
+                return u.split("/answer/")[0].split("?")[0].rstrip("/")
+            import re as _re
+            m = _re.search(r"questions?/(\d+)", u)
+            return ("https://www.zhihu.com/question/" + m.group(1)) if m else ""
+        try:
+            hot = await zhihu_hot()
+            _add("hot", "今日热榜话题（非个性化推荐）",
+                 [{"title": h.get("title"), "url": _hot_url(h.get("url"))}
+                  for h in (hot.get("items") or [])[:4]])
+        except Exception:
+            pass
+        has_rec = any(g["from"] != "hot" for g in groups)
+        if has_rec:
+            data = {"data_mode": "recommend",
+                    "honest_note": "推荐来自知乎官方接口（画像/收藏话题），热榜单列并标注——都不是模型编的。",
+                    "groups": groups}
+        elif groups:
+            data = {"data_mode": "hot_only",
+                    "honest_note": "知乎推荐接口暂不可用——下面是今日热榜话题，不是个性化推荐。",
+                    "groups": groups}
+        else:
+            data = {"data_mode": "empty",
+                    "honest_note": "推荐和热榜这会儿都拿不到——不是你没选题，是我们不装。稍后再点。",
+                    "groups": []}
+        data["rec_checked"] = rec_ok
+        # 「你能写」的 3 个选题 + 一句为什么适合他（确定性、零模型；理由只引用真实来源）
+        data["picks"], data["topic_basis"] = _qr_picks(groups, q)
+        _CACHE[cache_key] = (_time.time(), data)
+    return {"ok": True, "query": q, **data,
+            "note": "选一个话题搭四格写成回答，或去知乎问题页看看——发不发由你。"}
+
+
+def _qr_picks(groups, q):
+    """从真实命中里挑 3 个「你能写」的选题，每条附一句为什么适合他。
+
+    理由只引用可核对的事实：它来自哪一档（官方推荐按收藏话题 X 篇 / 官方推荐按画像 /
+    热榜），绝不写「因为你的兴趣是…」这种模型猜的理由。零命中 → ([], {})，前端置灰。
+    优先级：收藏话题推荐 ＞ 画像推荐 ＞ 主题推荐 ＞ 热榜；每档最多占 2 席，保证不全是热榜。
+    """
+    flat = []
+    for g in groups or []:
+        basis = str(g.get("basis") or "")
+        from_kind = g.get("from") or ""
+        tag = ""
+        if from_kind == "recommend_topic" and "收藏话题「" in basis:
+            tag = basis.split("收藏话题「", 1)[1].split("」", 1)[0]
+            n = 0
+            try:
+                n = int(basis.split("（", 1)[1].split("篇", 1)[0])
+            except (IndexError, ValueError):
+                n = 0
+            why = ("你收藏里「" + tag + "」有 " + str(n) + " 篇——这个话题你有现成的例子可写"
+                   if n else "这个话题落在你收藏最多的方向「" + tag + "」上")
+            rank = 0
+        elif from_kind == "recommend_topic":
+            why = "知乎按主题「" + q + "」推荐的可答问题——跟你刚输入的方向对得上"
+            rank = 2
+        elif from_kind == "recommend_profile":
+            why = "知乎按你账号画像推荐的可答问题——它觉得这是你会答的"
+            rank = 1
+        else:
+            why = "今日热榜话题——有流量，但跟你收藏的方向不一定对得上，答之前先想立场"
+            rank = 3
+        for it in g.get("items") or []:
+            it = {**it, "from": from_kind, "basis": basis}
+            flat.append((rank, it, why, tag))
+    flat.sort(key=lambda x: x[0])
+    picks, per_rank, seen = [], {}, set()
+    for rank, it, why, tag in flat:
+        if len(picks) >= 3:
+            break
+        if per_rank.get(rank, 0) >= 2 or it.get("url") in seen:
+            continue
+        per_rank[rank] = per_rank.get(rank, 0) + 1
+        seen.add(it.get("url"))
+        picks.append({"title": it.get("title"), "url": it.get("url"),
+                      "from": it.get("from"), "basis": it.get("basis"),
+                      "why": why, "topic_tag": tag})
+    # 只有一档命中时（如仅热榜）每档上限会把第 3 条卡掉 → 从剩余真实命中按序补齐到 3
+    for rank, it, why, tag in flat:
+        if len(picks) >= 3:
+            break
+        if it.get("url") in seen:
+            continue
+        seen.add(it.get("url"))
+        picks.append({"title": it.get("title"), "url": it.get("url"),
+                      "from": it.get("from"), "basis": it.get("basis"),
+                      "why": why, "topic_tag": tag})
+    topic_basis = {}
+    for g in groups or []:
+        if g.get("from") == "recommend_topic" and "收藏话题「" in str(g.get("basis") or ""):
+            tg = str(g["basis"]).split("收藏话题「", 1)[1].split("」", 1)[0]
+            topic_basis[tg] = topic_basis.get(tg, 0) + len(g.get("items") or [])
+    return picks, topic_basis
+
+
+@app.get("/api/zhihu/my-comments")
+async def zhihu_my_comments(url: str = "", limit: int = 20, offset: int = 0, order: str = "score"):
+    """本人创作下的评论（只读 · 幂等 GET）。CLI `me comments` 实测存在（0.6.3）。
+
+    不带 url → 列出你本人的公开创作（先选一篇）；带 url → 读那一篇下的评论。
+    第三方创作 / 未配置 / 不可访问 → ok:false + code + hint + 能力边界，绝不编数据。
+    与 POST /api/me/comments、GET /api/zhihu/my-contents 共用同一套逻辑（单一事实来源）。
+    """
+    u = (url or "").strip()
+    if not u:
+        return await zhihu_my_contents(limit=limit)
+    return await me_comments_view({"url": u, "limit": limit, "offset": offset, "order": order})
 
 
 @app.post("/api/persona")

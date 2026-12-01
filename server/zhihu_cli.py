@@ -241,3 +241,155 @@ def search_zhihu(query: str, limit: int = 8) -> Dict[str, Any]:
                       "ctype": (it.get("ContentType") or "").strip()})
     return {"ok": True, "count": len(clean), "items": clean,
             "note": "搜索摘要是服务端截取文本，不是全文，更不是本文评论"}
+
+
+# ── play5 Sprint3：本人创作 / 本人创作下的评论 / 选题推荐（全部只读）─────────
+# 红线（play5_plan §1.2，2026-12-01 CLI 0.6.3 实测确认）：
+#   · me comments 只读「我自己写的」内容下的评论（creator 配额）；
+#     第三方创作 URL 实测返回 Code=10001 "content is unavailable" —— 诚实失败，不编数据
+#   · question recommend 是知乎官方推荐（不传 query 按画像 / 传 query 按主题），不是模型编题
+#   · 平台透传 payload 里 Code!=0 也是失败（_run 只拦 ok:false 的 CLI 包装层）
+
+def _data_payload(r: Dict[str, Any]):
+    """把 _run 的结果再校一层平台 Code。返回 (data, err)；err 非 None 即失败。"""
+    if not r.get("ok"):
+        return None, r
+    d = r.get("data") or {}
+    code = d.get("Code", d.get("code", 0))
+    if code not in (0, "0"):
+        msg = d.get("Message") or d.get("message") or "CLI 调用失败"
+        return None, {"ok": False, "error": msg, "code": str(code)}
+    return d, None
+
+
+def _strip_html(t: str) -> str:
+    """评论 Content 可能带 <p> 等 HTML（实测）；洗成纯文本，不改内容。"""
+    import html as _h
+    import re as _re
+    return _h.unescape(_re.sub(r"<[^>]+>", "", t or "")).strip()
+
+
+def me_contents(limit: int = 20, ctype: str = "all", offset: int = 0) -> Dict[str, Any]:
+    """本人公开创作列表（CLI: me contents）。标题+摘要，不是全文。"""
+    lim = max(1, min(50, int(limit or 20)))
+    off = max(0, int(offset or 0))
+    ct = ctype if ctype in ("all", "answer", "article", "zvideo", "pin", "question") else "all"
+    r = _run(["me", "contents", "--type", ct, "--limit", str(lim),
+              "--offset", str(off)], timeout=40)
+    d, err = _data_payload(r)
+    if err:
+        return {"ok": False, "error": err.get("error"), "code": err.get("code"),
+                "action_url": err.get("action_url")}
+    items = _items_of(d)
+    clean = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        title = (it.get("Title") or it.get("title") or "").strip()
+        url = (it.get("Url") or it.get("url") or "").strip()
+        if not title or not url:
+            continue
+        clean.append({"title": title[:120], "url": url,
+                      "type": (it.get("ContentType") or "").strip() or "answer",
+                      "created": it.get("CreatedAt") or 0,
+                      "like_count": int(it.get("LikeCount") or 0),
+                      "comment_count": int(it.get("CommentCount") or 0),
+                      "excerpt": (it.get("Summary") or "")[:200]})
+    pg = (d.get("Data") or {}).get("Paging") or {}
+    try:
+        nxt = int(pg.get("NextOffset")) if pg.get("NextOffset") is not None else None
+    except (TypeError, ValueError):
+        nxt = None
+    return {"ok": True, "count": len(clean), "items": clean,
+            "paging": {"is_end": bool(pg.get("IsEnd", True)), "next_offset": nxt,
+                       "totals": pg.get("Totals")},
+            "note": "本人公开创作列表；Summary 是摘要不是原文（官方口径）"}
+
+
+def me_comments(content_url: str, limit: int = 20, offset: int = 0,
+                order: str = "score") -> Dict[str, Any]:
+    """本人创作下的评论（CLI: me comments --content-url，creator 配额）。
+
+    只能读「我自己写的」内容下的评论；第三方创作实测 Code=10001，诚实失败。
+    翻页按 Paging.IsEnd / NextOffset（官方：单页条数不能作为结束条件）；
+    Children 不保证完整。
+    """
+    u = (content_url or "").strip()
+    if not u.startswith("https://") or "zhihu.com" not in u:
+        return {"ok": False, "error": "需要本人创作的知乎完整 HTTPS URL"}
+    lim = max(1, min(50, int(limit or 20)))
+    off = max(0, int(offset or 0))
+    od = order if order in ("score", "reverse", "ascending") else "score"
+    r = _run(["me", "comments", "--content-url", u, "--limit", str(lim),
+              "--offset", str(off), "--order", od], timeout=40)
+    d, err = _data_payload(r)
+    if err:
+        return {"ok": False, "error": err.get("error"), "code": err.get("code"),
+                "action_url": err.get("action_url")}
+    import time as _t
+
+    def _norm(c):
+        created = c.get("CreatedAt") or 0
+        days = None
+        if isinstance(created, (int, float)) and created > 1_000_000_000:
+            days = max(0, int((_t.time() - created) / 86400))
+        return {"id": c.get("ID"),
+                "author": (c.get("AuthorToken") or "").strip(),
+                "text": _strip_html(c.get("Content") or "")[:500],
+                "like_count": int(c.get("LikeCount") or 0),
+                "days_ago": days}
+
+    items = _items_of(d)
+    clean = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        c = it.get("Comment") or {}
+        if not isinstance(c, dict) or not _strip_html(c.get("Content") or ""):
+            continue
+        row = _norm(c)
+        kids = []
+        for ch in (it.get("Children") or [])[:3]:
+            cc = ch.get("Comment") if isinstance(ch, dict) and "Comment" in ch else ch
+            if isinstance(cc, dict) and _strip_html(cc.get("Content") or ""):
+                kids.append(_norm(cc))
+        row["children"] = kids
+        clean.append(row)
+    pg = (d.get("Data") or {}).get("Paging") or {}
+    try:
+        nxt = int(pg.get("NextOffset")) if pg.get("NextOffset") is not None else None
+    except (TypeError, ValueError):
+        nxt = None
+    return {"ok": True, "count": len(clean), "items": clean,
+            "paging": {"is_end": bool(pg.get("IsEnd", True)), "next_offset": nxt},
+            "note": "只读本人创作下的评论；Children 不保证完整（官方口径）"}
+
+
+def question_recommend(query: Optional[str] = None, count: int = 5) -> Dict[str, Any]:
+    """选题推荐（CLI: question recommend）。不传 query 按账号画像；传则按主题。
+
+    返回问题标题+链接（官方推荐，非模型生成）。显式空串是参数错误（官方），这里拦下。
+    """
+    n = max(1, min(20, int(count or 5)))
+    args = ["question", "recommend", "--count", str(n)]
+    if query is not None:
+        q = str(query).strip()
+        if not q:
+            return {"ok": False, "error": "主题词不能为空白"}
+        args += ["--query", q[:40]]
+    r = _run(args, timeout=40)
+    d, err = _data_payload(r)
+    if err:
+        return {"ok": False, "error": err.get("error"), "code": err.get("code"),
+                "action_url": err.get("action_url")}
+    items = _items_of(d)
+    clean = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        title = (it.get("Title") or it.get("title") or "").strip()
+        url = (it.get("Url") or it.get("url") or "").strip()
+        if title and url and "/question/" in url:
+            clean.append({"title": title[:120], "url": url})
+    return {"ok": True, "count": len(clean), "items": clean,
+            "note": "推荐来自知乎官方接口（画像或主题），不是模型编题"}
