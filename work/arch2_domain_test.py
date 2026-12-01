@@ -43,6 +43,7 @@ for n in orig_tree.body:
 
 import main  # noqa: E402  （装配层：验证同一性用）
 import domain.learning as d_learning  # noqa: E402
+import domain.persona as d_persona  # noqa: E402
 
 main_tree = ast.parse(open(os.path.join(ROOT, "server", "main.py"),
                            encoding="utf-8").read())
@@ -65,8 +66,8 @@ def original_exec(name, ns):
     return ns[name]
 
 
-def verify_func(mod, mod_src, name, battery):
-    """三重证据：字节比对 + 同一性 + 同输入同输出。"""
+def verify_func(mod, mod_src, name, battery, deps=()):
+    """三重证据：字节比对 + 同一性 + 同输入同输出。deps=原行为参照的前置依赖。"""
     new_tree = ast.parse(mod_src)
     new_node = next(n for n in new_tree.body
                     if isinstance(n, ast.FunctionDef) and n.name == name)
@@ -78,7 +79,8 @@ def verify_func(mod, mod_src, name, battery):
     check(f"{name} main同一性(非副本)", getattr(main, name) is f_new
           and name not in main_defined, "main.fn is domain.fn")
     ns = {}
-    # 前置依赖（如 _stance_core 之于 _stance_sides）由调用方先 exec 进 ns
+    for dep in deps:
+        original_exec(dep, ns)
     f_old = original_exec(name, ns)
     bad = []
     for i, args in enumerate(battery):
@@ -150,6 +152,70 @@ verify_func(d_learning, L_SRC, "_salvage_match", [
     ("知识要过脑子才算数", "过脑子才算数，我懂了"),
     ("知识要过脑子才算数", "知识过脑子"),
     ("「带标点」的句子：测试！", "带标点的句子测试"),
+])
+
+# ── domain/persona.py：人格上下文 / 立场声线 七节点 ────────────────
+P_SRC = load_mod_src(d_persona)
+
+verify_func(d_persona, P_SRC, "_clean_text", [
+    (None,), (123,), ("",), ("正常标题",),
+    ("带孤立代理\ud800字符",), ("带替换符\ufffd标题",),
+    ("\ud800\udfff\ufffd混合\ufffd文本",), ("emoji 😀 正常",),
+    (["列表原样返回"],),
+])
+
+# _FACT_PAT 是赋值节点：单独字节比对 + 同一性
+_pat_old = ast.get_source_segment(orig_src, orig_nodes["_FACT_PAT"])
+_pat_new_tree = ast.parse(P_SRC)
+_pat_node = next(n for n in _pat_new_tree.body if isinstance(n, ast.Assign)
+                 and getattr(n.targets[0], "id", "") == "_FACT_PAT")
+check("_FACT_PAT 源码字节级一致",
+      _pat_old == ast.get_source_segment(P_SRC, _pat_node), "")
+check("_FACT_PAT main同一性(非副本)", main._FACT_PAT is d_persona._FACT_PAT, "")
+
+verify_func(d_persona, P_SRC, "_extract_facts", [
+    (None,), ("",), ("好的",),
+    ("我叫小明，我在准备考研",),
+    ("我最近在学认知科学，我卡在复述这一步。",),
+    ("我打算下个月开始写作！我这周先读书？",),
+    ("我专业是计算机",),
+    ("我在做一个很长很长很长很长很长很长很长很长很长很长的事",),
+    ("第一行我叫小明\n第二行我在学数学",),
+], deps=("_FACT_PAT",))
+
+verify_func(d_persona, P_SRC, "_stance_core", [
+    (None,), ("",), ("如何看待年轻人存钱难？",),
+    ("为什么商场一楼永远卖化妆品，顶楼才是电影院？",),
+    ("如何评价AI写作？",), ("关于储蓄的意义。",),
+    ("这是一个非常非常非常非常非常非常非常非常非常长的标题超过二十二个字",),
+    ("？",), ("怎么看待",),
+])
+
+verify_func(d_persona, P_SRC, "_stance_sides", [
+    ("如何看待存钱难？", []),
+    ("如何看待存钱难？", None),
+    ("如何看待存钱难？", [{"name": "先存后花"}, {"name": "及时行乐"}]),
+    ("如何看待存钱难？", ["成本论"]),
+    ("如何看待存钱难？", ["甲", "乙", "丙"]),
+    ("如何看待存钱难？", [{"name": ""}, "  ", {"name": "重复"}, {"name": "重复"}]),
+    ("", ["一个非常非常非常非常非常长的立场名超过十六字"]),
+    ("如何评价AI写作？", [{"name": "工具论"}, "人文论"]),
+], deps=("_stance_core",))
+
+verify_func(d_persona, P_SRC, "_stance_closing", [
+    ("先生", "我站「先存后花」", "因为复利需要本金"),
+    ("同伴", "我站「及时行乐」", "人生短暂"),
+    ("恋人", "", ""),
+    ("先生", None, None),
+    ("陌生人", "标签", "依据"),
+    ("先生", "一个非常非常非常非常非常非常非常非常长的标签超过二十四字",
+     "一个非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的依据超过六十字"),
+])
+
+verify_func(d_persona, P_SRC, "_stance_fallback", [
+    ("存钱难", "先存后花", "因为复利需要本金"),
+    ("", "", ""),
+    ("话题", None, None),
 ])
 
 print("=" * 62)
