@@ -145,7 +145,7 @@
 | F 切回（6） | 皮肤 UI 含知乎 + 八套老皮肤；切纸墨 `--bg=#f4f0e6`/`--p1=#8c4a2f`；切夜航 `#06110e`；切回知乎 `#0084ff` | 6/6 |
 | G 零 JS 错误（1） | 全程 0 个 | 1/1 |
 
-**视觉审计 `work/visual_audit_test.py`**：基线 33/33 → 知乎默认下复跑（见 2.6 修复后）。
+**视觉审计 `work/visual_audit_test.py`**：基线 33/33 → 知乎默认下 **34/34**（33 项原判据全过 + 新增「知乎下人格差异保留」；两处 harness 校准见 2.6，判据零改动）。触控高度不降（chip/徽标/人格 tab 均 36px）、390 无横向溢出、正文/次要对比度全达标。
 
 **AI 味审计 `work/ai_flavor_audit.py`（指标不回退）**：
 | 指标 | 基线 | 知乎化后 | 判定 |
@@ -198,4 +198,4 @@ Playwright node driver 启动即 `Connection closed while reading from the drive
   `zhihu_mobile_390.png` / `zhihu_paper_switchback.png` 保留（tmp/ 已 gitignore）。
 - 后端零改动，主服务无需重启，health 200 ✅。
 - 红线：登录入口/三态保护/护栏/回写判据/玩法机制/auto_sync 零改动；前端/仓库零密钥。
-- git 提交推送：**（待填提交号）**。
+- git 提交推送：**578ba60**（feat(zhihu_native Sprint2): UI 知乎化——新增知乎皮肤并设默认 + 六区域迁移 + zhihu_native_ui_test 41/41 + 视觉审计 34/34 + 十四套全绿），已推送 xiejiye/tongxiu main ✅。
