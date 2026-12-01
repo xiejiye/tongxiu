@@ -44,6 +44,7 @@ for n in orig_tree.body:
 import main  # noqa: E402  （装配层：验证同一性用）
 import domain.learning as d_learning  # noqa: E402
 import domain.persona as d_persona  # noqa: E402
+import domain.writeback as d_writeback  # noqa: E402
 
 main_tree = ast.parse(open(os.path.join(ROOT, "server", "main.py"),
                            encoding="utf-8").read())
@@ -217,6 +218,23 @@ verify_func(d_persona, P_SRC, "_stance_fallback", [
     ("", "", ""),
     ("话题", None, None),
 ])
+
+# ── domain/writeback.py：回写判据（单一事实来源）──────────────────
+W_SRC = load_mod_src(d_writeback)
+
+verify_func(d_writeback, W_SRC, "_publish_gate", [
+    ("", ""), (None, None), ("   ", "  "),
+    ("我觉得收藏不读等于没学", ""),
+    ("", "我没想过读=学会这个前提"),
+    ("我的理解一句话", "盲区一句话"),
+    ("\n\t ", ""),
+])
+
+# 判据登记随搬家归位：PortRegistry 解析到 domain.writeback（懒解析零副作用）
+import ports  # noqa: E402
+_gate = ports.registry.resolve("write_back", "publish_draft", 1)
+check("PortRegistry 判据指向 domain.writeback", _gate is d_writeback._publish_gate,
+      "resolve(write_back,publish_draft,1)")
 
 print("=" * 62)
 ok_n = sum(rows)

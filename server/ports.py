@@ -320,7 +320,7 @@ registry.register(
     "write_back", WriteBackPort, "回写发布",
     methods={
         "publish_draft": ["main:publish_draft",
-                          "main:_publish_gate",          # 判据（只复用不绕开）
+                          "domain.writeback:_publish_gate",  # 判据（ARCH-2 搬入 domain，只复用不绕开）
                           "main:_publish_draft_build"],
         "polish_comment": ["main:comment_polish"],
         "polish_question": ["main:ask_polish"],
