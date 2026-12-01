@@ -565,6 +565,12 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imm-card[data-kind="gap"] .ie{color:var(--red)}
 .imm-card[data-kind="finale"] .ie{color:var(--p1)}
 .imm-start{margin-top:20px;min-height:44px;padding:0 20px;border-radius:999px;cursor:pointer;border:none;background:var(--pgrad);color:#fff;font-size:14px;font-weight:600;font-family:inherit}
+/* ★ 末屏「去写我的回答」CTA：从纯文字 .ih 升级成真按钮（min-height≥36，可点） */
+.imm-card button.ih.imm-write{display:inline-flex;align-items:center;justify-content:center;
+  margin-top:32px;min-height:44px;padding:0 28px;border-radius:999px;cursor:pointer;
+  border:none;background:var(--pgrad);color:#fff;font-size:15px;font-weight:700;
+  font-family:inherit;letter-spacing:.5px;opacity:1;transition:filter .2s,transform .2s}
+.imm-card button.ih.imm-write:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .imm-card[data-kind="depth"] .ie{color:var(--p2)}
 .imm-nav{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:20px;z-index:3}
@@ -5856,7 +5862,9 @@ function renderImmersion() {
       <span class="ie">${esc(c.eyebrow||'')}</span>
       <div class="it">${esc(c.title||'')}</div>
       <div class="ib">${esc(c.body||'')}</div>
-      <div class="ih">${esc(c.hook||'')}</div>
+      ${c.kind === 'finale'
+        ? `<button type="button" class="ih imm-write" data-t="${esc(c.start_title||'')}">${esc(c.hook||'去写我的回答 →')}</button>`
+        : `<div class="ih">${esc(c.hook||'')}</div>`}
       ${c.kind === 'finale' && c.start_title
         ? `<button class="imm-start" data-t="${esc(c.start_title)}">就读这一篇 →</button>` : ''}
     </div>`).join('');
@@ -5871,6 +5879,30 @@ function renderImmersion() {
         await pickFavorite({ title: t, excerpt: '', days_ago: null, read_pct: 0 });
       } catch (e) {
         try { await aiSay('这篇没接上，你可以在「我的收藏」里点它。', 400); } catch(e2) {}
+      }
+    };
+  });
+  // ★ 末屏「去写我的回答」原来只是 .ih 文字，点不了（最后一米 5/6 的缺口）——
+  //   现在是真按钮。有当前话题 → 复用「写成回答」四格框架（afOpen，同 qpAnswer 链路，
+  //   不绕回写判据）；没有话题 → 提示先去热榜/收藏选一篇。冷启动末屏点名了一篇时先把它接进讲解。
+  stage.querySelectorAll('.imm-write').forEach(btn => {
+    btn.onclick = async () => {
+      const topic = (typeof CUR_TOPIC !== 'undefined' && CUR_TOPIC && CUR_TOPIC.title) || '';
+      const startT = btn.getAttribute('data-t') || '';
+      try { closeImmersion(); } catch(e) {}
+      if (topic) {
+        try { afOpen({ title: topic, excerpt: (CUR_TOPIC.content || '') }); }
+        catch(e) { try { await aiSay('四格框架没打开，稍后再点一次。', 400); } catch(e2) {} }
+      } else if (startT) {
+        try {
+          await api('/api/zhihu/pick-article', { method: 'POST', body: JSON.stringify({ title: startT }) });
+          await pickFavorite({ title: startT, excerpt: '', days_ago: null, read_pct: 0 });
+        } catch (e) {
+          try { await aiSay('这篇没接上，你可以在「我的收藏」里点它。', 400); } catch(e2) {}
+        }
+      } else {
+        try { await aiSay('还没有当前话题——先去「知乎热榜」或「我的收藏」选一篇，再回来把它写成回答。', 500); } catch(e) {}
+        try { ctOpenHot(false); } catch(e) {}
       }
     };
   });

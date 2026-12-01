@@ -41,11 +41,31 @@ def main():
         check("沉浸流有内容", total >= 4, f"{total} 屏")
         pg.evaluate(f"immIdx={max(0,total-1)}; renderImmersion();")
         pg.wait_for_timeout(1000)
-        btn = pg.evaluate("""(()=>{const b=document.querySelector('#immStage .imm-start');
-          if(!b) return null; return {h:b.offsetHeight, t:b.textContent.trim()};})()""")
-        check("末屏按钮可点（有高度+文案）",
-              bool(btn) and btn["h"] >= 36 and "篇" in btn["t"],
+        # ★ 判据演进（2026-12-01）：末屏 CTA 从「就读这一篇」(.imm-start) 升级为
+        #   「去写我的回答」——finale 卡的 .ih 本身必须是真按钮（button/role）、高≥36、文案含「写」。
+        #   旧判据查 .imm-start 已跟不上新 CTA（A/B 对照见 zhihu_native_verify.md §5.1）。
+        btn = pg.evaluate("""(()=>{const b=document.querySelector('#immStage .imm-card[data-kind="finale"] .ih');
+          if(!b) return null;
+          return {h:b.offsetHeight, t:b.textContent.trim(),
+                  tag:b.tagName, role:b.getAttribute('role')||'',
+                  clickable:(b.tagName==='BUTTON'||b.getAttribute('role')==='button')};})()""")
+        check("末屏写回答 CTA 是真按钮（button/role+高≥36+含「写」）",
+              bool(btn) and btn["clickable"] and btn["h"] >= 36 and "写" in btn["t"],
               str(btn))
+        # 真点一次：有当前话题 → 必须真的打开「写成回答」四格框架（复用 afOpen/qpAnswer 链路）
+        opened = pg.evaluate("""(async()=>{
+          try{
+            CUR_TOPIC={title:'为什么商场一楼永远卖化妆品，顶楼才是电影院？',content:'商场布局'};
+            const b=document.querySelector('#immStage .imm-card[data-kind="finale"] .ih');
+            if(!b) return 'no-btn';
+            b.click();
+            await new Promise(r=>setTimeout(r,2500));
+            const ov=document.getElementById('afOverlay');
+            return (ov && ov.classList.contains('show')) ? 'OK' : 'no-frame';
+          }catch(e){ return 'ERR:'+e.message }
+        })()""")
+        check("点末屏 CTA 真的打开四格框架", opened == "OK", str(opened)[:40])
+        pg.evaluate("(()=>{const ov=document.getElementById('afOverlay'); if(ov) ov.classList.remove('show');})()")
 
         # ② 下一站钩子：pick-article + pickFavorite 必须真的进入讲解
         r = pg.evaluate("""(async()=>{

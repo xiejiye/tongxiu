@@ -53,7 +53,7 @@
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 205字 / 有失调=True"
+   "evidence": "insight 209字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -95,7 +95,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 37320.0KB / 4268 用户"
+   "evidence": "SQLite 45292.0KB / 4726 用户"
   },
   {
    "dim": "完成",
@@ -109,7 +109,7 @@
    "name": "圆角统一",
    "weight": 4,
    "ok": true,
-   "evidence": "5 种主体圆角（人格圆角另计，是设计意图）"
+   "evidence": "6 种主体圆角（人格圆角另计，是设计意图）"
   },
   {
    "dim": "设计",
@@ -123,14 +123,14 @@
    "name": "正文对比度达标",
    "weight": 3,
    "ok": true,
-   "evidence": "15.37:1（需 ≥4.5）"
+   "evidence": "17.33:1（需 ≥4.5）"
   },
   {
    "dim": "设计",
    "name": "次要文字可读",
    "weight": 0,
    "ok": true,
-   "evidence": "最弱处 5.34:1（需 ≥4.5）"
+   "evidence": "最弱处 4.63:1（需 ≥4.5）"
   },
   {
    "dim": "设计",

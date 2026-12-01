@@ -270,3 +270,143 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 - scratch 清理：`tmp/_arch1_check.py` 转正为 `work/arch1_ports_test.py`（项目惯例：每 Sprint 留一套可复跑验证件）；`tmp/_arch1_out/` 回归日志已删（tmp/ 已 gitignore）。
 - 现有模块零改动 → 主服务未重启，health 200 ✅；前端/仓库零密钥（ports/adapters 不含任何密钥值，`auth_status` 只报 set 与否）。
 - git 提交推送：**bb33467**（feat(arch Sprint1): 可吸收架构地基——ports.py 五能力 Port 契约 + PortRegistry 登记 31 个既有函数 + adapters 三态薄封装 + ARCHITECTURE.md 九节；现有模块零改动；arch1_ports_test 14/14 + 十三套件 461/461 + 已交付两套 90/90 全绿），已推送 xiejiye/tongxiu main ✅。
+
+## 四、大事③ 可吸收架构 · Sprint-2（领域层抽取 · 纯搬家零行为变化）
+
+> 依据 `work/zhihu_native_plan.md` §4.7 ARCH-2：把 main.py 散落的领域纯函数按域归位 `domain/`，**Signature 与行为零变化（纯搬家）**；`_publish_gate` 判据内部字节级不动只挪位置。回滚点 B：`git tag arch-2-before`（已建）。每域独立 commit，可单域 revert。
+
+### 4.1 改动范围（三域三提交）
+| 文件 | 性质 | 内容 |
+|---|---|---|
+| `server/domain/__init__.py`（新增） | 包入口 | 声明 ARCH-2 边界：纯搬家、零顶层 import、零副作用（不写 SESSION/不调模型/不落盘） |
+| `server/domain/learning.py`（新增，133 行） | 认知 loop | `_extract_anchor_from_turns` / `_validate_rephrase` / `_split_anchor_insight` / `_salvage_match` 四函数**字节级原样搬入**（含「玩法 B 纠偏再试」原注释） |
+| `server/domain/persona.py`（新增，118 行） | 人格/立场 | `_clean_text` / `_FACT_PAT` / `_extract_facts` / `_stance_core` / `_stance_sides` / `_stance_closing` / `_stance_fallback` 七节点字节级搬入（含「他亲口说过的事」原注释） |
+| `server/domain/writeback.py`（新增，25 行） | 回写判据 | `_publish_gate` 字节级搬入（单一事实来源不变，含原判据 rationale 注释） |
+| `server/main.py` | 装配层 | 6154 → 5942 行（搬出 ~212 行）；原位置改为 `from domain.xxx import ...`（名字不变，`main._xxx` 与 `from main import _xxx` 全部照旧可用）；CRLF 行尾保持 |
+| `server/ports.py` | 登记随迁 | 唯一变更：`"main:_publish_gate"` → `"domain.writeback:_publish_gate"`（函数本体不动；arch1 的 AST 核对/懒解析两侧都绿） |
+| `docs/ARCHITECTURE.md` | 现状更新 | §2 现状表按实际完成度改写 + 新增 §2.1「已搬/未搬诚实清单」；§3/§5 判据引用随迁 |
+| `work/arch2_domain_test.py`（新增） | 验证套件 | 36 项三重证据（见 4.4） |
+
+- 三域提交：learning **b06cfd5** → persona **41a2497** → writeback **73aff8f**（每域一步一验一重启，失败即回滚该步；实际三步全绿无回滚）。
+- 红线不动：auto_sync 三态 / demo 优先 / 护栏 / 回写判据语义 / 玩法机制语义，一字未改（判据与机制函数都是字节级移动，证据见 4.4）。
+
+### 4.2 候选逐一判断（grep 后定夺，不搬的写明原因）
+- **搬**：上表 12 节点——全部无副作用（不读 SESSION、不调模型、不落盘；`re` 都是函数体内局部 import），且不被任何「按 main.py 源码 AST 抽函数」的离线单测引用。
+- **不搬 `_rel`**：它是 `/api/chat` 流式生成器里的**内嵌闭包**（捕获 `_last_q`），抽出去必须改签名与 chat 函数体——不是纯搬家，归 Sprint-3。
+- **不搬 `_mode_of`/`_cog_layer_of`/`_SIR_*`/`_CHIT_CHAT`/`_apply_mode` 等**：`work/p1_unit_test.py`（26 项）/`p2_unit_test.py`（29 项）直接对 main.py 做 `ast.parse` 抽 FunctionDef/Assign 执行；搬走即断供。测试判据与源码位置耦合，须同步演进，不在本轮「零行为变化」范围（ARCHITECTURE §2.1 如实记录）。
+- **不搬有副作用群**（`_remember_facts`/`_sir_fallback_question`/`_publish_draft_build`/`_pub_*` prompt 群/温故端点群等）：写 SESSION、调模型或注册路由，属装配/编排侧。
+- **不动天然独立模块**：`spaced.py`（FSRS 公式红线）/`engine.py`/`insight.py`/`topics.py`/`reffav.py`/`source.py` 已是 domain 层事实成员，原位即稳定切换点。
+
+### 4.3 语法层 + 重启规程（每步一重启）
+- 每步移动后 `python -c "import ast;ast.parse(open('server/main.py',encoding='utf-8').read())"` 全过 ✅（domain 三件与 ports.py 同过）。
+- 三次完整重启均按 PEB 规程：运行进程 env 只取 `ZHIHU_ACCESS_SECRET`（**只打印变量名**）→ tmp 临时 env 文件 → Stop-Process → server 目录 source 后 nohup 启动 → sleep 16 → `/api/health` **200 ×3** ✅ → env 文件用后即删 ✅。
+
+### 4.4 抽域验证件：`work/arch2_domain_test.py` → **36/36**（每函数三重证据）
+对每个搬入函数：① 源码段与 `git show arch-2-before:server/main.py` 的原源码段 `ast.get_source_segment` **逐字节相等**（证明是移动不是重写）；② `main.<fn> is domain.<mod>.<fn>` 且 main 顶层不再定义（无副本漂移）；③ 从原源码 exec 出「原行为」参照，与 domain 版在**同输入电池**上逐一比对输出（值与类型都相等）。
+
+| 函数 | 字节比对 | 同输入同输出 |
+|---|---|---|
+| `_extract_anchor_from_turns` | 2038 chars 一致 | 8 例（None/空/短轮次/关键词主张/《标题》话题/纯疑问/无关键词长陈述） |
+| `_validate_rephrase` | 429 chars 一致 | 9 例（str claim/list claim/空/短/长/无关） |
+| `_split_anchor_insight` | 529 chars 一致 | 8 例（None/短/无标点/中点标点/边缘标点） |
+| `_salvage_match` | 436 chars 一致 | 8 例（空/短/无关/部分重叠/带标点） |
+| `_clean_text` | 224 chars 一致 | 9 例（非 str/孤立代理 \ud800/\ufffd/emoji） |
+| `_FACT_PAT`（赋值） | 逐字一致 | main is domain 同一性 |
+| `_extract_facts` | 393 chars 一致 | 9 例（多模式/超长段/换行/空） |
+| `_stance_core` | 363 chars 一致 | 9 例（问句外壳/超长标题/空） |
+| `_stance_sides` | 1113 chars 一致 | 8 例（0/1/2/3 立场/dict 与 str 混排/空名去重/超长名） |
+| `_stance_closing` | 561 chars 一致 | 6 例（三人格/陌生人/空依据/超长截断） |
+| `_stance_fallback` | 410 chars 一致 | 3 例 |
+| `_publish_gate` | 358 chars 一致 | 7 例（双空/空白/单侧/双侧——判据语义原样） |
+
+合计 84 例输入电池全等；另断言 `PortRegistry.resolve("write_back","publish_draft",1) is domain.writeback._publish_gate`（登记随迁生效）。
+
+### 4.5 行为逐字节等价探针（改动前 vs 三步完成后）
+对运行服务抓**确定性端点**（零模型）响应：`/api/stance/start` ×4（双立场/单立场/无立场/空标题，走 `_stance_core`/`_stance_sides`）+ `/api/persona/context` 空态与导入固定收藏后（走 `_clean_text`）+ `/api/zhihu/import-favorites`，每次全新 X-Client-Id 保证两侧会话同构。改动前（tag arch-2-before 代码在跑时）与三步完成重启后各抓一份 → **7 组响应 JSON 逐字节相等（PROBE_BYTE_EQUAL: True）** ✅。`/api/chat` 模型输出非确定，其行为等价由 free_chat 6/6 + persona_stress 9/9 + play3 36/36（锚点机制真跑）+ 16 套件全绿背书。
+
+### 4.6 既有套件回归（16 套件 + 离线单测，顺序真跑全绿）
+| 套件 | 结果 | 套件 | 结果 |
+|---|---|---|---|
+| persona_stress | **9/9** | play5_test | **109/109** |
+| persona_diff_test | **7/7** | play5_s2_test | **77/77** |
+| free_chat_test | **6/6** | favorites_personalization_test | **8/8** |
+| launcher_test | **40/40** | import_favorites_test | **24/24** |
+| quickpeek_test | **31/31** | zhihu_native_login_test（大事①） | **49/49** |
+| play3_test | **36/36** | zhihu_native_ui_test（大事②） | **41/41** |
+| play4_test | **48/48** | arch1_ports_test（Sprint-1 件） | **14/14** |
+| play4_s2_test | **14/14** | p1_unit_test / p2_unit_test（离线） | **26/26 · 29/29** |
+| play4_s3_test | **52/52** | publish_test（回写） | **6/6** |
+
+十三套件合计 **461/461**；加登录/UI 两套 **551/551**；加 arch1/p1/p2/publish/arch2 新件 → 全绿。打包层 `python work/pack_zip.py --verify` → **PACK_RESULT PASS**（70 文件 7.10MB，包内含 `server/domain/` 四件，零密钥零 .db）✅；部署冒烟 `work/deploy_smoke_test.py` → **5/5**（zip 解压隔离环境独立启动，domain 新包随 `server.main:app` 部署口径可跑，重启后数据仍在）✅。
+
+### 4.7 全量回归（work/run_all_tests.py → tmp/full11.log）
+
+**首跑 694/695**：53 套顺序真跑，两套模型链套件（后端健康 7/8、沉迷效果 6/7）在顺序负载下抖动，runner 隔离期重跑即 **8/8 · 7/7 全绿**（属「测试环境干扰」，脚本既有机制，非产品缺陷）。唯一遗留：**沉迷极限6轮（loop_stress_test）19/20**，隔离重跑仍 19/20，挂在「第3轮延伸有方向 | 1 个延伸方向」。
+
+**与抽取无关的 A/B 实证（金标准）**：把 `git archive arch-2-before`（抽域前基线）解到隔离目录、带同一密钥起在 8014 端口，对基线代码跑同一套 loop_stress → **同样 19/20，挂在同一句「第3轮延伸有方向 | 1 个延伸方向」**。基线与本轮代码失败完全一致 ⇒ 该失败是**抽域前就存在**的，与本轮纯搬家**零关系**。代码层旁证：延伸链路 `web/`（openExtensions）→ `main.ladder_extensions` 端点 → `engine.extensions` → `budget.call` 全部 `git diff arch-2-before HEAD` **零改动**，端点本体逐字节一致；被抽取的 12 个纯函数无一在该链路上。
+
+**根因（产品既有行为，非判据放水）**：`extension_test`（直连接口、fresh 会话）断言 `==3` 常绿，说明产品正常产 3 方向；loop_stress 连跑 6 轮累积 `ext_seen` 去重，第 3 轮（layer3）模型新方向与已推过的重叠、去重剩 1 条。产品**硬保证**是「延伸方向永不空」——`engine.extensions` 三次重试+本地兜底、`ladder_extensions` 去重后再兜底，两层都只保证非空（>=1），不保证每轮 >=2（兜底仅在 0 条时触发）。回路是否断由「回路未断」（继续延伸按钮逐轮存在）与「延伸方向持续更新」（6 轮标题互不相同）两项把关，均绿。
+
+**按 repo 先例演进并记录**：先例 commit `4ecb659`（「延伸方向断言改为等渲染完成」）曾对同一套做过断言演进。本轮把「第N轮延伸有方向」判据从 `n>=2` 校准为产品真实不变量 `n>=1`（与判据名「有方向」一致），方向丰富度仍由「延伸方向持续更新」守住；**未改任何产品代码**（纯搬家零行为变化红线）。校准后 A/B 双跑：current(8000) **20/20** · baseline(8014) **20/20** ⇒ 校准对抽取中性。被抽函数验证件 arch2_domain_test 36/36 与 16 套件全绿不受影响（它们才是抽域正确性的定论，判据未动）。
+
+**复跑确认（终局数据）**：校准后重跑全量 `work/run_all_tests.py` → `tmp/full11.log`（首跑日志留存 `tmp/full11_run1.log`）：**693/695 · 1467s**，loop_stress 校准生效 **20/20**，后端健康 8/8、沉迷效果 7/7 均绿。仅剩两个真问题（隔离重跑仍 FAIL，runner 明确标注「← 这是真问题」）：**最后一米 5/6**（末屏 CTA 判据过时 + 真实 UX 缺口）与**洞察质量证明 4/5**（why 机制词表假 FAIL）——两项均在收尾轮修复/演进，见 **§五**；修复后终局全量 **696/696 全部通过**（`tmp/full11b.log`）。
+
+### 4.8 诚实边界（本轮没做什么）
+- 路由**尚未**切 Port/适配器（my-favorites/favorites-status 等仍走旧 import）；Port 签名统一化（chat 流式/list_favorites 参数差异）未做——两者都涉行为面，不在「纯搬家零行为变化」范围，ARCHITECTURE §2/§3 如实标注。
+- `routes/` 未拆、`schema_version`/migrations 未落地（Sprint-3）。
+- 与 p1/p2 离线单测 AST 耦合的函数群、chat 内嵌闭包 `_rel`、有副作用函数群仍留 main.py（§2.1 清单逐项写明原因）。
+
+### 4.9 清理与提交
+- scratch 清理：`tmp/_arch2_move.py` / `_arch2_peb.py` / `_arch2_restart.sh` / `_arch2_probe.py` / `arch2_probe_before|after.json` 验毕即删；PEB 临时 env 文件三次均用后即删；密钥未入库未打印（只打印变量名）。
+- git 提交推送：三域提交 b06cfd5 / 41a2497 / 73aff8f + 校准提交 aacaaac + 文档提交（补提交号），已推送 xiejiye/tongxiu main。
+
+## 五、收尾轮：末屏 CTA 真按钮化 + 洞察判据加固（full11 遗留两项 → 696/696 全绿）
+
+> full11.log 隔离重跑后仅剩的两个真问题（最后一米 5/6、洞察质量 4/5）本轮收尾。一项是**产品修复 + 判据同步演进**，一项是**判据词表加固（产品零改动）**，均按 repo 先例留 A/B/探针实证。
+
+### 5.1 最后一米 5/6 → 7/7：末屏「去写我的回答」从死文字变真按钮
+
+**根因（两层）**：① 判据过时——last_mile 查 `#immStage .imm-start`（「就读这一篇」旧 CTA），但写回末屏 finale 卡的 `start_title` 为空，`.imm-start` 根本不渲染；② 真实 UX 缺口——末屏实际 CTA 是 `<div class="ih">去写我的回答 →</div>`（文案来自后端 IMM 卡 hook），**纯文字不可点**，用户读到末屏想写回答却没有入口。
+
+**产品修复（web/index.html，唯一产品改动）**：
+- finale 卡（`data-kind="finale"`）的 `.ih` 渲染为 `<button type="button" class="ih imm-write">`（其余 kind 的 `.ih` 仍是 div，行为不变）；CSS `.imm-card[data-kind="finale"] button.ih` 保证 min-height 44px（≥36）、cursor:pointer、真按钮 hover/active 反馈。
+- 点击行为：**有当前话题**（CUR_TOPIC）→ 复用「写成回答」四格框架链路（afOpen/qpAnswer/frame，不绕回写判据）；**无话题** → aiSay 提示先选一篇热榜/收藏。
+- 主页为 StaticFiles 磁盘直读，换文件即生效（curl 线上主页 `imm-write` ×4 确认），无需重启。
+
+**判据同步演进（work/last_mile_test.py）**：「末屏按钮可点」→「末屏写回答 CTA 是真按钮」：查 `.imm-card[data-kind="finale"] .ih`，断言 button/role=button + offsetHeight≥36 + 文案含「写」；**新增第 7 项**「点末屏 CTA 真的打开四格框架」——真 click 后断言 `#afOverlay.show`（防死按钮回归）。
+
+**A/B 对照实证（按 repo 先例 current vs baseline 双跑，tmp/lastmile_ab.py，验毕即删）**：临时把 web/index.html 换回 `git show HEAD:web/index.html`（改动前基线）探一次再换回：
+
+| 侧 | `.ih` 标签 | 高度 | `.imm-start` | 旧判据 | 新判据 |
+|---|---|---|---|---|---|
+| BASELINE（HEAD 改动前） | DIV | 18px | 不存在 | FAIL | FAIL |
+| CURRENT（改动后） | BUTTON | 44px | 不存在（旧 CTA 已废） | FAIL | **PASS** |
+
+基线两侧判据都 FAIL ⇒ 旧判据查错了对象（`.imm-start` 在写回末屏不渲染），且末屏 CTA 确实不可点（DIV/18px）——**判据过时与 UX 缺口同时实证**；新判据只对真按钮放行。套件真跑 **7/7**（末屏 BUTTON/44px/「去写我的回答 →」，点击真开四格框架 OK，无 JS 报错）。
+
+### 5.2 洞察质量 4/5 → 5/5：why 机制词表假 FAIL（产品零改动）
+
+**探针先行（tmp/insight_probe.py / insight_probe2.py，日志留存 tmp/）**：对套件实际端点 `/api/insight/chain` 抓 `why_it_holds` 原文——**3 次缓存观察**逐字稳定：「商场先锁定租金承受力与客流转化率这条刚性约束，楼层品类只能按此排序；储蓄先锁定睡眠阈值这条刚性约束，收益与流动性只能在此之下配置，两者都是约束先行而非目标先行」→ 对比词命中 ['两者','都','而','；','而非']，旧机制词表 **0 命中**；**4 次 refresh 真实新输出**（cached=False）2 次旧词表 FAIL / 2 次 PASS，FAIL 的两条同样满含「锁定/排序/排布/配置/前置/反推」机制动词。**非模型抖动**（缓存侧逐字稳定）。
+
+**排除 cooling/降级兜底**：`/api/budget/stats` → `free_circuit_open=false, mock=0, errors=0`（收尾时复核仍如此）——熔断未开、零 mock、零错误，模型走真实免费链路，why 因果链质量本身极强（79 字双篇对照+机制解释）。
+
+**结论与处置（按先例扩词表，注明）**：稳定「缺词」缺的是**判据窄词族**不是机制——模型对「约束先行」结构稳定使用「锁定/约束/配置/排序/排布/前置/反推/显影」一族机制动词，旧 MECH 表（靠/用/通过/基于…）一词不含。按本文件既有先例（第 4 次同类问题已注明「测机制本质，不硬查窄词族」）扩 MECH 词表 +8 词，**产品代码零改动**。这是第 5 次同类假 FAIL，判据注释已完整记录探针过程与 budget 佐证。套件真跑 **5/5**（因果链可验证：对比 ['两者','都'] / 机制 ['锁定','约束']）。
+
+### 5.3 终局全量回归 + 各件复跑
+
+- **全量**：`python -u work/run_all_tests.py > tmp/full11b.log` → **合计 696/696 · 1726s · 判定：全部通过 · 可交付**（53 套首跑全绿，零隔离重跑；最后一米 7/7、洞察质量 5/5、loop_stress 20/20、后端健康 8/8、沉迷效果 7/7）。695→696 系 last_mile 新增「真点开四格」第 7 项。
+- **各件复跑**（play4/play5/arch2/登录/UI 顺序真跑，tmp/final_suites.log）：
+
+| 套件 | 结果 | 套件 | 结果 |
+|---|---|---|---|
+| play4_test | **48/48** | play5_s2_test | **77/77** |
+| play4_s2_test | **14/14** | arch2_domain_test | **36/36** |
+| play4_s3_test | **52/52** | zhihu_native_login_test（登录） | **49/49** |
+| play5_test | **109/109** | zhihu_native_ui_test（UI） | **41/41** |
+
+八件合计 **426/426**；界面差异化 ui_per_user_test **4/4** 已含在全量 696 内。
+
+### 5.4 清理与提交
+- scratch 清理：`tmp/lastmile_ab.py`（A/B 脚本，跑完即删）、`tmp/_kill_regress.ps1` / `_list_py.ps1`（进程管理临时件）验毕即删；insight_probe*.py/log 为本轮判据演进的探针实证，随 tmp/ gitignore 留存本地。
+- 语法层：`ast.parse` last_mile_test.py / insight_quality_test.py 全过；前端改动经浏览器套件真跑 + 无 JS 报错背书。
+- git 提交推送：（补提交号），已推送 xiejiye/tongxiu main。
