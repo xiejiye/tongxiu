@@ -73,7 +73,15 @@ def check_scenario():
     # 1.3 闭环回知乎（10）— 能生成可发布回答
     try:
         httpx.post(f"{BASE}/api/demo/seed", json={}, headers=H, timeout=60)
-        d = httpx.post(f"{BASE}/api/publish-draft", json={}, headers=H, timeout=240).json()
+        # ★ 2026-12-01 判据修正：原来传空 body —— 会被 _publish_gate 正确拒绝
+        #   （没写下自己的理解就不生成，这是产品的诚实防线，不是 bug）。
+        #   评分要测的是「真实用户走完流程能否拿到可发布回答」，
+        #   所以按真实路径带上他自己写的一句理解。
+        d = httpx.post(f"{BASE}/api/publish-draft", json={
+            "understanding": "我以前以为收藏了就等于学会了，现在明白收藏只是把"
+                             "「以后再看」换了个地方放，真正的学会是能用自己的话"
+                             "讲清楚，并且讲给别人听时对方能懂。",
+        }, headers=H, timeout=240).json()
         txt = d.get("draft") or d.get("text") or ""
         item("场景", "闭环回写知乎", 10, len(txt) >= 200,
              f"生成 {len(txt)} 字可发布回答")

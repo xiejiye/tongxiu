@@ -25,7 +25,10 @@ OUT = os.path.join(OUT_DIR, "tongxiu-deploy.zip")
 
 # 只打这些（白名单比黑名单安全：不会因为忘记排除而泄露）
 INCLUDE_DIRS = ["server", "web"]
-INCLUDE_FILES = ["requirements.txt", "README.md", "Procfile"]
+# ★ 2026-12-01：docs/ 是「可吸收架构」的证据（ARCHITECTURE.md 分层图+端口映射表），
+#   评委要看的「若知乎接入只换 adapters 层」就写在这里，必须随包一起交付。
+INCLUDE_FILES = ["requirements.txt", "README.md", "Procfile",
+                 "docs/ARCHITECTURE.md"]
 
 # 目录内仍需排除
 EXCLUDE_DIR_NAMES = {"__pycache__", "data", ".pytest_cache", "node_modules"}

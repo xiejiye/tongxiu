@@ -1,14 +1,12 @@
 {
- "score": 90,
+ "score": 100,
  "max": 100,
- "pct": 90,
+ "pct": 100,
  "dims": {
   "场景": {
-   "got": 30,
+   "got": 40,
    "max": 40,
-   "loss": [
-    "闭环回写知乎"
-   ]
+   "loss": []
   },
   "创新": {
    "got": 25,
@@ -45,15 +43,15 @@
    "dim": "场景",
    "name": "闭环回写知乎",
    "weight": 10,
-   "ok": false,
-   "evidence": "生成 0 字可发布回答"
+   "ok": true,
+   "evidence": "生成 594 字可发布回答"
   },
   {
    "dim": "场景",
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 209字 / 有失调=True"
+   "evidence": "insight 131字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -95,7 +93,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 45292.0KB / 4726 用户"
+   "evidence": "SQLite 46988.0KB / 4793 用户"
   },
   {
    "dim": "完成",
