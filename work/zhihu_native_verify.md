@@ -73,4 +73,4 @@
 - scratch 清理：`tmp/_zn_peb.py` / `tmp/_zn_restart.sh` / `tmp/_zn_regress.sh` / `tmp/index_mine.html`（A/B 备份）已删；
   `tmp/_znenv.sh`（含密钥）重启规程内用后即删 ✅；8010 临时服务已终止 ✅；主服务 health 200 ✅。
 - 密钥红线：新路由响应字段白名单断言通过（只报配了没配）；前端/仓库零密钥；PEB 只打印变量名。
-- git 提交推送：见提交号（本节末尾补记）。
+- git 提交推送：**5ed4045**（feat(zhihu_native Sprint1): 登录入口三路弹窗 + login/status 薄路由 + 49/49 新件 + 十一套全绿），已推送 xiejiye/tongxiu main ✅。
