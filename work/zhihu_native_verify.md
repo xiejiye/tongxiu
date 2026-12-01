@@ -269,4 +269,4 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 ### 3.6 清理与提交
 - scratch 清理：`tmp/_arch1_check.py` 转正为 `work/arch1_ports_test.py`（项目惯例：每 Sprint 留一套可复跑验证件）；`tmp/_arch1_out/` 回归日志已删（tmp/ 已 gitignore）。
 - 现有模块零改动 → 主服务未重启，health 200 ✅；前端/仓库零密钥（ports/adapters 不含任何密钥值，`auth_status` 只报 set 与否）。
-- git 提交推送：**（待填）**。
+- git 提交推送：**bb33467**（feat(arch Sprint1): 可吸收架构地基——ports.py 五能力 Port 契约 + PortRegistry 登记 31 个既有函数 + adapters 三态薄封装 + ARCHITECTURE.md 九节；现有模块零改动；arch1_ports_test 14/14 + 十三套件 461/461 + 已交付两套 90/90 全绿），已推送 xiejiye/tongxiu main ✅。
