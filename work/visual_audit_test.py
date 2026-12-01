@@ -27,6 +27,7 @@
 """
 import json
 import sys
+import time
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -51,7 +52,10 @@ def main():
         pg = b.new_page(viewport={"width": 1440, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        cid = "audit-vis"
+        # ★ 唯一 cid：固定 cid + 持久化 DB 会让第二次跑变成「 returning user」，
+        #   开场白按设计跳过（见 index.html「有历史不重播开场」），导致开场判据假红。
+        #   与 mobile_walkthrough 等套件同口径，每次跑用新鲜用户。判据本身不变。
+        cid = f"audit-vis-{int(time.time())}"
         pg.add_init_script(
             f"localStorage.setItem('tx_guided','1');"
             f"localStorage.setItem('tx_cid','{cid}');")
@@ -479,12 +483,24 @@ def main():
               "开场点明知乎收藏夹 + 每用户不同")
 
         # 纸墨主题下三人格专属色必须保留——换肤不能把人格差异覆盖掉
+        # ★ zhihu_native Sprint2：默认皮肤改为知乎（主 chrome 统一知乎蓝 --p1）。
+        #   本判据如其名验「纸墨下」——显式切到纸墨再测（此前依赖纸墨恰为默认皮肤），
+        #   判据本身（三人格 --p1 互不相同）一字未动；测毕切回默认知乎。
+        pg.evaluate("setSkin('纸墨')"); pg.wait_for_timeout(300)
         pcolors=[]
         for who in ("先生","同伴","恋人"):
             pg.evaluate(f"setPersona('{who}')"); pg.wait_for_timeout(250)
             pcolors.append(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--p1').trim()"))
         check("纸墨下人格色不丢失", len(set(pcolors))==3,
               " / ".join(pcolors))
+        # 知乎皮肤下人格差异不被主 chrome 蓝抹掉：保留在气泡边框色（小面积强调）
+        pg.evaluate("setSkin('知乎')"); pg.wait_for_timeout(300)
+        zborder=[]
+        for who in ("先生","同伴","恋人"):
+            pg.evaluate(f"setPersona('{who}')"); pg.wait_for_timeout(250)
+            zborder.append(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bubble-border').trim()"))
+        check("知乎下人格差异保留", len(set(zborder))==3,
+              "气泡边框 " + " / ".join(zborder))
 
         # ★ 回归1：切人格后输入框必须真的能打字
         #   （只查 disabled 属性不够——恋人分支有两处兜底，回滚一处仍会绿。
