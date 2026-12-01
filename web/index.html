@@ -1399,6 +1399,24 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .imp-st.ok{color:var(--green)}
 .imp-st.err{color:var(--red)}
 
+/* 登录 / 数据来源弹窗（zhihu_native_plan §2：三路卡片 + 诚实门槛标注） */
+.lg-path{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;
+  margin:10px 0;background:var(--panel-strong)}
+.lg-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lg-head b{font-size:13.5px;color:var(--text)}
+.lg-tag{font-size:10.5px;padding:2px 8px;border-radius:999px;
+  border:1px solid var(--line-strong);color:var(--faint);flex-shrink:0}
+.lg-tag.ok{color:var(--green);border-color:var(--green)}
+.lg-tag.wait{color:var(--amber);border-color:var(--amber)}
+.lg-desc{font-size:12px;color:var(--dim);line-height:1.7;margin:6px 0 0}
+.lg-steps{font-size:12px;color:var(--dim);line-height:1.8;margin:6px 0 0;padding-left:18px}
+.lg-miss{font-size:11.5px;color:var(--faint);line-height:1.7;margin:6px 0 0}
+.lg-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.lg-err{margin-top:10px;padding:10px 12px;border:1px solid var(--red);
+  border-radius:var(--r-md);font-size:12px;color:var(--red);line-height:1.7;display:none}
+.lg-err.show{display:block}
+.lg-err a{color:var(--p1)}
+
 /* 数据来源徽章：诚实标注，不假装真实收藏夹。OAuth 接通后自动变绿 */
 .dsrc{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;
   border-radius:999px;border:1px solid var(--line);background:var(--panel-strong);
@@ -2465,6 +2483,21 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
   </div>
 </div>
+
+<!-- 登录 / 数据来源弹窗（zhihu_native_plan §2：徽标点击 → 三路登录，不只讲能力） -->
+<div class="imp-overlay" id="loginOverlay" aria-hidden="true">
+  <div class="imp-card" style="width:min(680px,94vw)">
+    <div class="imp-head">
+      <h3>登录 / 数据来源</h3>
+      <button class="imp-x" id="loginClose" aria-label="关闭">×</button>
+    </div>
+    <p class="imp-note">三条路，各自门槛诚实标注。接通哪条，所有功能立刻改用那份数据；
+      失败会直说原因——绝不把「没拉到」冒充空收藏。</p>
+    <div id="loginBody"><p class="imp-note">正在检查凭证状态…</p></div>
+    <div class="lg-err" id="loginErr"></div>
+    <div class="imp-row"><span class="imp-st" id="loginSt"></span></div>
+  </div>
+</div>
 <div class="arch-overlay" id="archOverlay" aria-hidden="true">
   <div class="arch-panel">
     <div class="arch-head">
@@ -2564,8 +2597,8 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         <button class="persona" data-p="同伴" title="共读找茬式——我当初也卡这儿，咱俩一起抠">同伴</button>
         <button class="persona" data-p="恋人" title="赛博伴侣 · 情侣共读——提升认知的同时，情感需求也有落脚点">恋人</button>
       </div>
-      <button class="dsrc" id="dataSrc" title="数据来源 · 点击查看详情">
-        <span class="dsrc-dot"></span><span class="dsrc-t">演示数据</span>
+      <button class="dsrc" id="dataSrc" title="登录 / 数据来源 · 点击打开登录弹窗">
+        <span class="dsrc-dot"></span><span class="dsrc-t">登录知乎</span>
       </button>
       <button class="console-btn" id="btnRoute" title="3 分钟评审路线：按顺序看三站">3 分钟路线</button>
       <button class="console-btn" id="btnConsole" title="演示控制台：8 个体验一张地图">▦ 演示控制台</button>
@@ -6971,7 +7004,7 @@ async function ctOpenFav(){
     const items = arr.slice(0, 14);
     if(!items.length){
       pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b></div>'
-        + '<div class="ct-empty">还没有收藏——点顶栏「演示数据」可以导入</div>';
+        + '<div class="ct-empty">还没有收藏——点顶栏「登录知乎」可以导入</div>';
       return;
     }
     pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b>'
@@ -8377,7 +8410,7 @@ async function ctOpenArch(){
     ]);
     if(!a || !a.ok || !(a.items||[]).length){
       pop.innerHTML = '<div class="ct-pop-h"><b>收藏考古</b></div>'
-        + '<div class="ct-empty">'+esc((a && a.error) || '还没有收藏——点顶栏「演示数据」可以导入')+'</div>';
+        + '<div class="ct-empty">'+esc((a && a.error) || '还没有收藏——点顶栏「登录知乎」可以导入')+'</div>';
       return;
     }
     const exMap = {};
@@ -8763,6 +8796,165 @@ async function clearImport(){
   }catch(e){ st.className='imp-st err'; st.textContent='清空失败'; }
 }
 
+// ── 登录 / 数据来源弹窗（zhihu_native_plan §2）─────────────────
+// 徽标点击 → 真登录弹窗：A 本人账号(Access Secret) / B 访客 OAuth / C 导入·演示。
+// 诚实红线：未配置不假装能登录；同步失败全量透出 code/action/hint，绝不显示「0 篇」。
+let loginSyncBusy = false;   // 幂等防抖：同步进行中不重复发起
+function openLoginOverlay(){
+  const o=document.getElementById('loginOverlay');
+  if(!o) return;
+  o.classList.add('show'); o.setAttribute('aria-hidden','false');
+  const err=document.getElementById('loginErr');
+  if(err){ err.classList.remove('show'); err.innerHTML=''; }
+  const st=document.getElementById('loginSt');
+  if(st){ st.className='imp-st'; st.textContent=''; }
+  renderLoginPaths(null);
+  refreshLoginStatus();
+}
+function closeLoginOverlay(){
+  const o=document.getElementById('loginOverlay');
+  if(o){ o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
+}
+async function refreshLoginStatus(){
+  let st=null;
+  try{ st=await api('/api/zhihu/login/status'); }catch(e){}
+  renderLoginPaths(st && st.ok ? st : null);
+  if(!st || !st.ok){
+    const s=document.getElementById('loginSt');
+    if(s){ s.className='imp-st err'; s.textContent='凭证状态检查失败（服务不可用）——仍可用 C 路手动导入'; }
+  }
+}
+function renderLoginPaths(st){
+  const body=document.getElementById('loginBody');
+  if(!body) return;
+  const sa=(st&&st.self_account)||null;
+  const oa=(st&&st.oauth)||null;
+  const cur=(st&&st.current)||null;
+  body.innerHTML='';
+  // A · 本人账号（Access Secret）——今天就能用
+  const a=el('div','lg-path');
+  let ah='<div class="lg-head"><b>A · 本人账号（Access Secret）</b>';
+  if(sa && sa.configured){
+    ah+='<span class="lg-tag ok">今天就能用 · 已接入</span></div>'
+      +'<p class="lg-desc">已用私密令牌接入本人账号。读我自己的收藏/关注/创作——只读，不代发。'
+      +((cur&&cur.mode==='real'&&cur.source==='cli_self_account')
+        ?('当前会话已有 '+cur.count+' 篇收藏。'):'')+'</p>'
+      +'<div class="lg-row"><button class="imp-btn" id="loginSync">立即同步收藏</button>'
+      +'<span class="imp-st" id="loginSyncSt"></span></div>';
+  }else if(sa){
+    ah+='<span class="lg-tag wait">未配置</span></div>'
+      +'<p class="lg-desc">读你自己的收藏，不需要等赛事 OAuth 凭证。三步接入：</p>'
+      +'<ol class="lg-steps"><li>developer.zhihu.com/profile 生成 Access Secret</li>'
+      +'<li>本机运行 zhihu-cli init 填入 Secret（或设环境变量 ZHIHU_ACCESS_SECRET）</li>'
+      +'<li>重启服务，回到这里点「立即同步收藏」</li></ol>'
+      +(sa.error?('<p class="lg-miss">探测：'+esc(sa.error)+'</p>'):'');
+  }else{
+    ah+='<span class="lg-tag">检查中…</span></div>'
+      +'<p class="lg-desc">正在检查本机 Access Secret 配置…</p>';
+  }
+  a.innerHTML=ah; body.appendChild(a);
+  // B · 访客登录（OAuth）——凭证到位即插即用
+  const b=el('div','lg-path');
+  let bh='<div class="lg-head"><b>B · 访客登录（OAuth）</b>';
+  if(oa && oa.configured){
+    bh+='<span class="lg-tag ok">凭证已就绪</span></div>'
+      +'<p class="lg-desc">用你自己的知乎账号登录，读你自己的收藏。</p>'
+      +'<div class="lg-row"><button class="imp-btn" id="loginOAuth">用知乎账号登录</button></div>';
+  }else if(oa){
+    const miss=(oa.items||[]).filter(x=>!x.set)
+      .map(x=>'· '+esc(x.name)+' —— '+esc(x.why)).join('<br>');
+    bh+='<span class="lg-tag wait">凭证到位即插即用</span></div>'
+      +'<p class="lg-desc">让评委/其他用户用他自己的号登录。等赛事发放 App ID/Key，当前缺：</p>'
+      +'<div class="lg-miss">'+(miss||'（缺项清单不可用）')+'</div>'
+      +(oa.how_to?('<p class="lg-miss">'+esc(oa.how_to)+'</p>'):'')
+      +'<div class="lg-row"><button class="imp-btn ghost" id="loginMock">先用演示会话体验</button></div>';
+  }else{
+    bh+='<span class="lg-tag">检查中…</span></div>'
+      +'<p class="lg-desc">正在检查 OAuth 凭证…</p>';
+  }
+  b.innerHTML=bh; body.appendChild(b);
+  // C · 手动导入 / 演示数据——无凭证兜底
+  const c=el('div','lg-path');
+  c.innerHTML='<div class="lg-head"><b>C · 手动导入 / 演示数据</b>'
+    +'<span class="lg-tag">无凭证兜底</span></div>'
+    +'<p class="lg-desc">没有凭证时的体验通道：把收藏标题粘进来立刻全站可用；'
+    +'或直接体验预置演示收藏（会标注演示，不冒充你的数据）。</p>'
+    +'<div class="lg-row"><button class="imp-btn ghost" id="loginImport">手动导入收藏</button></div>';
+  body.appendChild(c);
+  // 动态按钮绑定
+  const bs=document.getElementById('loginSync'); if(bs) bs.onclick=doLoginSync;
+  const bo=document.getElementById('loginOAuth'); if(bo) bo.onclick=doOAuthLogin;
+  const bm=document.getElementById('loginMock'); if(bm) bm.onclick=doMockSession;
+  const bi=document.getElementById('loginImport');
+  if(bi) bi.onclick=()=>{ closeLoginOverlay(); openImportPanel(); };
+}
+function showLoginError(r){
+  // 失败口径（plan §2.4）：error/code/action_url/hint 全量透出，绝不显示「0 篇」
+  const err=document.getElementById('loginErr');
+  if(!err) return;
+  const code=r.code||'';
+  let title='同步失败';
+  if(code==='AUTH_REQUIRED') title='未鉴权（AUTH_REQUIRED）';
+  else if(code) title='同步失败（'+esc(code)+'）';
+  let h='<b>'+title+'</b><br>'+esc(r.error||'未知错误');
+  if(r.hint) h+='<br>提示：'+esc(r.hint);
+  if(code==='AUTH_REQUIRED') h+='<br>怎么办：本机运行 zhihu-cli init 配置 Access Secret 后重试。';
+  if(r.action_url) h+='<br><a href="'+esc(r.action_url)+'" target="_blank" rel="noopener">去处理 ↗</a>';
+  err.innerHTML=h; err.classList.add('show');
+}
+async function doLoginSync(){
+  if(loginSyncBusy) return;   // 幂等防抖
+  loginSyncBusy=true;
+  const btn=document.getElementById('loginSync');
+  const st=document.getElementById('loginSyncSt');
+  const err=document.getElementById('loginErr');
+  if(err){ err.classList.remove('show'); err.innerHTML=''; }
+  if(btn){ btn.disabled=true; btn.textContent='同步中…'; }
+  if(st){ st.className='imp-st'; st.textContent='正在通过 Access Secret 读取你的知乎收藏（最长约 60 秒）…'; }
+  try{
+    const r=await api('/api/zhihu/sync-from-cli',{method:'POST',body:JSON.stringify({limit:40})});
+    if(r && r.ok){
+      if(st){ st.className='imp-st ok'; st.textContent='已同步 '+r.count+' 篇收藏——所有功能立刻改用你的真实数据'; }
+      try{ await refreshDataSourceBadge(); }catch(e){}
+      // 成功：弹窗自动关闭 + 全站刷新（收藏列表/洞察链预热缓存一起就位）
+      setTimeout(()=>{ closeLoginOverlay(); location.reload(); }, 1200);
+    }else{
+      showLoginError(r||{});
+      if(st){ st.className='imp-st err'; st.textContent='同步失败（原因见下方）'; }
+      if(btn){ btn.disabled=false; btn.textContent='重试同步'; }
+    }
+  }catch(e){
+    showLoginError({error:'网络/服务不可用：'+(e.message||e), hint:'确认服务在运行后重试'});
+    if(st){ st.className='imp-st err'; st.textContent='同步失败'; }
+    if(btn){ btn.disabled=false; btn.textContent='重试同步'; }
+  }finally{ loginSyncBusy=false; }
+}
+async function doOAuthLogin(){
+  const st=document.getElementById('loginSt');
+  if(st){ st.className='imp-st'; st.textContent='正在取知乎授权页…'; }
+  try{
+    const r=await api('/api/zhihu/login');
+    if(r && r.mode==='oauth' && r.url){ location.href=r.url; return; }
+    showLoginError({error:(r&&r.reason)||'OAuth 未配置',
+      hint:'等赛事发放 App ID/Key；配置后重启服务，此按钮即可用。'});
+    if(st){ st.className='imp-st err'; st.textContent='无法发起授权'; }
+  }catch(e){
+    showLoginError({error:'取授权页失败：'+(e.message||e), hint:'确认服务在运行后重试'});
+    if(st){ st.className='imp-st err'; st.textContent='无法发起授权'; }
+  }
+}
+async function doMockSession(){
+  const st=document.getElementById('loginSt');
+  try{
+    const r=await api('/api/zhihu/mock-session',{method:'POST'});
+    const n=(r.favorites||[]).length;
+    if(st){ st.className='imp-st ok';
+      st.textContent='演示会话已就绪（'+n+' 篇演示收藏，非你的真实数据）——关闭弹窗即可体验'; }
+  }catch(e){
+    if(st){ st.className='imp-st err'; st.textContent='演示会话创建失败：'+(e.message||'网络问题'); }
+  }
+}
+
 // ── 数据来源徽章 ─────────────────────────────────────────────
 // 诚实原则：接的是演示数据就明说，不假装成"你的真实收藏夹"。
 // OAuth 接通后自动切换成绿色"已授权"。
@@ -8794,49 +8986,17 @@ async function refreshDataSourceBadge(){
     el_.title='这 '+cnt+' 篇是你手动导入的收藏（尚未走知乎 OAuth 授权）。'
              +'授权后可直接读取你的知乎收藏夹。';
   }else{
+    // ★ zhihu_native_plan §2：未接入时徽标是「登录知乎」入口（不再只写「演示数据」）。
+    //   诚实不丢：title 与弹窗里都明说当前是演示数据，不冒充真实收藏。
     el_.classList.remove('real');
-    if(t) t.textContent='演示数据';
-    el_.title='当前用演示收藏夹体验。接入知乎 OAuth 后自动换成你的真实收藏夹。'
-             +(oauth?'（凭证已就绪）':'（等赛事发 OAuth 凭证）');
+    if(t) t.textContent='登录知乎';
+    el_.title='当前用演示收藏夹体验（未接入你的账号）。点击打开登录弹窗：'
+             +'本人账号 Access Secret 今天就能用；访客 OAuth '
+             +(oauth?'凭证已就绪。':'等赛事发凭证，到位即插即用。');
   }
-  el_.onclick=async ()=>{
-    // ★ 两种能力必须分开说清楚（2026-11-29）：
-    //   ① 本人账号接入 = Access Secret，读"我自己的"收藏，现在就能用
-    //   ② 访客登录授权 = OAuth，让评委用"他自己的号"登录，要等凭证
-    //   以前把两者混成一个"已授权"，是 UI 撒谎。
-    let caps=null;
-    try{ caps=await api('/api/zhihu/capabilities'); }catch(e){}
-    if(caps && caps.capabilities){
-      const rows=caps.capabilities.map(c=>
-        `<div style="margin:7px 0"><b class="${c.available?'hl-p':''}">${c.available?'✓':'·'} ${esc(c.name)}</b>`
-        +` <span style="color:var(--faint);font-size:12px">${esc(c.tech)}</span><br>`
-        +`<span style="font-size:12.5px;color:${c.available?'var(--dim)':'var(--faint)'}">`
-        +`${c.available?esc(c.effect||''):esc(c.blocks||'')}</span></div>`).join('');
-      await aiSay(`<b>接知乎数据有两件事，别混在一起：</b><br>${rows}`
-        +`<div style="margin-top:8px;font-size:12.5px;color:var(--faint)">`
-        +`现在你能做的是：把收藏粘进来（手动导入），或者配一条 Access Secret 让我直接读你的号。</div>`, 400);
-    }
-    let st=null;
-    try{ st=await api('/api/zhihu/favorites-status'); }catch(e){}
-    const real=st&&st.mode==='real'&&st.count>0;
-    if(real){
-      // ★ 同样不能说成"已授权"：导入的 ≠ 授权读取的。按来源分开措辞。
-      const _tag = (st.oauth_ready ? '真实知乎收藏夹（已授权）'
-                    : '你导入的 '+st.count+' 篇收藏');
-      const _body = st.oauth_ready
-        ? '我读的是你真正收藏过、真正没读完的东西。'
-        : '这些是你手动粘进来的标题，还不是我从你知乎号里直接读的。';
-      await aiSay(`这是<b class="hl-p">${_tag}</b>。<br>${_body}<br>`
-        +`<span style="font-size:12.5px;color:var(--dim)">想换一批？点右上角徽章再导入一次。</span>`, 400);
-      openImportPanel();
-    }else{
-      await aiSay(`现在用的是<b>演示收藏夹</b>——按知乎真实话题结构预置的几篇文章。<br><br>`+
-        `<span style="color:var(--dim);font-size:13px">想用你自己的？点下面这个按钮，把收藏标题粘进来就行。<br>`+
-        `导入后沉浸流、洞察链、溯源全部换成你的真实收藏——不再是演示。<br><br>`+
-        `我不会假装这些是你收藏的。</span>`, 400);
-      openImportPanel();
-    }
-  };
+  // ★ zhihu_native_plan §2.2：点击 → 登录/数据来源弹窗（三路 A/B/C）。
+  //   取代旧行为「aiSay 讲能力 + 掉进导入面板」——评委想登录时给的是真登录入口。
+  el_.onclick=()=>{ openLoginOverlay(); };
 }
 function renderSkinPop(){
   const pop = document.getElementById('skinPop');
@@ -10122,6 +10282,14 @@ try{
   const _io=document.getElementById('impOverlay');
   if(_io) _io.onclick=(e)=>{ if(e.target===_io) closeImportPanel(); };
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeImportPanel(); });
+}catch(e){}
+
+// 登录弹窗绑定（zhihu_native_plan §2）
+try{
+  const _lc=document.getElementById('loginClose'); if(_lc) _lc.onclick=closeLoginOverlay;
+  const _lo=document.getElementById('loginOverlay');
+  if(_lo) _lo.onclick=(e)=>{ if(e.target===_lo) closeLoginOverlay(); };
+  document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeLoginOverlay(); });
 }catch(e){}
 
 // ★ play5 §6：侧栏三区分层（01 此刻 / 02 认知资产 / 03 进阶工具）。

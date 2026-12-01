@@ -5732,6 +5732,54 @@ async def zhihu_oauth_readiness():
     }
 
 
+@app.get("/api/zhihu/login/status")
+async def zhihu_login_status():
+    """登录弹窗聚合状态（zhihu_native_plan §2.5 薄路由，只读）。
+
+    一次请求给齐三路门槛，避免前端分别打 capabilities / oauth-readiness /
+    favorites-status 三次：
+      A 本人账号：zhihu_cli.auth_status()（真实探测，不做假状态）
+      B 访客 OAuth：复用 oauth-readiness 的「缺哪一项」清单，不另写一套
+      C 当前数据源：SESSION 只读快照
+    红线：不触发 _auto_sync_once（自动同步语义归 favorites-status，一字不动）；
+    只报「配了没配」，绝不回传任何密钥值。
+    """
+    out = {"ok": True}
+    try:
+        import zhihu_cli as _zc
+        st = await asyncio.to_thread(_zc.auth_status)
+        out["self_account"] = {
+            "configured": bool(st.get("auth_configured")),
+            "cli_installed": bool(st.get("cli_installed")),
+            "source": st.get("source") or "none",
+            "next_action": st.get("next_action") or "",
+            "error": st.get("error") or "",
+        }
+    except Exception as e:
+        out["self_account"] = {"configured": False, "cli_installed": False,
+                               "source": "none", "next_action": "",
+                               "error": f"{type(e).__name__}: {e}"}
+    try:
+        rd = await zhihu_oauth_readiness()
+        out["oauth"] = {
+            "configured": bool(rd.get("configured")),
+            "missing": rd.get("missing") or [],
+            "items": rd.get("items") or [],
+            "how_to": rd.get("how_to") or "",
+            "impact": rd.get("impact") or "",
+        }
+    except Exception as e:
+        out["oauth"] = {"configured": False, "missing": [], "items": [],
+                        "how_to": "", "impact": "", "error": str(e)[:120]}
+    real = SESSION.get("real_favorites") or []
+    out["current"] = {
+        "mode": "real" if real else "mock",
+        "count": len(real),
+        "source": SESSION.get("fav_source") or ("import" if real else "demo"),
+    }
+    return out
+
+
 async def _auto_sync_once():
     """首次打开时，若配置了 Access Secret，就把本人真实收藏拉进会话。
 

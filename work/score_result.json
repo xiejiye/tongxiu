@@ -53,7 +53,7 @@
    "name": "AI 真在产出洞察",
    "weight": 10,
    "ok": true,
-   "evidence": "insight 311字 / 有失调=True"
+   "evidence": "insight 205字 / 有失调=True"
   },
   {
    "dim": "创新",
@@ -95,7 +95,7 @@
    "name": "数据持久化",
    "weight": 5,
    "ok": true,
-   "evidence": "SQLite 35324.0KB / 4156 用户"
+   "evidence": "SQLite 37320.0KB / 4268 用户"
   },
   {
    "dim": "完成",

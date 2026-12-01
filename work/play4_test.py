@@ -282,6 +282,10 @@ def test_salvage():
             ritual = pg.evaluate("document.getElementById('msgs-先生').innerText")
             if "哪个字让你点了" in ritual:
                 break
+        # ★ 修假红（时序，不改判据）：标记「哪个字让你点了」出现在句尾前 ~120ms，
+        #   打字机还没打完「收藏」/「前提」就断言会读到半句。等收尾再读全文。
+        pg.wait_for_timeout(600)
+        ritual = pg.evaluate("document.getElementById('msgs-先生').innerText")
         check("S·先生开光仪式(前提/收藏/真实天数)",
               "前提" in ritual and "收藏" in ritual and str(gd) in ritual,
               ritual[-80:].replace("\n", " "))
