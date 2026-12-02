@@ -1292,18 +1292,37 @@ async def chat(req: ChatReq):
 
 @app.get("/api/open")
 async def open_session(persona: str = "先生"):
-    """开场：返回演示文章 + 唤醒台词"""
+    """开场：返回演示文章 + 唤醒台词
+
+    ★ P1（评委报告实测）：三个人格的 wake 曾一字不差——
+      /api/open?persona=先生|同伴|恋人 全是同一句「这篇你收藏了 62 天…」。
+      切人格的第一印象就是「人格是假的」。现在按人格给专属开场
+      （先生=拆前提口吻 / 阿修=自曝共读 / 月见=情感锚定，复用 PERSONA_SYS 声线），
+      天数数字仍来自 article_meta（真实字段，不写死）。
+    """
     a = SESSION["article"]
     am = SESSION.get("article_meta", {"days_ago": 62, "read_pct": 8})
+    days = am.get("days_ago", 62)
+    pct = am.get("read_pct", 8)
+    if persona == "同伴":
+        wake = (f"《{a.title[:24]}》这篇我也没读完——收了 {days} 天，"
+                f"停在第 3 段那个坎上。要不这样：咱俩从头一起读，"
+                f"你念一句我念一句，卡住的地方我先说我卡哪。")
+    elif persona == "恋人":
+        wake = (f"你收藏了 {days} 天的这篇，我一直替你留着。"
+                f"今晚不赶进度——先把第 3 段那句最戳你的念给我听，"
+                f"我帮你把它记成我们之间的一个锚。")
+    else:
+        wake = (f"这篇你收藏了 {days} 天，一直没读完。"
+                f"要不要我现在用三分钟讲给你听——讲完，我问你一个问题？")
     return {
         "persona": persona,
-        "wake": (f"这篇你收藏了 {am.get('days_ago', 62)} 天，一直没读完。"
-                 f"要不要我现在用三分钟讲给你听——讲完，我问你一个问题？"),
+        "wake": wake,
         "article": {
             "title": a.title,
             "url": a.url,
-            "meta": (f"收藏于 {am.get('days_ago', 62)} 天前 · "
-                     f"阅读进度 {am.get('read_pct', 8)}%"),
+            "meta": (f"收藏于 {days} 天前 · "
+                     f"阅读进度 {pct}%"),
             "key_quote": {"para": 3, "text": a.para(3)},
         },
     }
@@ -3038,14 +3057,68 @@ async def api_transfer_check(body: Dict):
     result["cumulative"] = _t
     # 解锁状态持久化：基础题连对 3 道 → 进阶题永久开放（刷新/换设备都不丢）
     # ★ 之前只存在前端临时变量，刷新就回退到基础题——用户白答了。
-    if int(body.get("level") or 0) == 0:
+    _lv0 = int(body.get("level") or 0)
+    _streak_before = int(SESSION.get("transfer_basic_streak") or 0)
+    if _lv0 == 0:
         if result.get("right"):
-            _streak = int(SESSION.get("transfer_basic_streak") or 0) + 1
+            _streak = _streak_before + 1
             SESSION["transfer_basic_streak"] = _streak
             if _streak >= 3: SESSION["transfer_unlocked"] = True
         else:
             SESSION["transfer_basic_streak"] = 0
+    else:
+        # 进阶连对单独计数：进阶 3/3 是更硬的里程碑（两条结构叠加），
+        # 判据与基础一致——断一次就重来，不给「攒着」的满分。
+        _ast = int(SESSION.get("transfer_adv_streak") or 0)
+        SESSION["transfer_adv_streak"] = (_ast + 1) if result.get("right") else 0
     result["unlocked"] = bool(SESSION.get("transfer_unlocked"))
+    # ★ P0（评委报告实测）：迁移题满分零奖励——奖励回路断。
+    #   其它验证通过分支（三连读法/三师会审/锚点验证）都给 xp + 抽卡 + 卡面反馈，
+    #   这里一个都不给，评委 3/3 全对后 xp/cards 纹丝不动。
+    #   对齐：答对即 +10 经验（同锚点链路）；3/3 全对（基础连对第 3 题）再发
+    #   一张「范式迁移」认知卡（稀有度=用户已学最高层级，同 P2.1 不随机）。
+    if result.get("right"):
+        _lvx = _add_xp(10)
+        result["xp_gain"] = 10
+        result["xp"] = _lvx["xp"]
+        result["level"] = _lvx["level"]
+        result["leveled_up"] = _lvx["leveled_up"]
+        result["xp_to_next"] = _lvx["xp_to_next"]
+        _pm_bump("draws")
+        # 抽卡记录（稀有度=已验证锚点的最高层级，没有锚点按 L1 起）
+        try:
+            _layers = [int(x.get("layer") or 1) for x in (learned or []) if x.get("verified")]
+            _lay = max(_layers) if _layers else 1
+            _rare = max(1, min(4, _lay))
+            _rname = {1: "精修", 2: "罕见", 3: "史诗", 4: "传说"}
+            _streak_after = int(SESSION.get("transfer_basic_streak") or 0)
+            _adv_streak = int(SESSION.get("transfer_adv_streak") or 0)
+            _perfect = (_lv0 == 0 and _streak_after >= 3)
+            _adv_perfect = (_lv0 == 1 and _adv_streak >= 3)
+            _draws = SESSION.setdefault("anchor_draws", [])
+            _draws.append({"topic": "范式迁移", "layer": _lay, "rare": _rare,
+                           "rarity": _rname[_rare], "transfer": True,
+                           "perfect": _perfect or _adv_perfect,
+                           "at": int(_time_mod.time())})
+            SESSION["anchor_draws"] = _draws[-30:]
+            result["draw"] = {"rare": _rare, "rarity": _rname[_rare]}
+            # 满分（或进阶 3/3）才发认知卡：普通答对只拿经验，满分拿卡——
+            # 奖励曲线与「三关全过双卡」一致：里程碑有实物，过程有反馈。
+            if _perfect or _adv_perfect:
+                _cds = SESSION.setdefault("cards", [])
+                _cds.append({
+                    "title": "范式迁移 · 第五层通关",
+                    "rows": ["迁移挑战：" + ("基础 3/3 全对，进阶已解锁" if _perfect
+                                            else "进阶题连对——两条结构叠加也能搬"),
+                             "你能在陌生领域认出这条结构——这是「学会」和「听说过」的区别。",
+                             "领域：" + str(result.get("domain") or "")],
+                    "tree_name": "范式迁移", "tags": ["范式迁移"],
+                    "rare": _rare})
+                SESSION["cards"] = _cds[-60:]
+                result["card"] = _cds[-1]
+                result["perfect"] = True
+        except Exception:
+            pass
     return result
 
 

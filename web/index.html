@@ -1907,6 +1907,22 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .tc-why b{color:var(--amber)}
 .tc-score{display:flex;gap:10px;align-items:center;margin:8px 0 12px;font-size:12px;color:var(--dim)}
 .tc-score i{font-style:normal;font-size:18px;color:var(--amber)}
+/* ★ P1：迁移满分走独立绿色容器——绝不复用 .depth-upset（红框+「你之前漏掉的」） */
+.tc-perfect{padding:12px 16px;border-radius:10px;
+  background:color-mix(in srgb,var(--green,#34d399) 12%,transparent);
+  border-left:2px solid var(--green,#34d399);font-size:13px;line-height:1.75;
+  color:var(--text);margin-bottom:16px;font-weight:600}
+.tc-perfect::before{content:"迁移验证通过";display:block;font-size:10px;color:var(--green,#34d399);
+  margin-bottom:6px;opacity:.85;letter-spacing:1.5px;font-weight:700}
+.tc-perfect i{font-style:normal;color:var(--green,#34d399);margin-right:6px}
+/* ★ P0：迁移挑战奖励 toast（2s，答对/满分即时反馈） */
+.tc-toast{position:fixed;left:50%;transform:translateX(-50%) translateY(8px);bottom:118px;
+  z-index:460;max-width:min(420px,88vw);padding:10px 18px;border-radius:999px;
+  background:var(--panel-strong,#141a2e);border:1px solid color-mix(in srgb,var(--green,#34d399) 55%,transparent);
+  color:var(--text,#e8ecf6);font-size:13px;font-family:inherit;line-height:1.5;
+  box-shadow:0 8px 30px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .28s ease,transform .28s ease,visibility .28s}
+.tc-toast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
 @media(max-width:820px){.transfer-entry{padding:12px 12px}}
 .nextstop-card{padding:12px 16px;border-radius:10px;margin-bottom:10px;
   background:rgba(255,255,255,.028);border:1px solid var(--line);
@@ -2719,9 +2735,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         </div>
       </div>
       <div class="personas" id="personas">
-        <button class="persona on" data-p="先生" title="苏格拉底式追问——不告诉你答案，用问题逼你想清楚">先生</button>
-        <button class="persona" data-p="同伴" title="共读找茬式——我当初也卡这儿，咱俩一起抠">同伴</button>
-        <button class="persona" data-p="恋人" title="赛博伴侣 · 情侣共读——提升认知的同时，情感需求也有落脚点">恋人</button>
+        <button class="persona on" data-p="先生" title="先生 · 苏格拉底式追问——不告诉你答案，用问题逼你想清楚">先生</button>
+        <button class="persona" data-p="同伴" title="阿修 · 同伴共读找茬——我当初也卡这儿，咱俩一起抠">阿修</button>
+        <button class="persona" data-p="恋人" title="月见 · 赛博伴侣共读——提升认知的同时，情感需求也有落脚点">月见</button>
       </div>
       <button class="dsrc" id="dataSrc" title="登录 / 数据来源 · 点击打开登录弹窗">
         <span class="dsrc-dot"></span><span class="dsrc-t">登录知乎</span>
@@ -3178,6 +3194,9 @@ async function api(path, opts={}){
 // ============ 消息渲染 ============
 // 三条独立消息流：MS() 返回「当前人格」自己的那个面板
 const MS_IDS = {'先生':'msgs-先生','同伴':'msgs-同伴','恋人':'msgs-恋人'};
+// ★ P1：命名统一——对外显示名一律「先生 / 阿修 / 月见」。
+// 内部 key（同伴/恋人）不动（接口、DOM id、测试全用它），只统一「评委看到的字」。
+const PNAME = {'先生':'先生','同伴':'阿修','恋人':'月见'};
 function MS(){
   return document.getElementById(MS_IDS[persona] || 'msgs-先生')
       || document.getElementById('msgs-先生');
@@ -4193,7 +4212,7 @@ const TOUR_STEPS = [
   {sel:['#msgs-先生','#msgs'], title:'从知乎收藏夹开始',
    desc:'开场不问功能，先问你一句：收藏夹里那么多回答，真正读懂了几篇？这是整个产品的出发点。'},
   {sel:['#personas'], title:'三个人格 = 三种读知乎的方式',
-   desc:'先生拆你收藏回答里的前提、同伴陪你共读找茬、恋人把知识点绑在你们之间。不是三种语气，是三种不同的教学机制。'},
+   desc:'先生拆你收藏回答里的前提、阿修（同伴）陪你共读找茬、月见（恋人）把知识点绑在你们之间。不是三种语气，是三种不同的教学机制。'},
   {sel:['#btnImmersion','.imm-entry'], title:'沉浸流：你的收藏夹剖面',
    desc:'点这里，把你的知乎收藏夹变成一部关于自己的纪录片——里面有你的收藏偏好指纹，刷完还能直接写回答发回知乎。'},
   {sel:['#smEntry','.mm-btn'], title:'认知星图：你收藏的回答怎么连成网',
@@ -6019,9 +6038,17 @@ async function startTransferChallenge(idx, score, level){
         if(correct) correct.classList.add('right');
       }
       const ns=score+(r.right?1:0);
+      // ★ P0：奖励回路接通——答对即 +10 经验（与其它验证通过分支对齐），
+      //   等级环立刻刷新（后端是唯一事实来源），并给 2s toast 让「得分」可见。
+      let _perCard = null;
+      if(r.right){
+        try{ tcSyncLv(r); }catch(e){}
+        try{ tcToast('✓ 答对 · +10 经验' + ((r.leveled_up)? ' · 升级了！' : ''), 2000); }catch(e){}
+      }
+      if(r.perfect && r.card) _perCard = r.card;
       const why=document.createElement('div');
       why.className='tc-why';
-      why.innerHTML=`<b>${r.right?'对了 ✓':'差一点 ✗'}</b> —— ${esc(r.why||'')}`;
+      why.innerHTML=`<b>${r.right?'对了 ✓ +10 经验':'差一点 ✗'}</b> —— ${esc(r.why||'')}`;
       body.querySelector('.depth-card').appendChild(why);
       const next=document.createElement('button');
       next.className='ladder-go act-main';
@@ -6030,9 +6057,15 @@ async function startTransferChallenge(idx, score, level){
       next.onclick=()=>{
         if(idx>=2){
           const _unlocked = (ns===3 && level===0);
+          // ★ P1：满分不再塞进 .depth-upset（那个 class 的 ::before 是
+          //   红色的「你之前漏掉的」——3/3 全对被红字告知你之前漏掉，语义反了）。
+          //   满分走独立 class .tc-perfect（绿色「迁移验证通过」），非满分保持原容器。
+          const _scoreBox = (ns>=2)
+            ? `<div class="tc-perfect"><i>◈</i> ${ns}/3 题答对 · 迁移验证通过</div>`
+            : `<div class="depth-upset">${ns}/3 题答对</div>`;
           body.innerHTML=`<div class="depth-card">
             <div class="depth-layer">LEVEL 5${level?'·进阶':''} 完成 · 迁移能力</div>
-            <div class="depth-upset">${ns}/3 题答对</div>
+            ${_scoreBox}
             <div class="depth-insight">${ns>=2
               ? '你不是记住了一条知识——你能在陌生领域认出它。这就是"学会"和"听说过"的区别。'
               : '迁移比记忆难。回到那条结构本身，再想想它在别处长什么样——这比多读一篇有用。'}</div>
@@ -6046,11 +6079,57 @@ async function startTransferChallenge(idx, score, level){
           if(av) av.onclick=()=>startTransferChallenge(0,0,1);
           const ag=document.getElementById('tcAgain');
           if(ag) ag.onclick=()=>startTransferChallenge(0,0,level);
+          // ★ P0：3/3 满分真的给奖励——认知卡弹出（服务端已发卡，这里照实弹卡面），
+          //   等级环/技能树用服务端数据刷新，绝不再出现「文案说赢了、系统零反馈」。
+          if(_perCard){
+            try{ tcToast('🎴 认知卡到手：'+(_perCard.title||'范式迁移'), 2000); }catch(e){}
+            setTimeout(()=>{
+              try{
+                showCardOverlay(_perCard.title||'范式迁移 · 第五层通关',
+                  (_perCard.rows||[]).map(x=>esc(x)), false,
+                  (typeof _perCard.rare==='number' ? _perCard.rare : null),
+                  ()=>{ try{ restoreFromServer(); }catch(e){} });
+              }catch(e){}
+            }, 350);
+          }
         }else startTransferChallenge(r.next!==undefined?r.next:idx+1, ns, level);
       };
       body.querySelector('.depth-card').appendChild(next);
     };
   });
+}
+// ★ P0：迁移挑战的轻量 toast（2s）——奖励必须可见，否则等于没给。
+// 独立于 flashInsight（那是洞察时刻的全屏冲击，语义不同）；这里只要一句不打断的话。
+function tcToast(text, ms){
+  let t = document.getElementById('tcToast');
+  if(!t){
+    t = el('div','tc-toast'); t.id='tcToast';
+    document.body.appendChild(t);
+  }
+  t.textContent = text || '';
+  t.classList.remove('show');
+  void t.offsetWidth;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(()=>{ t.classList.remove('show'); }, (ms||2000));
+}
+// ★ P0：迁移答对后的等级环轻量刷新（不走 syncLevel 的 showLevelUp 弹层——
+//   满分时那会和认知卡弹层互相覆盖；这里只把 xp/level/环/文案写成服务端真值，
+//   升级信息交给 toast + 结算屏的卡面，不丢反馈也不打架）。
+function tcSyncLv(d){
+  if(!d || typeof d.level !== 'number') return;
+  level = d.level;
+  if(typeof d.xp === 'number') xp = d.xp;
+  const lvEl = document.getElementById('lvl');
+  if(lvEl) lvEl.textContent = level;
+  const tierEl = document.getElementById('lvlTier');
+  if(tierEl) tierEl.textContent = level;
+  const arc = document.getElementById('lvArc');
+  if(arc) arc.style.strokeDashoffset = 176 - (Math.min(160, xp) / 160 * 176);
+  const rem = document.getElementById('xpRemain');
+  if(rem) rem.textContent = Math.max(0, 160 - xp);
+  try{ renderLvDesc(Math.max(0, 160 - xp)); }catch(e){}
+  try{ saveState(); }catch(e){}
 }
 
 // 下一站：四层读完之后去哪
@@ -6638,7 +6717,7 @@ function bindMindmapEntry(){
 // ============ 新手引导 ============
 const GUIDE_STEPS = [
   {t:'这里不生产答案', s:'认知修炼系统不是又一个 AI 问答——它把你收藏的文章拆成四层，验证你真的读到了第几层。'},
-  {t:'三种人格，三种教法', s:'先生用问题逼你想清楚；同伴和你一起拆文章；恋人把知识绑在你们之间。同一篇文，三种学法——这是学习动机问题，不是内容问题。'},
+  {t:'三种人格，三种教法', s:'先生用问题逼你想清楚；阿修（同伴）和你一起拆文章；月见（恋人）把知识绑在你们之间。同一篇文，三种学法——这是学习动机问题，不是内容问题。'},
   {t:'三档验证 + 学过有据', s:'AI 讲完后考你三关：一句话反问 / 找出误区 / 用自己的话复述。答错会引用原文反驳，还给你推荐补救文章。'},
   {t:'学会 ≠ 永远记得', s:'每项技能都有记忆曲线。7 天后你还剩 80%、30 天后 55%——系统按遗忘规律提醒你复习，复习间隔会自动拉长。'},
   {t:'知识会长成一张网', s:'单篇是一张导图，多篇聚合成知识地图：按领域分类，还能看出哪个技能是连接最多领域的「枢纽」。'},
@@ -7256,7 +7335,7 @@ async function ctQuickPeek(item, kind){
     + '<div class="qp-title">《'+esc(item.title||'')+'》</div>'
     + '<div class="qp-src">'+src+'</div>'
     + QP_PERSONAS.map(p=>'<button class="qp-row" data-p="'+p+'" disabled>'
-        + '<span class="qp-name" style="color:'+QP_COLORS[p]+'">'+p+'</span>'
+        + '<span class="qp-name" style="color:'+QP_COLORS[p]+'">'+(PNAME[p]||p)+'</span>'
         + '<span class="qp-line">'+(kind==='hot'?'正在想怎么说…':'…')+'</span></button>').join('')
     // ★ 玩法 C：三连读法挑战——同一篇依次过三种机制，过关双倍卡
     + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
@@ -7858,8 +7937,16 @@ async function afGenerate(){
   _afBusy = true;
   const go = ov.querySelector('#afGo'); if(go) go.disabled = true;
   if(st) st.textContent = '正在把你写的依据磨成 400-600 字回答（约 10 秒）…';
+  // P0（评委报告实测）：首次点击空转的两个根因都在前端 ——
+  // ① 成功分支不复位 go.disabled（按钮永久 disabled，关掉再开才活）
+  // ② await 无超时兜底：移动端走隧道时这一等就是几十秒，界面停在「正在磨…」
+  const AF_TIMEOUT_MS = 15000;
+  const _afSig = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+    ? AbortSignal.timeout(AF_TIMEOUT_MS) : undefined;
   try{
-    const r = await api('/api/publish-draft', {method:'POST', body:{
+    const r = await api('/api/publish-draft', {method:'POST',
+      signal:_afSig,
+      body:{
       mode:'answer', title:_af.topic, understanding:evidence, persona:_af.persona || persona,
       stance:get('afStance'), counterpoint:get('afCounter'), example:get('afExample'),
       sources:(_af.frame.supports||[]).filter(s=>s.source)
@@ -7874,15 +7961,35 @@ async function afGenerate(){
     }
     ov.classList.remove('show');
     // 复用现有草稿卡（pubDraft + 复制/先不发），与立场对撞收束同一条展示通道
+    // pubOverlay 是 body 直挂的静态节点（不在 .side 里），抽屉克隆不影响它；
+    // 但仍做存在性检查：万一草稿卡缺席，绝不让成功无迹可寻——把草稿留在四格里。
+    let _draftShown = false;
     try{
       const pub = document.getElementById('pubOverlay'), ta = document.getElementById('pubDraft');
-      if(pub && ta){ ta.value = r.draft || ''; pub.classList.add('show'); }
+      if(pub && ta){
+        ta.value = r.draft || '';
+        pub.classList.add('show');
+        _draftShown = !!((r.draft || '').trim()) && pub.classList.contains('show');
+      }
     }catch(e){}
+    if(!_draftShown){
+      ov.classList.add('show');
+      if(st) st.textContent = '草稿生成好了（' + ((r.draft||'').length) + ' 字），但草稿卡没弹出来——点「复制到剪贴板」那步没走通，再点一次「写成回答」就好。';
+      if(go) go.disabled = false;
+      return;
+    }
     try{ enableInput(true); }catch(e){}
   }catch(e){
-    if(st) st.textContent = '没发出去（网络打了个盹）——你写的都还在，再点一次';
+    const _to = (e && (e.name === 'TimeoutError' || e.name === 'AbortError'))
+      || /aborted|timed? ?out/i.test(String(e && e.message || ''));
+    if(st) st.textContent = _to
+      ? '这次等了 ' + Math.round(AF_TIMEOUT_MS/1000) + ' 秒还没磨完（网络或模型在忙）——你写的都还在，再点一次'
+      : '没发出去（网络打了个盹）——你写的都还在，再点一次';
     if(go) go.disabled = false;
-  }finally{ _afBusy = false; }
+  }finally{
+    _afBusy = false;
+    if(go) go.disabled = false;   // 无论成败，绝不留永久 disabled 的按钮
+  }
 }
 
 // ── play5①：问个好问题（模糊想法 → 3 候选 + 描述模板 + 标签 + 查重）─────────
@@ -8723,7 +8830,7 @@ function ctMapSeed(title, bd){
       '恋人': '不管你选哪边，我都陪你把依据找出来。说说你的第一反应？'
     }[p] || q;
     const seed = el('div','mm-seed'); seed.id = 'mmSeed';
-    seed.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+p+'</span>'
+    seed.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+(PNAME[p]||p)+'</span>'
       + '<span class="mm-seed-line">'+esc(line)+'</span>'
       + '<button class="mm-seed-go">接着聊 →</button>';
     const tools = inner.querySelector('.mm-tools');
@@ -9142,7 +9249,7 @@ function ctInsightNote(d){
     }[p] || '';
     if(!line) return;
     const note = el('div','mm-seed'); note.id = 'ctInsNote';
-    note.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+p+'</span>'
+    note.innerHTML = '<span class="mm-seed-name" style="color:'+(QP_COLORS[p]||'#7c8cff')+'">'+(PNAME[p]||p)+'</span>'
       + '<span class="mm-seed-line">'+esc(line)+'</span>';
     body.appendChild(note);
   }catch(e){}
@@ -9556,7 +9663,7 @@ async function main(){
   // 侧栏 & 移动页初始化
   renderTrees();
   ['先生','同伴','恋人'].forEach(p=>{
-    const b=el('button','persona'+(p==='先生'?' on':''),p);
+    const b=el('button','persona'+(p==='先生'?' on':''),PNAME[p]||p);
     b.dataset.p=p; b.onclick=()=>setPersona(p);
     document.getElementById('personasM').appendChild(b);
   });
@@ -9733,7 +9840,7 @@ async function main(){
   const body2 = await aiSay(
     '我是你的<b class="hl-p">知乎认知修炼系统</b>。'
     + '<span style="color:var(--dim)">三种教法，四层验证，最后写回知乎。</span>'
-    + '<span style=\"font-size:12px;color:var(--faint);margin-top:4px;display:block\">※ 三种教法陪你读懂收藏——先生追问、同伴共读、恋人边读边懂你的情绪；落点始终在你收藏的内容上。</span>', 400);
+    + '<span style=\"font-size:12px;color:var(--faint);margin-top:4px;display:block\">※ 三种教法陪你读懂收藏——先生追问、阿修（同伴）共读、月见（恋人）边读边懂你的情绪；落点始终在你收藏的内容上。</span>', 400);
   // 产品定义气泡里的引导可点：直接开沉浸流
   if(body2){
     body2.style.cursor='pointer';

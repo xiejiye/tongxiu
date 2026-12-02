@@ -36,13 +36,63 @@ from typing import Dict, List
 
 # ============ 洞察链 ============
 
+def _norm_title(s: str) -> str:
+    """标题归一化：去空白/书名号/标点后比对——「费曼学习法」和《费曼学习法》算同一题"""
+    return re.sub(r'[\s《》「」『』"\'·。・,，.!?？!：:；;()（）\[\]—\-_/\\]', '',
+                  str(s or "")).lower()
+
+
+def dedupe_learned(learned: List[Dict]) -> List[Dict]:
+    """★ P1（评委报告实测）：同题记录去重后再喂给洞察链。
+
+    复现路径：做完三连 + 三师会审，learned 里两条都叫「费曼学习法」
+    （一次 triple 一次 verdict，同一篇不同层）。原样进 prompt 后，
+    模型把这两条同题记录配成 a≈b 的「跨文章联系」——评委一眼看出是凑数。
+
+    合并规则：同题只留一条——层级取最高，one_line 取最长的
+    （更晚、更深的那次理解），verified 只要有一条就算。保留原顺序
+    （首现位置），这样 prompt 里的话题顺序和用户实际阅读顺序一致。
+    """
+    out = []
+    seen = {}
+    for it in (learned or []):
+        topic = (it.get("topic") or it.get("article") or "").strip()
+        if not topic:
+            out.append(it)
+            continue
+        key = _norm_title(topic)
+        if key not in seen:
+            seen[key] = len(out)
+            out.append(dict(it))
+            continue
+        idx = seen[key]
+        keep = out[idx]
+        try:
+            if int(it.get("layer") or 1) > int(keep.get("layer") or 1):
+                keep["layer"] = it.get("layer")
+        except (TypeError, ValueError):
+            pass
+        if len(str(it.get("one_line") or "")) > len(str(keep.get("one_line") or "")):
+            keep["one_line"] = it.get("one_line")
+        if it.get("verified"):
+            keep["verified"] = True
+        if not keep.get("skill") and it.get("skill"):
+            keep["skill"] = it.get("skill")
+        if not keep.get("tags") and it.get("tags"):
+            keep["tags"] = it.get("tags")
+    return out
+
+
 def build_chain_prompt(learned: List[Dict], favorites: List[Dict] = None) -> str:
     """在学过的文章 + 知乎收藏夹之间找「同一个底层原理」
 
     要求模型给出的是结构共性，不是主题相似。
     ★ 用户强调"每个用户收藏夹不一样"——把收藏夹里未读的文章也纳入，
       洞察才能发现"你收藏的这两篇其实是同一件事"，哪怕还没读。
+    ★ P1：learned 先过 dedupe_learned——同题多条只算一篇，
+      否则模型会把同一篇的不同层配成「跨文章」（凑数观感）。
     """
+    learned = dedupe_learned(learned or [])
     lines = []
     for i, it in enumerate(learned[:8]):
         topic = it.get("topic") or it.get("article") or ""
@@ -90,6 +140,8 @@ def build_chain_prompt(learned: List[Dict], favorites: List[Dict] = None) -> str
 - 不能是「都和学习有关」「都要坚持」这类废话
 - 要说出那条共通的**结构**，以及它为什么成立
 - 要指出「看见这条共性后，他对两篇的理解各自都升级了」
+- **a 和 b 必须是两个不同的标题**——同一篇的不同读法/不同层不是「两篇」，
+  拿它配对等于没找到；实在找不到就别硬凑
 
 只输出 JSON，不要任何解释文字：
 {{"a":"标题A","b":"标题B","shared_structure":"35字内，像定理不像口号",
@@ -264,10 +316,17 @@ def validate_chain(d: Dict) -> Dict:
     EMPTY_PHRASES = ("都是有关系", "都很重要", "都需要坚持", "都跟学习有关", "都是知识")
     if any(p in shared for p in EMPTY_PHRASES):
         return {}
+    a = str(d.get("a") or "").strip()[:60]
+    b = str(d.get("b") or "").strip()[:60]
+    # ★ P1（评委报告实测）：同题退化配对——两条都叫「费曼学习法」被配成
+    #   「跨文章联系」(a≈b)。这不是跨文章，是同一篇的不同层，硬凑不如不凑。
+    #   判据：标题归一化后相同（或一方为空而另一方非空视为没给出配对）→ 拒收。
+    if _norm_title(a) and _norm_title(a) == _norm_title(b):
+        return {}
     return {
         "found": True,
-        "a": str(d.get("a") or "").strip()[:60],
-        "b": str(d.get("b") or "").strip()[:60],
+        "a": a,
+        "b": b,
         "shared_structure": shared[:80],
         "why_it_holds": str(d.get("why_it_holds") or "").strip()[:160],
         "upgrade": str(d.get("upgrade") or "").strip()[:160],
@@ -286,15 +345,23 @@ def build_favorites_chain_prompt(favs: List[Dict]) -> str:
     他会立刻意识到：这个产品能看见我看不见的东西。
     """
     lines = []
-    for i, f in enumerate(favs[:8]):
+    _seen_titles = set()
+    for i, f in enumerate(favs[:16]):
         title = (f.get("title") or "").strip()
         if not title:
             continue
+        # ★ P1：同题收藏只列一次——两篇同名收藏配成「跨文章」同样是凑数
+        _k = _norm_title(title)
+        if _k in _seen_titles:
+            continue
+        _seen_titles.add(_k)
         seg = f"{i+1}. 《{title}》"
         excerpt = (f.get("excerpt") or f.get("summary") or "").strip()
         if excerpt:
             seg += chr(10) + "   摘要：" + excerpt[:120]
         lines.append(seg)
+        if len(lines) >= 8:
+            break
     if len(lines) < 2:
         return ""
 
@@ -326,11 +393,16 @@ def validate_fav_chain(d: Dict) -> Dict:
     EMPTY = ("都跟成长有关", "都是干货", "都有帮助", "都很重要", "都是知识")
     if any(e in sq + st for e in EMPTY):
         return {}
+    _fa = str(d.get("a") or "").strip()[:60]
+    _fb = str(d.get("b") or "").strip()[:60]
+    # ★ P1：同题退化配对同判——收藏夹里两篇同名不是「跨文章」，拒收
+    if _norm_title(_fa) and _norm_title(_fa) == _norm_title(_fb):
+        return {}
     return {
         "found": True,
         "source": "favorites",
-        "a": str(d.get("a") or "").strip()[:60],
-        "b": str(d.get("b") or "").strip()[:60],
+        "a": _fa,
+        "b": _fb,
         "shared_question": sq[:70],
         "shared_structure": st[:80],
         "why_it_holds": str(d.get("why") or "").strip()[:160],
