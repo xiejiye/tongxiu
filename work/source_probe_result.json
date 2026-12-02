@@ -1,0 +1,84 @@
+{
+ "query": "费曼学习法",
+ "ts": "2026-12-02 11:49:54",
+ "results": {
+  "sogou": {
+   "status": 200,
+   "anti_bot": false,
+   "items": [
+    {
+     "title": "《 费曼学习法 》终极指南:5步让你成为学习高手_新华网江苏频道",
+     "url": "https://js.news.cn/20250123/4fb764b3477f4e7e9a019c813fa6b1e1/c.html",
+     "site": "sogou",
+     "snippet": "费曼学习法 ,由诺贝尔物理学奖得主理查德·费曼提出,其核心是“ 以教代学 ”,通过模拟教学,将知识内化吸收,并转化为实际能力。费曼学习法的核心步骤: 1.确定学习目标:明确你想... 新华网 https://js.news.cn 2025-01-23 推荐您搜索"
+    },
+    {
+     "title": "《别逗了,费曼先生!》以及 费曼学习法",
+     "url": "https://www.sogou.com/link?url=hedJjaC291M5UNtAOGS4-KOgOGvEfsiZ641jupIUXA3BTKuXExgznwJmhfGVP2QxreaVHN88tHY.",
+     "site": "sogou",
+     "snippet": "费曼学习法 不仅仅适用于理工科的学习,同样可以适用于各类学习中。 费曼学习法的核心在于 : I couldn’t reduce it to the freshman..."
+    },
+    {
+     "title": "全科 学习 中写作的价值与路径-中国教育新闻网",
+     "url": "http://www.jyb.cn/rmtzgjsb/202107/t20210713_607193.html",
+     "site": "sogou",
+     "snippet": "费曼学习法 。所谓 费曼学习法 ,即对学习中的知识、概念和程序,尝试用自己的话理解,默念复述,并联系生活拓展,最后类比、可视化和简化。 中国教育新闻网 http://www.jyb.cn 2021-07-13 推荐您搜索"
+    },
+    {
+     "title": "宁波晚报•数字报刊-孩子用AI “学会”还是“ 学 废”?",
+     "url": "http://epaper.cnnb.com.cn/nbwb/pc/content/202502/17/content_198955.html",
+     "site": "sogou",
+     "snippet": "拆解 费曼学习法 以输出倒逼输入是关键 这次分享会,由海曙区德育教研员徐波和宁波市孙文英小学师生成长中心副主任宋怡两位老师担任分享嘉宾。活动前,257人在“寒假亲子共读... 中国宁波网 http://epaper.cnnb.com.cn 2025-02-17 推荐您搜索"
+    },
+    {
+     "title": "四种科学方法提高大脑记忆力 - 中国科普网",
+     "url": "https://www.zgkpw.org.cn/expert/lizhengrong/content_264527.html",
+     "site": "sogou",
+     "snippet": "用心理学提高学习力 融会贯通 以教促学的 费曼学习法 这是《如何高效学习》一书中以物理学家费曼名字命名的费曼学习法,核心就是以教促学。在复习的时候,可以假装讲给一个门... 中国科普网 https://www.zgkpw.org.cn 2021-02-28 推荐您搜索"
+    },
+    {
+     "title": "财经| 费曼学习法",
+     "url": "https://www.sogou.com/link?url=hedJjaC291NM_aP9TaC-s2gBFqUFNydwC7LQomCHOw-Nt2fM4wFiXLQRYvrp-8zJvFOegQ_dFHtNFWobdkvFq6FhrhcFlAaM",
+     "site": "sogou",
+     "snippet": "财经| 费曼学习法 河北网络广播电视台。今天给大家介绍一下“费曼学习法”。很多人觉得学习很困难,其实用对了方法,学习也可以变得..."
+    },
+    {
+     "title": "期末复习季来了,这7个科学方法一定要教给孩子,复习事半功倍!",
+     "url": "https://www.qdnhp.gov.cn/zfbm/jyhkjj/zfxxgk/fdzdgknr/xsgl/202112/t20211229_72154191.html",
+     "site": "sogou",
+     "snippet": "《神奇的费曼先生》截图 其实这个父亲用的,就是 费曼学习法 :让孩子用“教学”的方式,获得成就感,从而更加主动地去学习。 费曼学习法的关键技巧只有两步:第一步是学习,第二步... 黄平县人民政府 https://www.qdnhp.gov.cn 2021-12-29 推荐您搜索 这段探索已经结束，然而总有新的开始 尝试"
+    }
+   ],
+   "note": "解析出 7 条",
+   "elapsed_s": 1.09
+  },
+  "bing_cn": {
+   "status": 200,
+   "anti_bot": false,
+   "items": [],
+   "note": "解析出 0 条",
+   "elapsed_s": 0.26
+  },
+  "so360": {
+   "status": 200,
+   "anti_bot": false,
+   "items": [],
+   "note": "解析出 0 条",
+   "elapsed_s": 0.55
+  },
+  "duckduckgo_html": {
+   "status": null,
+   "anti_bot": false,
+   "items": [],
+   "note": "EXC ConnectTimeout: timed out",
+   "elapsed_s": 15.02
+  },
+  "zhihu_search_v3": {
+   "status": null,
+   "anti_bot": false,
+   "items": [],
+   "note": "EXC UnicodeEncodeError: 'ascii' codec can't encode characters in position 31-35: ordinal not in range(128)",
+   "elapsed_s": 0.0
+  }
+ }
+}

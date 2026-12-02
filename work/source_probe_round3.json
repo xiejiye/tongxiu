@@ -1,0 +1,64 @@
+{
+ "bing_cn": {
+  "status": 200,
+  "items_n": 10,
+  "items": [
+   {
+    "title": "费曼学习法 （ 学习 理论）_百度百科",
+    "url": "https://baike.baidu.com/item/%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95/50895393",
+    "site": "https://baike.baidu.com › item › 费曼学习法",
+    "snippet": "理查德&#183;费曼（Richard Feynman）能够理解二者间的差别。 他创造了一种学习方法。 费曼学习法可以简化为四个单词：Concept（概 … 阅读更多"
+   },
+   {
+    "title": "费曼学习法 ——世界公认的高效 学习法 - 知乎",
+    "url": "https://zhuanlan.zhihu.com/p/1922682263851766851",
+    "site": "https://zhuanlan.zhihu.com",
+    "snippet": "2025年6月29日&ensp;&#0183;&ensp;image ‍ 一、什么是费曼学习法？ 1. 定义 费曼学法的全称为费曼学习法，它是一种以理论物理学家理查德&#183;费曼的名字 … 阅读更多"
+   },
+   {
+    "title": "世上最强 学习方法 —— 费曼学习法 （深度 学习 ） - 知乎",
+    "url": "https://zhuanlan.zhihu.com/p/152547764",
+    "site": "https://zhuanlan.zhihu.com",
+    "snippet": "2020年7月1日&ensp;&#0183;&ensp;今天本狗将会为大家介绍史上最强终极学习法——费曼学习法。 费曼学习法是我大学时经常使用的学习方法，适合较 … 阅读更多"
+   },
+   {
+    "title": "三大经典 学习法 ：苏格拉底、西蒙、 费曼法 （系统拆解+实操 ...",
+    "url": "https://blog.csdn.net/weixin_38805083/article/details/157249691",
+    "site": "https://blog.csdn.net › article › details › ...",
+    "snippet": "2026年1月22日&ensp;&#0183;&ensp;本文深入拆解苏格拉底、西蒙、费曼三大经典学习法，涵盖核心逻辑、实操步骤与避坑指南，并提供融合使用策略与 … 阅读更多"
+   },
+   {
+    "title": "费曼学习法费曼学习法 完全指南：以教代学的终极 学习方法 ...",
+    "url": "https://juejin.cn/post/7679982232883773491",
+    "site": "https://juejin.cn › post",
+    "snippet": "2026年8月31日&ensp;&#0183;&ensp;什么是费曼学习法？ 费曼学习法（Feynman Technique）是以诺贝尔物理学奖得主 理查德&#183;费曼 （Richard … 阅读更多"
+   },
+   {
+    "title": "费曼学习法 （ 费曼学习法 ）_百度百科",
+    "url": "https://baike.baidu.com/item/%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95/66806667",
+    "site": "https://baike.baidu.com › item › 费曼学习法",
+    "snippet": "百度百科是一部内容开放、自由的网络百科全书，旨在创造一个涵盖所有领域知识，服务所有互联网用户的中文知识性百科全书。 在 … 阅读更多"
+   }
+  ]
+ },
+ "sogou": {
+  "status": 200,
+  "items_n": 0,
+  "zhihu_items_n": 0,
+  "items": []
+ },
+ "sogou_zhihu_kw": {
+  "status": 200,
+  "items_n": 0,
+  "zhihu_items_n": 0,
+  "items": []
+ },
+ "zhihu_v3_plain": {
+  "status": 400,
+  "body": "{\"HitLabels\":null}\n"
+ },
+ "zhihu_v3_full": {
+  "status": 400,
+  "body": "{\"HitLabels\":null}\n"
+ }
+}

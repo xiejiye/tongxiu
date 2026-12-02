@@ -1,0 +1,42 @@
+{
+ "zhihu_search_v3": {
+  "status": 400,
+  "body": "{\"HitLabels\":null}\n"
+ },
+ "bing_cn": {
+  "status": 200,
+  "len": 105704,
+  "final_url": "https://cn.bing.com/search?q=%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95&count=10&mkt=zh-CN",
+  "b_algo_count": 10,
+  "h2_samples": [
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://baike.baidu.com/item/%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95/50895393\" h=\"ID=SERP,5127.2\"><strong>费曼学习法</strong>（<strong>学习</strong>理论）_百度百科<",
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://zhuanlan.zhihu.com/p/1922682263851766851\" h=\"ID=SERP,5143.2\"><strong>费曼学习法</strong>——世界公认的高效<strong>学习法</strong> - 知乎</a></h2>",
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://zhuanlan.zhihu.com/p/152547764\" h=\"ID=SERP,5158.2\">世上最强<strong>学习方法</strong>——<strong>费曼学习法</strong>（深度<strong>学习</strong>） - 知乎</a></h2>",
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://blog.csdn.net/weixin_38805083/article/details/157249691\" h=\"ID=SERP,5175.2\">三大经典<strong>学习法</strong>：苏格拉底、西蒙、<strong>费曼法</strong>（系统拆解+实操 ...</a></",
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://juejin.cn/post/7679982232883773491\" h=\"ID=SERP,5192.2\"><strong>费曼学习法费曼学习法</strong>完全指南：以教代学的终极<strong>学习方法</strong> ...</a></h2>",
+   "<h2><a target=\"_blank\" target=\"_blank\" href=\"https://baike.baidu.com/item/%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95/66806667\" h=\"ID=SERP,5208.2\"><strong>费曼学习法</strong>（<strong>费曼学习法</strong>）_百度百科"
+  ],
+  "title_tag": "费曼学习法 - 搜索"
+ },
+ "so360": {
+  "status": 200,
+  "len": 834352,
+  "final_url": "https://www.so.com/s?q=%E8%B4%B9%E6%9B%BC%E5%AD%A6%E4%B9%A0%E6%B3%95",
+  "h3_samples": [
+   "<h3>针对您对“费曼学习法”的搜索，为您解析这一高效学习工具的核心要点：</h3>",
+   "<h3 class=\"title\">其他人还搜了</h3>",
+   "<h3>相关搜索<span class=\"so_feedback\"><a href=\"javascript:;\" class=\"so_feedback_link\" data-class=\"rs-table\" target=\"_blank\"> · <span class=\"so_feedback_txt\">反馈</span></a></span></h3>"
+  ],
+  "title_tag": "费曼学习法_360搜索"
+ },
+ "sogou_insite_zhihu": {
+  "status": 200,
+  "len": 3902,
+  "zhihu_links": 0,
+  "links_sample": []
+ },
+ "sogou_with_zhihu_kw": {
+  "status": 200,
+  "zhihu_mentions": 0
+ }
+}

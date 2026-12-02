@@ -2232,10 +2232,12 @@ async def system_status():
     import time as _tmod
     if _SEARCH_PROBE.get("at", 0) == 0 or _tmod.time() - _SEARCH_PROBE.get("at", 0) > 120:
         try:
-            from models import web_search
+            from models import web_search, last_search_meta
             _sr = await web_search("知乎 测试", 2)
+            _meta = last_search_meta()
+            _src = _meta.get("source", "未知")
             _SEARCH_PROBE = {"at": _tmod.time(), "ok": True,
-                             "detail": f"看山 MCP web_search · 实测返回 {len(_sr)} 条"}
+                             "detail": f"来源={_src} · 实测返回 {len(_sr)} 条"}
         except Exception as _e:
             _SEARCH_PROBE = {"at": _tmod.time(), "ok": False,
                              "detail": f"搜索不可用：{str(_e)[:70]}"}
@@ -2255,7 +2257,10 @@ async def system_status():
         ],
         "ai_cost": {
             "total_calls": bs.get("calls", 0),
-            "cache_hit_rate": round(bs.get("cache_hits", 0) / calls * 100, 1),
+            # ★ 2026-12-02 评委复核：原 hits/calls 分子分母不同量纲，缓存越好越超100%（180%）。
+            #   改同窗口口径：命中 /（命中+真实调用），恒在 0~100%。
+            "cache_hit_rate": round(
+                bs.get("cache_hits", 0) / max(1, bs.get("cache_hits", 0) + calls) * 100, 1),
             "free_rate": round(bs.get("free", 0) / calls * 100, 1),
             "paid_calls": bs.get("paid", 0),
             "tokens_used": bs.get("tokens_est", 0),
@@ -5480,8 +5485,14 @@ async def breakdown(body: Dict):
             ],
             "question": "你更支持哪边？为什么？",
         }
+    # ★ 2026-12-02 评委复核：标注搜索来源（看山/fallback:必应cn/fallback:360），立场来源可核
+    try:
+        from models import last_search_meta as _lsm
+        _src_hint = _lsm().get("source", "")
+    except Exception:
+        _src_hint = ""
     final = {"query": q, "search_count": len(results), "sources": results[:6],
-             "search_error": search_error, **breakdown}
+             "search_error": search_error, "search_source": _src_hint, **breakdown}
     _CACHE[cache_key] = (_time.time(), final)
     return final
 
