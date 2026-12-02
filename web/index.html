@@ -3003,7 +3003,7 @@ const P_STYLE = {
 };
 
 // ============ 状态 ============
-const API = (location.origin.includes('127.0.0.1:8000')||location.origin.includes('localhost:8000')) ? '' : 'http://127.0.0.1:8000';
+const API = '';  // 始终同源相对路径：本地 127.0.0.1 与公网隧道(反向代理)都指向部署它的这台服务器。旧版把公网误指向评委本机 127.0.0.1，导致远程全功能失效（P0）。
 let persona = '先生';
 // ★ zhihu_native Sprint2：新访客默认知乎皮肤（一眼像知乎生态）；
 //   老用户存档皮肤由 loadState 恢复，八套既有皮肤随时可切回。
