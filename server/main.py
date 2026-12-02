@@ -2210,6 +2210,10 @@ async def export_knowledge(fmt: str = "md"):
     return PlainTextResponse(chr(10).join(lines), media_type="text/markdown; charset=utf-8")
 
 
+# ★ 2026-12-02 评委复核：全网搜索状态不再硬编码 ok:True，改为实测（120s 缓存）。
+_SEARCH_PROBE = {"at": 0, "ok": False, "detail": "尚未探测"}
+
+
 @app.get("/api/system/status")
 async def system_status():
     """系统能力与依赖实况（给评委看的透明度面板）
@@ -2223,10 +2227,23 @@ async def system_status():
 
     free_ok = not bs.get("free_circuit_open", False)
     calls = max(1, bs.get("calls", 1))
+    # ★ 2026-12-02 评委复核：实测搜索是否可用（120s 缓存），不再硬编码 ok:True
+    global _SEARCH_PROBE
+    import time as _tmod
+    if _SEARCH_PROBE.get("at", 0) == 0 or _tmod.time() - _SEARCH_PROBE.get("at", 0) > 120:
+        try:
+            from models import web_search
+            _sr = await web_search("知乎 测试", 2)
+            _SEARCH_PROBE = {"at": _tmod.time(), "ok": True,
+                             "detail": f"看山 MCP web_search · 实测返回 {len(_sr)} 条"}
+        except Exception as _e:
+            _SEARCH_PROBE = {"at": _tmod.time(), "ok": False,
+                             "detail": f"搜索不可用：{str(_e)[:70]}"}
     return {
         "capabilities": [
             {"name": "知乎热榜", "ok": True, "detail": "api.zhihu.com 实时抓取 + 5分钟缓存"},
-            {"name": "全网搜索", "ok": True, "detail": "看山 MCP web_search"},
+            {"name": "全网搜索", "ok": _SEARCH_PROBE.get("ok", False),
+             "detail": _SEARCH_PROBE.get("detail", "尚未探测")},
             {"name": "AI 推理", "ok": free_ok,
              "detail": f"免费层 {bs.get('free',0)} 次 · 看山 {bs.get('kanshan',0)} 次 · 付费 {bs.get('paid',0)} 次"},
             {"name": "知乎 OAuth", "ok": oauth_ready,
@@ -5402,10 +5419,14 @@ async def breakdown(body: Dict):
     cache_key = "bd:" + title
     if cache_key in _CACHE and _time.time() - _CACHE[cache_key][0] < 600:
         return _CACHE[cache_key][1]
+    # ★ 2026-12-02 评委复核：搜索失败不许静默吞成空列表（旧版打绿勾骗评委），
+    #   把失败原因记到 search_error，随结果一起返回，前端/立场来源如实展示。
+    search_error = ""
     try:
         results = await web_search(f"知乎 {title} 观点 争议", 8)
-    except Exception:
+    except Exception as _se:
         results = []
+        search_error = str(_se)[:120]
     from models import fetch_page_text
     snippets = chr(10).join(f"- [{r['site']}] {r['title']}: {r['snippet']}" for r in results[:6])
     # 拉前 2 条结果全文（增强立场依据）
@@ -5459,7 +5480,8 @@ async def breakdown(body: Dict):
             ],
             "question": "你更支持哪边？为什么？",
         }
-    final = {"query": q, "search_count": len(results), "sources": results[:6], **breakdown}
+    final = {"query": q, "search_count": len(results), "sources": results[:6],
+             "search_error": search_error, **breakdown}
     _CACHE[cache_key] = (_time.time(), final)
     return final
 

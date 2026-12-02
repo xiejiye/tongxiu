@@ -49,17 +49,26 @@ def _kanshan_token() -> str:
         exp = payload.get("exp", 0)
         if time.time() > exp - 300:  # 提前 5 分钟刷新
             rt = d.get("refresh_token", "")
-            if rt:
-                r = httpx.post("https://xiaohuanxiong.com/api/web/auth/v1/refresh",
-                               json={"refresh_token": rt}, timeout=30)
-                if r.status_code == 200:
-                    nd = r.json().get("data", {})
-                    if nd.get("access_token"):
-                        d["access_token"] = nd["access_token"]
-                        if nd.get("refresh_token"):
-                            d["refresh_token"] = nd["refresh_token"]
-                        p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-                        tok = nd["access_token"]
+            if not rt:
+                # ★ 2026-12-02 评委复核：过期且无 refresh_token，必须如实报错，不能静默用过期 token
+                raise ModelError("看山 access_token 已过期且无 refresh_token，需重新登录看山工作台")
+            r = httpx.post("https://xiaohuanxiong.com/api/web/auth/v1/refresh",
+                           json={"refresh_token": rt}, timeout=30)
+            if r.status_code == 200:
+                nd = r.json().get("data", {})
+                if nd.get("access_token"):
+                    d["access_token"] = nd["access_token"]
+                    if nd.get("refresh_token"):
+                        d["refresh_token"] = nd["refresh_token"]
+                    p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+                    tok = nd["access_token"]
+            else:
+                # ★ 2026-12-02 评委复核：refresh 401 时旧版静默继续用过期 token → 搜索静默返回空。
+                #   现在如实抛错，让上层（system_status/breakdown）能上报「搜索挂了」而不是打绿勾。
+                raise ModelError(
+                    f"看山 token 过期且刷新失败（HTTP {r.status_code}），需重新登录看山工作台")
+    except ModelError:
+        raise
     except Exception:
         pass
     if not tok:
