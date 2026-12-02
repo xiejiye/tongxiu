@@ -1359,9 +1359,14 @@ async def zhihu_hot():
     items=[]
     for it in r.json().get("data", [])[:12]:
         t = it.get("target", {})
+        _u = t.get("url","https://www.zhihu.com/question/"+str(t.get("id","")))
+        # ★ 2026-12-02 评委复核：热榜接口 url 是 api.zhihu.com/questions/<id>，
+        #   归一化成标准 www.zhihu.com/question/<id>，否则前端渲染/问题型过滤会失效
+        if "api.zhihu.com/questions/" in _u:
+            _u = _u.replace("api.zhihu.com/questions/", "www.zhihu.com/question/")
         items.append({
             "title": t.get("title",""),
-            "url": t.get("url","https://www.zhihu.com/question/"+str(t.get("id",""))),
+            "url": _u,
             "hot": it.get("detail_text",""),
             "metrics": t.get("metrics_area",""),
         })
@@ -4339,10 +4344,12 @@ async def stance_turn(body: Dict = None):
         return {"ok": False, "error": "再多说一句——我要的是你的依据"}
     side = str(body.get("side") or st.get("side") or "").strip()
     if side and side not in _STANCE_SIDES:
-        return {"ok": False, "error": "立场只有三边可选：正 / 反 / 中立"}
+        # ★ 2026-12-02 评委复核：旧文案「正/反/中立」与实际枚举 pro/con/neutral 不符，
+        #   API 调用方照文案传「正」会被拒。改为如实写枚举值。
+        return {"ok": False, "error": "立场三边可选：pro（正）/ con（反）/ neutral（中立）"}
     if not st.get("side"):
         if not side:
-            return {"ok": False, "error": "先选一边：正 / 反 / 中立"}
+            return {"ok": False, "error": "先选一边：pro（正）/ con（反）/ neutral（中立）"}
         st["side"] = side
         st["label"] = next((s.get("label") or "" for s in (st.get("sides") or [])
                             if s.get("key") == side), side)
@@ -5712,7 +5719,8 @@ async def ladder_route(body: Dict):
     """记录一次路线选择。只存计数，不存内容。"""
     choice = ((body or {}).get("choice") or "").strip()
     if choice not in _ROUTE_LABELS:
-        return {"ok": False, "error": "未知路线"}
+        # ★ 2026-12-02 评委复核：旧文案「未知路线」无信息量，列出合法值
+        return {"ok": False, "error": "未知路线，可选：" + " / ".join(_ROUTE_LABELS.keys())}
     vec = SESSION.setdefault("route_vec", {})
     vec[choice] = int(vec.get(choice, 0)) + 1
     SESSION["route_vec"] = vec
