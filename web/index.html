@@ -2731,7 +2731,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
         <div class="brand-mark" id="brandMark">修</div>
         <div>
           <div class="brand-name">认知修炼</div>
-          <div class="brand-sub">认知修炼系统 · 知识发现 × 数字伙伴</div>
+          <div class="brand-sub" id="brandSub">你收藏了 47 篇，读懂了几层？</div>
         </div>
       </div>
       <div class="personas" id="personas">
@@ -4476,7 +4476,7 @@ async function showSystemStatus(){
         onclick="restartDemo()" title="清空本地状态，从头演示一遍">重来一遍</button>
     </div>
     <button class="km-exp-btn" id="warmBtn" style="width:100%;margin-top:8px"
-      title="演示前点一次，把 8 个关键功能的结果预先算好并缓存">
+      title="演示前点一次，把 9 个关键功能的结果预先算好并缓存">
       演示前预热（约 1 分钟，之后全场秒开）
     </button>
     <div id="warmStatus" style="font-size:10.5px;color:var(--faint);
@@ -4496,15 +4496,36 @@ async function showSystemStatus(){
     });
   });
 
-  // 演示前预热：8 个模型调用点全部算好并缓存，之后现场点哪都秒开
+  // 演示前预热：9 个模型调用点全部算好并缓存，之后现场点哪都秒开
+  // ★ 带 2s 轮询进度：不再是一分多钟黑盒——「预热中 3/8：depth_l3 · 已用 14s」
   const wb = document.getElementById('warmBtn');
   if(wb) wb.onclick = async ()=>{
     wb.disabled = true;
     const ws = document.getElementById('warmStatus');
-    ws.textContent = '预热中：8 个关键功能正在预生成，约 1 分钟…';
+    ws.textContent = '预热中 0/9 · 正在启动…（约 1 分钟，之后全程秒开）';
     const t0 = Date.now();
+    // ★ run id 前端先自造再传给后端：POST /api/warmup 要等全部任务跑完才返回，
+    //   只有先造 id、发起 POST 后立刻轮询，才能在预热进行中看到 3/9 的实时进度。
+    const runId = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    let stopPoll = false;
+    const poll = setInterval(async ()=>{
+      if(stopPoll || !runId) return;
+      try{
+        const p = await api('/api/warmup/progress?run=' + encodeURIComponent(runId));
+        if(p && p.ok){
+          const n = (p.done||[]).length, tot = p.total||9;
+          const cur = p.current ? '：' + p.current : '';
+          const el = Math.round(p.elapsed||((Date.now()-t0)/1000));
+          ws.textContent = `预热中 ${n}/${tot}${cur} · 已用 ${el}s`
+            + (p.finished ? '' : '（约 1 分钟，之后全程秒开）');
+          if(p.finished) stopPoll = true;
+        }
+      }catch(e){}
+    }, 2000);
     try{
-      const r = await api('/api/warmup', {method:'POST', body:{topic:'费曼学习法'}});
+      const r = await api('/api/warmup', {method:'POST', body:{topic:'费曼学习法', run:runId}});
+      runId = r.run || '';
+      stopPoll = true; clearInterval(poll);
       const res = r.results || {};
       const okN = Object.values(res).filter(v=>String(v).startsWith('ok')).length;
       ws.textContent = `预热完成 ${okN}/${Object.keys(res).length} 项 · `
@@ -4512,6 +4533,7 @@ async function showSystemStatus(){
         + (okN < Object.keys(res).length ? ` · 未就绪: ${JSON.stringify(res)}` : ' · 现在可以开始演示');
       wb.textContent = '✓ 已预热（再点可重跑）';
     }catch(e){
+      stopPoll = true; clearInterval(poll);
       ws.textContent = '预热失败：' + (e.message||e) + '，可重试';
     }finally{ wb.disabled = false; }
   };
@@ -5081,7 +5103,8 @@ async function openDepth(layer) {
       <div class="depth-layer">第 ${layer} 层</div>
       ${isLocked ? `<div class="depth-insight">${esc(msg)}<br><br>
         <span style="color:var(--faint);font-size:12px">这一层要能读，先得能读懂前面几层——这是能力，不是权限。</span></div>
-      <button class="ladder-go" id="dAlt" style="margin-top:14px">换个方向接着看</button>`
+      <button class="ladder-go" id="dAgain" style="margin-top:14px">再看一次（重置今日试读）</button>
+      <button class="ladder-go" id="dAlt" style="margin-top:8px">换个方向接着看</button>`
         : `<div class="depth-insight">这一层没挖出来。<br><span style="color:var(--faint);font-size:12px">${esc(msg)}</span><br><br>免费模型有时会抽风，再点一次通常就好了。</div>
       <button class="ladder-go" id="dRetry" style="margin-top:14px">重试</button>
       <button class="ladder-go" id="dAlt" style="margin-top:8px">换个方向接着看</button>`}
@@ -5090,6 +5113,19 @@ async function openDepth(layer) {
     if (r) r.onclick = () => openDepth(layer);
     // ★ 门禁也要给出口：实测锁屏页没有任何可点项，用户在最想继续处被卡死。
     //   不给「解锁」，但一定给「换个方向」——路封一条，不能把路全封死。
+    //   ★ 本次补：「再看一次」——只重置当天试读额度（后端不动 xp/cards/learned）。
+    const again = document.getElementById('dAgain');
+    if (again) again.onclick = async () => {
+      again.disabled = true; again.textContent = '正在重置今日试读…';
+      try{
+        await api('/api/ladder/trial-reset', {method:'POST', body:'{}'});
+        again.textContent = '✓ 已重置，重新打开这一层';
+        openDepth(layer);
+      }catch(e){
+        again.disabled = false;
+        again.textContent = '重置没成功，再点一次';
+      }
+    };
     const alt = document.getElementById('dAlt');
     if (alt) alt.onclick = () => openExtensions(1);
   }
@@ -7057,6 +7093,11 @@ async function refreshProfileStrip(allowSeed){
     if(pc && pc.has_favorites){
       count = pc.count || 0;
       _isDemo = (pc.source === 'demo');
+      // ★ 顶栏副标题联动：拿到真实收藏数就回写（静态兜底文案是 47 篇）
+      try{
+        const _bs = document.getElementById('brandSub');
+        if(_bs) _bs.textContent = `你收藏了 ${count} 篇，读懂了几层？`;
+      }catch(e){}
       if(pc.oldest && pc.oldest.days_ago) days = pc.oldest.days_ago;
       const tops = pc.top_topics || [];
       if(tops.length){
@@ -7075,7 +7116,7 @@ async function refreshProfileStrip(allowSeed){
       ${extra?`<div class="ps-sub">${esc(extra)}</div>`:''}
     </div>`;
   box.innerHTML =
-      item(count, '篇', '你的知乎收藏', topic ? '最多的是「'+topic+'」' : '')
+      item(count, '篇', _isDemo ? '你的知乎收藏（演示数据）' : '你的知乎收藏', topic ? '最多的是「'+topic+'」' : '')
     // ★ 2026-11-29 改准：真实收藏（CLI）不给已读状态，说"最久没读"是编的。
     //   改成"收藏最久的那篇"——这是我们确实知道的事实（FavTime）。
     + item(days || '—', days ? '天' : '', '收藏最久', days ? '放了这么久' : '')
@@ -8055,7 +8096,16 @@ async function aqPolish(raw){
   }
   _aqBusy = true;
   const go = document.getElementById('aqGo'); if(go) go.disabled = true;
+  // ★ 阶梯文案：冷调用最长约 30s，一句话挂到底会被当成卡死——按时间递进说明。
   if(st) st.textContent = '正在磨：3 个候选问法 + 描述建议 + 标签，顺手查重相似问题…';
+  const _t0 = Date.now();
+  const _ladder = setInterval(()=>{
+    if(!st) return;
+    const s = Math.round((Date.now()-_t0)/1000);
+    if(s < 8) st.textContent = '正在磨：3 个候选问法 + 描述建议 + 标签，顺手查重相似问题…';
+    else if(s < 20) st.textContent = `候选生成中（${s}s）——搜索查重和生成在并行跑，不用重试`;
+    else st.textContent = `快好了（${s}s）——首次调用要建模型连接，之后就快了`;
+  }, 3000);
   try{
     const r = await api('/api/ask/polish', {method:'POST', body:{idea:idea, backend:backend, persona:_aqPersona || persona}});
     if(!r || !r.ok){
@@ -8070,7 +8120,7 @@ async function aqPolish(raw){
   }catch(e){
     if(st) st.textContent = '没发出去（网络打了个盹）——想法还留着，再点一次';
     if(go) go.disabled = false;
-  }finally{ _aqBusy = false; }
+  }finally{ clearInterval(_ladder); _aqBusy = false; }
 }
 function aqRender(r){
   const box = document.getElementById('aqResult'); if(!box) return;
@@ -9021,6 +9071,18 @@ async function ctHeroSalvage(){
 // 【P0-4 金句卡】纯前端 canvas：背景=当前皮肤渐变，内容=已验证主张 + 人格批注
 //   + 产品名 + 知乎昵称占位 + 日期；一键下载 PNG。不调后端生成。
 let _qcList = [], _qcIdx = 0, _qcBusy = false;
+// ★ 昵称不再用「@你的昵称」占位符：打开金句卡时异步读 favorites-status 的 user，
+//   拿不到（demo/未授权）兜底「知乎读者」——卡面落款永远是一句真话。
+let _qcNick = '';
+async function qcLoadNick(){
+  if(_qcNick) return _qcNick;
+  try{
+    const st = await api('/api/zhihu/favorites-status');
+    const u = st && st.user;
+    _qcNick = (u && (u.name || u.nickname || u.display_name || u.id)) ? String(u.name || u.nickname || u.display_name || u.id).slice(0, 20) : '';
+  }catch(e){ _qcNick = ''; }
+  return _qcNick || '知乎读者';
+}
 async function ctDoQuote(){
   _ctClose();
   if(_qcBusy) return;
@@ -9035,6 +9097,7 @@ async function ctDoQuote(){
       return;
     }
     _qcIdx = 0;
+    try{ await qcLoadNick(); }catch(e){}   // 落款昵称：真实用户名优先
     let ov = document.getElementById('qcOverlay');
     if(!ov){
       ov = el('div','qc-overlay'); ov.id = 'qcOverlay';
@@ -9115,6 +9178,8 @@ function qcDraw(){
   ag.addColorStop(0,p1); ag.addColorStop(1,p2);
   ctx.fillStyle = ag; ctx.fillRect(0,0,W,10);
   const pad = 76;
+  // ★ 高度自适应（两段式）：先按字体量内容结束 y → 把 canvas 高度设为
+  //   max(1200, 内容底+200) → 再按新 H 画落款。消除「内容短、卡中部一大段空白」。
   ctx.textBaseline = 'top'; ctx.textAlign = 'left';
   // 产品名
   ctx.fillStyle = p1; ctx.font = '600 30px Georgia,"Noto Serif SC",serif';
@@ -9140,14 +9205,24 @@ function qcDraw(){
   const nl = qcWrap(ctx, qcNote(p, it), W - pad*2);
   let ny = y + 82;
   nl.slice(0,4).forEach(ln=>{ ctx.fillText(ln, pad, ny); ny += 44; });
-  // 底部：知乎昵称占位 + 日期
+  const contentBottom = ny;
+  // 内容底 + 200 不够原始高度（1200）就保持原值——短内容不再拉出大片空白
+  const needH = Math.max(1200, contentBottom + 200);
+  if(cv.height !== needH){
+    // 改 height 会清空画布并重置状态——重新走一遍背景绘制
+    cv.height = needH;
+    qcDraw();
+    return;
+  }
+  const H2 = cv.height;
+  // 底部：知乎昵称（真实用户名，拿不到兜底「知乎读者」）+ 日期
   const d = new Date();
   const ds = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   ctx.fillStyle = sub; ctx.font = '26px sans-serif';
-  ctx.fillText('知乎 @你的昵称', pad, H - 96);
-  ctx.textAlign = 'right'; ctx.fillText(ds, W - pad, H - 96); ctx.textAlign = 'left';
+  ctx.fillText('知乎 @' + (_qcNick || '知乎读者'), pad, H2 - 96);
+  ctx.textAlign = 'right'; ctx.fillText(ds, W - pad, H2 - 96); ctx.textAlign = 'left';
   ctx.fillStyle = ag; ctx.globalAlpha = 0.6;
-  ctx.fillRect(pad, H - 46, W - pad*2, 3);
+  ctx.fillRect(pad, H2 - 46, W - pad*2, 3);
   ctx.globalAlpha = 1;
 }
 function qcDownload(){

@@ -2701,20 +2701,32 @@ async def ladder_depth(body: Dict):
     _pass_ok = (layer >= 4
                 and not SESSION.get("l4_demo_used")
                 and (_time.time() - _first) < 86400)
+    # ★ 每日重置：layer_trials 带日期键——隔天自动清零，试读额度不永久锁死。
+    #   （评委当天看了一次 L3/L4，第二天回来就永远「需要 Lv」是死路。）
+    _today_key = _time.strftime("%Y-%m-%d")
+    _t_all = SESSION.setdefault("layer_trials_by_day", {})
+    if not isinstance(_t_all, dict):
+        _t_all = {}
+        SESSION["layer_trials_by_day"] = _t_all
+    if SESSION.get("layer_trials_day") != _today_key:
+        SESSION["layer_trials_day"] = _today_key
+        _t_all.clear()
+    _t = _t_all.setdefault("trials", {})
+    if not isinstance(_t, dict):
+        _t = {}
+        _t_all["trials"] = _t
     if layer > _perm["max_layer"] and _pass_ok:
         SESSION["l4_demo_used"] = True
         # 通行证用掉时，把这一层的「试读」也一并消耗掉 ——
         # 否则通行证 + 试读会变成两次，和"只给一次"不符。
-        _t = SESSION.setdefault("layer_trials", {})
         _t[str(layer)] = 1
-        SESSION["layer_trials"] = _t
+        SESSION["layer_trials_by_day"] = _t_all
         _trial = True
         _demo_pass = True
     elif layer > _perm["max_layer"]:
         _demo_pass = False
-        _tries = SESSION.setdefault("layer_trials", {})
         _key = str(layer)
-        if _tries.get(_key, 0) >= 1:
+        if _t.get(_key, 0) >= 1:
             _gate = _ladder2.LEVEL_PERMISSIONS[_perm["max_layer"]][0] if _perm["max_layer"] < len(_ladder2.LEVEL_PERMISSIONS) else 10
             return {
                 "ok": False,
@@ -2724,8 +2736,8 @@ async def ladder_depth(body: Dict):
                 "level": SESSION.get("level", 3),
                 "need": _gate,
             }
-        _tries[_key] = _tries.get(_key, 0) + 1
-        SESSION["layer_trials"] = _tries
+        _t[_key] = _t.get(_key, 0) + 1
+        SESSION["layer_trials_by_day"] = _t_all
         _trial = True
     else:
         _trial = False
@@ -3149,6 +3161,21 @@ async def api_transfer_check(body: Dict):
     return result
 
 
+@app.post("/api/ladder/trial-reset")
+async def ladder_trial_reset():
+    """只重置「当天试读额度」和 L4 演示通行证——别的一律不动。
+
+    为什么需要：评委看完一层试读后想「再看一次」对照，原来只能干瞪眼。
+    红线：xp / cards / learned 等修炼进度是用户资产，这里绝不碰。
+    """
+    SESSION.pop("layer_trials", None)
+    SESSION.pop("layer_trials_by_day", None)
+    SESSION.pop("layer_trials_day", None)
+    SESSION.pop("l4_demo_used", None)
+    return {"ok": True,
+            "note": "已重置今日试读额度与 L4 通行证；等级、经验、卡片、已读记录均未改动。"}
+
+
 @app.post("/api/warmup")
 async def warmup(body: Dict = None):
     """演示前预热：把关键功能的缓存填好，避免现场第一次点击等 30s
@@ -3160,6 +3187,14 @@ async def warmup(body: Dict = None):
     body = body or {}
     topic = (body.get("topic") or "费曼学习法").strip()
     results = {}
+    # ★ 预热进度：run_id → 已完成任务列表。前端每 2s 轮询，展示「3/8：depth_l3」。
+    #   之前预热是一分多钟的黑盒，现场不敢点、点完不知道成没成。
+    #   run_id 优先用前端传来的：POST 要等全部任务跑完才返回，
+    #   前端只有「先自造 id 再轮询」才能在预热**进行中**看到进度。
+    import uuid as _uuid_w
+    run_id = str((body or {}).get("run") or "").strip()[:24] or _uuid_w.uuid4().hex[:8]
+    _WARMUP_PROGRESS[run_id] = {"done": [], "total": 0, "topic": topic,
+                                "started": _time_mod.time()}
 
     # 覆盖演示路径里所有会调模型的步骤。
     # 原来只预热 depth_l2 / extensions，冷启动演示仍要 117s
@@ -3180,11 +3215,17 @@ async def warmup(body: Dict = None):
             [{"role":"user","content":"预热轻档"}], task="ask_light")),
         ("ask_mid", lambda: budget.call(
             [{"role":"user","content":"预热中档"}], task="ask_mid")),
+        # ★ ask/polish 冷调用实测 50s（候选生成 + 相似问题查重串行）。
+        #   预热一遍让模型/连接热起来，现场「磨一个好问题」不再等一分钟。
+        ("ask_polish", lambda: budget.call(
+            [{"role":"user","content": _aq_prompt("费曼学习法到底有没有用")}], task="ask")),
         ("publish", lambda: budget.call(
             [{"role":"user","content":"写一段预热用的知乎回答草稿，100字，第一人称。"}],
             task="publish")),
     ]
+    _WARMUP_PROGRESS[run_id]["total"] = len(tasks)
     for name, fn in tasks:
+        _WARMUP_PROGRESS[run_id]["current"] = name
         try:
             # L3 的 prompt 带 prior，混元推理明显更久（实测 40s 都可能不够）。
             # 预热是演示前的一次性成本，宁可多等也别让它现场失败。
@@ -3195,8 +3236,30 @@ async def warmup(body: Dict = None):
             # 空错误名（如 asyncio.TimeoutError 的 str() 是空串）没法排查，
             # 带上异常类型——预热失败要能一眼看出是超时还是别的。
             results[name] = f"fail: {type(e).__name__} {str(e)[:40]}".strip()
+        _WARMUP_PROGRESS[run_id]["done"].append(name)
+    _WARMUP_PROGRESS[run_id]["finished"] = _time_mod.time()
+    # 进度字典只留最近 20 个 run，防止演示日多人连点撑爆内存
+    while len(_WARMUP_PROGRESS) > 20:
+        _WARMUP_PROGRESS.pop(next(iter(_WARMUP_PROGRESS)), None)
 
-    return {"ok": True, "results": results, "topic": topic}
+    return {"ok": True, "results": results, "topic": topic, "run": run_id}
+
+
+# ★ 预热进度查询：前端每 2s 轮询「预热中 3/8：depth_l3 · 已用 14s」
+_WARMUP_PROGRESS: Dict[str, Dict] = {}
+
+
+@app.get("/api/warmup/progress")
+async def warmup_progress(run: str = ""):
+    """查某个预热 run 的进度；run 不存在时给空态（前端据此停止轮询）"""
+    p = _WARMUP_PROGRESS.get((run or "").strip()) if run else None
+    if not p:
+        return {"ok": False, "error": "no such warmup run"}
+    return {"ok": True, "done": p.get("done") or [],
+            "total": p.get("total") or 0,
+            "current": p.get("current") or "",
+            "elapsed": round(_time_mod.time() - p.get("started", _time_mod.time()), 1),
+            "finished": bool(p.get("finished"))}
 
 
 @app.get("/api/favorites/archaeology")
@@ -4889,14 +4952,37 @@ async def ask_polish(body: Dict):
         p = "先生"
 
     # 相似问题查重：只列真实命中（问题型 URL + 与想法相关），查不到/查不了都诚实说
+    # ★ 2026-12-02 修冷调用 50s：候选生成（budget.call）不依赖搜索结果，
+    #   两路 asyncio.gather 并行——总耗时从「搜索+生成」之和降为二者最大值。
+    #   search_zhihu 本身一字不动（红线：看山搜索链路）。
+    async def _dup_search():
+        try:
+            import zhihu_cli as _zc
+            r = await asyncio.to_thread(_zc.search_zhihu, core, 6)
+            return r or {}
+        except Exception:
+            return {}
+
+    async def _gen_candidates():
+        # 异常在这里吞掉返回 {}：让下面的校验走「降级模板」分支，
+        # 与原来 try/except 包住 budget.call 的语义完全一致（不把 500 抛给前端）。
+        try:
+            import json as _j, re as _re
+            text = await budget.call([{"role": "user", "content": _aq_prompt(idea)}],
+                                     task="ask", requested=(body or {}).get("backend", "auto"),
+                                     max_tokens=700)
+            m = _re.search(r"\{.*\}", text or "", _re.S)
+            return _j.loads(m.group(0)) if m else {}
+        except Exception:
+            return {}
+
+    _sr, _d = await asyncio.gather(_dup_search(), _gen_candidates())
     already = []
     dup_checked = False
     try:
-        import zhihu_cli as _zc
-        r = await asyncio.to_thread(_zc.search_zhihu, core, 6)
-        if r.get("ok"):
+        if _sr.get("ok"):
             dup_checked = True
-            hits = [it for it in (r.get("items") or [])
+            hits = [it for it in (_sr.get("items") or [])
                     if "/question/" in (it.get("url") or "")]
             hits = _dp_relevant(idea, hits)
             already = [{"title": (it.get("title") or "")[:80],
@@ -4915,12 +5001,7 @@ async def ask_polish(body: Dict):
     degraded = False
     candidates, desc, tags = [], "", []
     try:
-        import json as _j, re as _re
-        text = await budget.call([{"role": "user", "content": _aq_prompt(idea)}],
-                                 task="ask", requested=(body or {}).get("backend", "auto"),
-                                 max_tokens=700)
-        m = _re.search(r"\{.*\}", text or "", _re.S)
-        d = _j.loads(m.group(0)) if m else {}
+        d = _d or {}
         cands = [str(x).strip()[:60] for x in (d.get("candidates") or [])
                  if str(x).strip()]
         desc = str(d.get("description") or "").strip()
