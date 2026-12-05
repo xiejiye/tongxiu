@@ -3031,6 +3031,8 @@ const API = (/tencentscf\.com$/.test(location.hostname) && location.protocol !==
   : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)
       ? ''
       : 'https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com');
+// 暴露给埋点等散落的 fetch 使用（它们不在 api() 封装里）
+window.API_BASE = API;
 let persona = '先生';
 // ★ zhihu_native Sprint2：新访客默认知乎皮肤（一眼像知乎生态）；
 //   老用户存档皮肤由 loadState 恢复，八套既有皮肤随时可切回。
@@ -3065,9 +3067,9 @@ function renderLog(){
      </div>`).join('');
 }
 function AI_AVATAR(){
-  if(persona==='恋人') return (loverGender==='girl') ? '/assets/lover_girl.png' : '/assets/lover_boy.png';
+  if(persona==='恋人') return (loverGender==='girl') ? 'assets/lover_girl.png' : 'assets/lover_boy.png';
   // 先生/同伴用 WebP（12-18KB，比 PNG 小 90%）
-  return persona==='先生' ? '/assets/teacher.webp' : '/assets/buddy.webp';
+  return persona==='先生' ? 'assets/teacher.webp' : 'assets/buddy.webp';
 }
 // 皮肤池：8 款全风格，完成验证随机掉落
 // 皮肤池：4 档稀有度，权重越低越难获得（越华丽越稀有）
@@ -3086,10 +3088,10 @@ const SKIN_POOL = [
   {k:'书斋', name:'书斋', desc:'墨蓝学究风', tier:'common'},
   {k:'夜航', name:'夜航', desc:'深海萤火风', tier:'fine'},
   {k:'糖纸', name:'糖纸', desc:'粉紫甜梦风', tier:'fine'},
-  {k:'极光', name:'极光', desc:'青绿极光流彩', tier:'exquisite', bg:'/assets/skins/jiguang.webp'},
-  {k:'机甲', name:'机甲', desc:'赛博霓虹脉冲', tier:'exquisite', bg:'/assets/skins/jijia.webp'},
-  {k:'熔岩', name:'熔岩', desc:'暗红岩浆涌动', tier:'legendary', bg:'/assets/skins/rongyan.webp'},
-  {k:'鎏金', name:'鎏金', desc:'黑金流沙奢华', tier:'legendary', bg:'/assets/skins/liujin.webp'},
+  {k:'极光', name:'极光', desc:'青绿极光流彩', tier:'exquisite', bg:'assets/skins/jiguang.webp'},
+  {k:'机甲', name:'机甲', desc:'赛博霓虹脉冲', tier:'exquisite', bg:'assets/skins/jijia.webp'},
+  {k:'熔岩', name:'熔岩', desc:'暗红岩浆涌动', tier:'legendary', bg:'assets/skins/rongyan.webp'},
+  {k:'鎏金', name:'鎏金', desc:'黑金流沙奢华', tier:'legendary', bg:'assets/skins/liujin.webp'},
 ];
 
 // 加权随机掉落：等级越高，高档皮肤权重越大（体现"修炼越深，机缘越好"）
@@ -4122,7 +4124,7 @@ function kanshanWaiting(on){
     const d = document.createElement('div');
     d.id = 'ksWaiting';
     d.className = 'ks-waiting';
-    d.innerHTML = `<img src="/assets/kanshan/ks_roam.gif" alt="刘看山"><span>看山正在想…</span>`;
+    d.innerHTML = `<img src="assets/kanshan/ks_roam.gif" alt="刘看山"><span>看山正在想…</span>`;
     (document.getElementById('msgs') || document.body).appendChild(d);
     try { document.getElementById('msgs').scrollTop = 1e6; } catch(e){}
   } else {
@@ -4134,12 +4136,12 @@ function foxTip(bubble, text, mood){
   // 刘看山官方素材（知乎黑客松 S3 开放 IP 素材包）
   // 六种动作各有用途：打招呼=引导 / 电脑=共读 / 运球=庆祝 / 晃悠=等待 / 瞌睡=空状态 / 待机=默认
   const KS = {
-    wave:  '/assets/kanshan/ks_wave.gif',
-    study: '/assets/kanshan/ks_study.gif',
-    cheer: '/assets/kanshan/ks_cheer.gif',
-    roam:  '/assets/kanshan/ks_roam.gif',
-    sleep: '/assets/kanshan/ks_sleep.gif',
-    idle:  '/assets/kanshan/ks_idle.gif',
+    wave:  'assets/kanshan/ks_wave.gif',
+    study: 'assets/kanshan/ks_study.gif',
+    cheer: 'assets/kanshan/ks_cheer.gif',
+    roam:  'assets/kanshan/ks_roam.gif',
+    sleep: 'assets/kanshan/ks_sleep.gif',
+    idle:  'assets/kanshan/ks_idle.gif',
   };
   const img = KS[mood] || KS.idle;
   const wrap = el('div','fox-guide');
@@ -6981,8 +6983,8 @@ async function setPersona(p){
     const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？<br><span style="font-size:12px;color:var(--dim)">（选一个，之后随时能切回先生或同伴）</span>',500);
     const g = el('div','gender-pick');
     g.innerHTML = `
-      <button class="gp" data-g="boy"><img src="/assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
-      <button class="gp" data-g="girl"><img src="/assets/lover_girl.png"><div>晴天 <span>· 女主 · 奶油暖光系</span></div></button>`;
+      <button class="gp" data-g="boy"><img src="assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
+      <button class="gp" data-g="girl"><img src="assets/lover_girl.png"><div>晴天 <span>· 女主 · 奶油暖光系</span></div></button>`;
     g.querySelectorAll('.gp').forEach(btn=>{
       btn.onclick=async ()=>{
         loverGender=btn.dataset.g;
@@ -7010,9 +7012,9 @@ async function setPersona(p){
     return;
   }
   const charInfo = {
-    '先生': {img:'/assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
+    '先生': {img:'assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
              intro:'我在这儿。<br><span style="font-size:12.5px;color:var(--dim)">「你先说，我听着。说不通的地方，就是我们要一起找的地方。」</span><br><span style="font-size:11.5px;color:var(--faint)">我会做的，是把你收藏里的东西照回给你看。</span>'},
-    '同伴': {img:'/assets/buddy.webp', name:'阿修', tag:'· 同桌 · 一起啃完这篇',
+    '同伴': {img:'assets/buddy.webp', name:'阿修', tag:'· 同桌 · 一起啃完这篇',
              intro:'嘿，坐这儿！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃，谁也不许先跑。」</span><br><span style="font-size:11.5px;color:var(--faint)">你那堆收藏，咱挑一篇先啃动。</span>'},
   }[p];
   const b2 = await aiSay(charInfo.intro, 550);
@@ -9700,8 +9702,8 @@ function doInterrupt(){
 }
 function showLover(g){
   const info = g==='boy'
-    ? {img:'/assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么——读累了随时靠过来。」'}
-    : {img:'/assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「这篇我提前替你读了一半，待会儿把卡住你的地方讲给你听。」'};
+    ? {img:'assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么——读累了随时靠过来。」'}
+    : {img:'assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「这篇我提前替你读了一半，待会儿把卡住你的地方讲给你听。」'};
   aiSay(info.intro, 600).then(b=>{
     const card = el('div','lover-card');
     card.innerHTML = `<img src="${info.img}"><div class="lover-name">${info.name} <span>${info.tag}</span></div>`;
@@ -10948,7 +10950,8 @@ function nowDueSync(n){
 
 // ★ 埋点：只记动作，不记内容
 window.track = function(name){
-  try{ fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
+  // ★ 2026-12-05：埋点也必须走 API 基址（前端在静态托管、API 在 SCF，跨域时不能用绝对路径）
+  try{ fetch((window.API_BASE || '') + '/api/event',{method:'POST',headers:{'Content-Type':'application/json'},
     body: JSON.stringify({name:name})}); }catch(e){}
 };
 try{ setTimeout(function(){ window.track('first_screen'); }, 1500); }catch(e){}

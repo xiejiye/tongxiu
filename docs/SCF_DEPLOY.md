@@ -207,3 +207,78 @@ python tmp/pack_web.py      # → web-static.zip（内容在根，不含 web/ �
 ### 给评委的链接
 
 **用静态托管域名**，不是 SCF 域名 —— SCF 那个只会让浏览器下载文件。
+
+---
+
+## ✅ 最终上线形态（2026-12-05 19:00 验收通过）
+
+### 给评委的链接
+
+```
+https://unconscious-barnacle-d0a0b6a8693-1551525248.tcloudbaseapp.com/tongxiu-web/
+```
+
+**不要用 SCF 域名**（`*.tencentscf.com`）—— 那个会强制下载。
+SCF 域名只作为 API 后端（页面里的 `window.API_BASE` 自动指向它）。
+
+### 验收实测（Playwright 真实浏览器）
+
+| 指标 | 结果 |
+|---|---|
+| title | 认知修炼系统 · 从收藏，到真的懂 |
+| `window.API_BASE` | `https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com` |
+| `page_errors` | **[]**（零 JS 错误） |
+| `http_4xx` | **[]**（零 404） |
+| API 调用 | `/api/badges`、`/api/persona/context`、`/api/review/due`、`/api/zhihu/favorites-status`、`/api/immersion`、`/api/event`、`/api/insight/queue`、`/api/cards`、`/api/transfer/challenge`、`/api/demo/seed`、`/api/open` —— **全部 200** |
+
+### 静态托管的两个必须注意
+
+**1. 部署路径是子路径**
+
+静态托管按「项目名」自动分配路径：项目名 `tongxiu-web` → 部署路径 `/tongxiu-web`。
+因此 **HTML 里所有资源引用必须是相对路径**，绝对路径（`/assets/...`）会跳到根而 404。
+
+已修复 21 处：`"/assets/` → `"assets/`、`'/assets/` → `'assets/`、`` `/assets/ `` → `` `assets/ ``、`url(/assets/` → `url(assets/`。
+
+**2. 散落的 fetch 也必须走 API 基址**
+
+`window.track()` 里的 `fetch('/api/event')` 用的是绝对路径，跨域时会打到静态托管。
+已改为 `fetch((window.API_BASE || '') + '/api/event')`，并把 `API` 暴露成 `window.API_BASE`。
+
+### 静态站点部署流程（可重复）
+
+```bash
+# 1) 打包（内容在根，不含 web/ 前缀）
+python tmp/pack_web.py          # → web-static.zip
+
+# 2) 控制台：静态网站托管 → 网站部署 → 本地项目上传
+#    项目文件类型必须选「压缩包」（不是文件夹）
+#    选 web-static.zip
+#    项目名称：tongxiu-web（已存在会报「项目名称已存在」，需换名或先在列表里删旧版本）
+#    构建产物目录：./     部署路径：自动为 /<项目名>
+
+# 3) 部署 → 确认部署 → 等 10~20 秒
+```
+
+### 用 ChromeRelayUpload 自动上传（无需手动选文件）
+
+```javascript
+// Alma 内部工具，走 CDP 的 DOM.setFileInputFiles，绕过浏览器混合内容限制
+almaTool('ChromeRelayUpload', {
+  tabId: <控制台 tab>,
+  selector: 'input[type=file]',
+  filePath: 'E:\Alma\2026-11-25\chat-mww7kkzo\web-static.zip'
+})
+```
+
+**为什么之前 fetch 本地文件失败**：https 页面访问 `http://localhost` / `http://127.0.0.1`
+会被混合内容策略**静默挂起**（不是立即拒绝），所以 `DataTransfer` 注入拿不到数据。
+`ChromeRelayUpload` 走的是 CDP，不受此限制。
+
+### CDN 缓存
+
+部署后 CDN 需几分钟刷新。验证时加随机参数或 `Cache-Control: no-cache`：
+
+```bash
+curl -H "Cache-Control: no-cache" "https://<域名>/tongxiu-web/?v=$(date +%s)"
+```
