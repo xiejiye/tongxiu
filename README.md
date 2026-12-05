@@ -1,22 +1,73 @@
 # 认知修炼系统 · Cognitive Cultivation
 
+<img src="docs/assets/cover.png" alt="认知修炼系统" width="100%">
+
 > **你收藏了 47 篇，读懂了几层？**
 
-知乎黑客松 S3 · 湾区共创季 参赛项目
+知乎黑客松 S3 · 湾区共创季 · 赛道「AI × 知识与探索」
 
 ---
 
+## 🔗 直接体验
 
-> **两套评分口径，都公开**
-> · **自动化断言 100/100**（`python work/score_check.py`，按官方权重逐条程序判定）——所有可自动化项达标
-> · **人工自评 96/100**（[`work/score_matrix.md`](work/score_matrix.md)）——扣的 4 分是唯一外部依赖：真 OAuth 凭证 12/05 赛事才下发，当前 mock 全链路可跑但未接真账号
-> 我们选择把两个数字都写出来：功能达标不该冒充「一定拿奖」。
-> **全量回归 696/696 全绿 · 一条命令跑完**：`python work/run_all_tests.py`（53 套）
-> **认知升级实测：L1 与 L4 表述重合度 7-12%**——证明「读得更深」不是话术
-> **沉迷效果实测**：4 层钩子 3/3 · 相邻层重合 8% · 一次深读攒 4 个待解问题
-> **后端健康 9/9**：MiniMax 免费顶住（P50 5.4s），workbuddy 零积分消耗
-> 刘看山官方素材已接入（赛事开放 IP 素材包，6 个动作 GIF · 5.7MB→2.1MB）
+| | |
+|---|---|
+| **线上地址**（点开即用） | **https://unconscious-barnacle-d0a0b6a8693-1551525248.tcloudbaseapp.com/tongxiu-web/** |
+| 代码仓库 | https://github.com/xiejiye/cognitive-cultivation |
+| 产品说明计划书 | [outputs/认知修炼系统-计划书.docx](outputs/认知修炼系统-计划书.docx) |
+| 可吸收架构文档 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 
+> ⚠️ **必须用上面这个静态托管域名**。SCF 函数域名（`*.tencentscf.com`）只作 API 后端——
+> 浏览器直接打开会被网关当成附件下载。原因、对照实验与修法完整记录在
+> [docs/SCF_DEPLOY.md](docs/SCF_DEPLOY.md)。
+
+## 📊 一屏看完（数字都可复现）
+
+| 指标 | 结果 | 怎么验 |
+|---|---|---|
+| 自动化断言 | **100 / 100** | `python work/score_check.py` |
+| 人工自评 | **96 / 100** | [work/score_matrix.md](work/score_matrix.md) |
+| 全量回归 | **696 / 696**（53 套） | `python work/run_all_tests.py` |
+| 线上验收 | 零 JS 错误 · 零 404 · 11 接口全 200 | `python work/final_verify.py` |
+| 认知升级 | L1 ↔ L4 表述重合 **7–12%** | `work/l4_stability.py` |
+| 三人格差异 | 两两字面重合 **21% / 25% / 38%** | `work/persona_drift.py` |
+
+> 两个分数都写出来：自动化测「功能是否达标」，人工矩阵评「能否拿奖」。
+> **功能达标不冒充「一定拿奖」。**
+
+## 🚀 本地跑起来
+
+```bash
+pip install -r requirements.txt
+cd server && uvicorn main:app --port 8000
+# → http://127.0.0.1:8000/
+```
+
+零数据库、零构建。模型可用 `ZHIHU_ACCESS_SECRET`（知乎官方直答），
+未配置时演示数据兜底，界面诚实标注数据来源。
+
+## 📁 目录
+
+```
+server/           FastAPI 后端（main.py 装配 · domain/ 纯函数 · ports/ 能力协议 · adapters/ 数据源）
+web/              单页前端（零构建，index.html 内联全部逻辑）
+docs/             架构文档 · 部署记录 · 对标分析 · 品牌素材（assets/）
+work/             61 套测试 + 验证文档 + 产品截图（showcase/ 30 张）
+outputs/          计划书（md + docx）
+Dockerfile        CloudBase / 任意 Docker 平台
+scf_bootstrap     腾讯云 SCF 启动脚本（监听 9000）
+```
+
+## 📚 深入阅读
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 可吸收架构：换 adapters 不动 domain
+- [docs/SCF_DEPLOY.md](docs/SCF_DEPLOY.md) —— 云端部署全过程与踩坑（含强制下载问题）
+- [outputs/认知修炼系统-计划书.md](outputs/认知修炼系统-计划书.md) —— 计划书正文
+- [work/showcase/](work/showcase/) —— 30 张产品截图
+
+---
+
+# 以下为完整技术叙事
 
 ## 一句话定位
 
