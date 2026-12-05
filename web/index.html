@@ -9437,13 +9437,20 @@ function renderLoginPaths(st){
       +'<p class="lg-desc">正在检查本机 Access Secret 配置…</p>';
   }
   a.innerHTML=ah; body.appendChild(a);
-  // B · 访客登录（OAuth）——凭证到位即插即用
+  // B · 访客登录（OAuth）
+  // ★ 2026-12-05 诚实降级：APP_ID/APP_KEY 已下发，但知乎侧 redirect_uri 白名单
+  //   未生效（授权页返回 Invalid Redirect URI；官方 Skill 下载 404；
+  //   developer.zhihu.com 无 OAuth 应用管理入口，无法自助配置）。
+  //   与其让评委点进去撞墙，不如在入口处说清楚，并给出可用的替代路径。
   const b=el('div','lg-path');
   let bh='<div class="lg-head"><b>B · 访客登录（OAuth）</b>';
   if(oa && oa.configured){
-    bh+='<span class="lg-tag ok">凭证已就绪</span></div>'
+    bh+='<span class="lg-tag wait">凭证已就绪 · 待知乎开通白名单</span></div>'
       +'<p class="lg-desc">用你自己的知乎账号登录，读你自己的收藏。</p>'
-      +'<div class="lg-row"><button class="imp-btn" id="loginOAuth">用知乎账号登录</button></div>';
+      +'<p class="lg-miss">应用 1217 已发布、回调地址已登记，但知乎侧 OAuth 白名单尚未生效，'
+      +'授权页会返回 <code>Invalid Redirect URI</code>。'
+      +'可先用上面的「本人账号」读真实收藏，或用下面的演示会话体验全部功能。</p>'
+      +'<div class="lg-row"><button class="imp-btn ghost" id="loginOAuth">仍要尝试登录</button></div>';
   }else if(oa){
     const miss=(oa.items||[]).filter(x=>!x.set)
       .map(x=>'· '+esc(x.name)+' —— '+esc(x.why)).join('<br>');
@@ -9519,8 +9526,10 @@ async function doOAuthLogin(){
   try{
     const r=await api('/api/zhihu/login');
     if(r && r.mode==='oauth' && r.url){ location.href=r.url; return; }
-    showLoginError({error:(r&&r.reason)||'OAuth 未配置',
-      hint:'等赛事发放 App ID/Key；配置后重启服务，此按钮即可用。'});
+    showLoginError({error:(r&&r.reason)||'OAuth 暂不可用',
+      hint:'APP_ID/APP_KEY 已配置。若授权页报 Invalid Redirect URI，'
+         +'说明知乎侧 OAuth 白名单未生效（应用 1217 已发布、回调地址已登记，'
+         +'但需赛事方在知乎侧开通）。请改用「本人账号」读真实收藏，或演示会话。'});
     if(st){ st.className='imp-st err'; st.textContent='无法发起授权'; }
   }catch(e){
     showLoginError({error:'取授权页失败：'+(e.message||e), hint:'确认服务在运行后重试'});
@@ -9576,7 +9585,7 @@ async function refreshDataSourceBadge(){
     if(t) t.textContent='登录知乎';
     el_.title='当前用演示收藏夹体验（未接入你的账号）。点击打开登录弹窗：'
              +'本人账号 Access Secret 今天就能用；访客 OAuth '
-             +(oauth?'凭证已就绪。':'等赛事发凭证，到位即插即用。');
+             +(oauth?'凭证已就绪（知乎侧白名单待开通）。':'等赛事发凭证，到位即插即用。');
   }
   // ★ zhihu_native_plan §2.2：点击 → 登录/数据来源弹窗（三路 A/B/C）。
   //   取代旧行为「aiSay 讲能力 + 掉进导入面板」——评委想登录时给的是真登录入口。
