@@ -3019,7 +3019,18 @@ const P_STYLE = {
 };
 
 // ============ 状态 ============
-const API = '';  // 始终同源相对路径：本地 127.0.0.1 与公网隧道(反向代理)都指向部署它的这台服务器。旧版把公网误指向评委本机 127.0.0.1，导致远程全功能失效（P0）。
+// 同源相对路径：本地 127.0.0.1 与公网隧道(反向代理)都指向部署它的这台服务器。
+// 旧版把公网误指向评委本机 127.0.0.1，导致远程全功能失效（P0）。
+// ★ 2026-12-05：SCF 函数 URL 的默认域名由网关强加 `Content-Disposition: attachment`，
+//   浏览器只会把页面当附件下载（实测代码层设 inline 也压不住，官方文档：
+//   默认域不支持自定义响应头）。所以前端改放 CloudBase 静态托管，
+//   API 留在 SCF —— 两者不同域，靠服务端 CORS(allow_origins=["*"]) 打通。
+//   规则：在 SCF 域名下走同源；静态托管域名 / file:// 一律指向 SCF。
+const API = (/tencentscf\.com$/.test(location.hostname) && location.protocol !== 'file:')
+  ? ''
+  : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)
+      ? ''
+      : 'https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com');
 let persona = '先生';
 // ★ zhihu_native Sprint2：新访客默认知乎皮肤（一眼像知乎生态）；
 //   老用户存档皮肤由 loadState 恢复，八套既有皮肤随时可切回。
@@ -10005,7 +10016,12 @@ async function startFavFlow(meta){
   if(!favs.length){
     // 区分「网络断了」和「收藏夹真的是空的」——别误导用户
     const isNetwork = /->|abort|Failed|NetworkError|fetch/i.test(loadErr || '');
-    const bx = await aiSay(isNetwork
+    // ★ 2026-12-05：双击下载的 HTML（file://）时所有接口必然失败。
+    //   原来统一报「连不上服务器」，看起来像服务挂了；这里如实说明原因并给出线上地址。
+    const isFileMode = location.protocol === 'file:';
+    const bx = await aiSay(isFileMode
+      ? '⚠️ <b>你打开的是本地 HTML 文件</b>，不是线上地址，所以接口全都调不通。<br>请用浏览器打开：<br><b>https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com</b>'
+      : isNetwork
       ? '⚠️ <b>连不上服务器</b>。<br>检查一下网络，或者稍等几秒——你的修炼进度不会丢，都存在服务器上。'
       : '收藏夹是空的。先去知乎收藏几篇，回来我再带你读。', 700);
     const bar = el('div','opts');

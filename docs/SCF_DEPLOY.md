@@ -111,3 +111,99 @@ https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com/api/zhihu/oauth-callba
 python build_zip.py      # 重新打包
 # 控制台 → 函数管理 → 函数代码 → 上传 → 选 cog-scf.zip → 保存
 ```
+
+---
+
+## ⚠️ 关键坑：SCF 函数 URL 强制 `Content-Disposition: attachment`
+
+**2026-12-05 线上实测（用户反馈「就一个静态网页，什么都做不了」）**
+
+### 现象
+
+打开 `https://<函数默认域名>/` 时，浏览器**不渲染页面，而是下载一个 .html 文件**。
+用户双击下载的文件 → 变成 `file://` 本地文件 → 所有 API 请求必然失败
+→ 页面显示「连不上服务器」或「就一个静态网页」。
+
+Playwright 直接报：`Page.goto: Download is starting`。
+
+### 根因
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Disposition: attachment      ← SCF 网关（openresty）强加
+Server: openresty
+```
+
+**对照实验**：
+
+| 环境 | Content-Disposition |
+|---|---|
+| 本地 `StaticFiles` | **无**（只有 content-type / accept-ranges） |
+| SCF 线上 | **attachment** |
+
+### 修复尝试（失败）
+
+在 `server/main.py` 给 HTML 入口显式设 `Content-Disposition: inline`：
+
+```python
+@app.get("/")
+async def _serve_index():
+    return FileResponse("web/index.html",
+                        media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": "inline"})
+```
+
+本地验证通过（返回 `inline`），**但上传到 SCF 后仍是 `attachment`** ——
+网关会覆盖这个头。官方文档也写明：
+
+> 默认域不支持自定义响应头，需自定义域名。
+
+### 最终方案：前端迁静态托管，SCF 只当 API
+
+| 角色 | 承载 | 域名 |
+|---|---|---|
+| 前端（HTML/JS/CSS/图片） | **CloudBase 静态网站托管** | `unconscious-barnacle-d0a0b6a8693-1551525248.tcloudbaseapp.com` |
+| API（Python FastAPI） | SCF 函数 URL | `1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com` |
+
+**验证过的关键点**：
+
+1. 静态托管响应头**没有** attachment：
+   ```
+   content-type: text/html
+   vary: Origin
+   ```
+2. 跨域预检通过（FastAPI `CORSMiddleware(allow_origins=["*"])`）：
+   ```
+   Access-Control-Allow-Origin: https://unconscious-barnacle-...tcloudbaseapp.com
+   Access-Control-Allow-Headers: content-type,x-client-id
+   Access-Control-Allow-Methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY
+   Access-Control-Allow-Credentials: true
+   ```
+
+**前端 API 指向规则**（`web/index.html`）：
+
+```javascript
+const API = (/tencentscf\.com$/.test(location.hostname) && location.protocol !== 'file:')
+  ? ''
+  : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)
+      ? ''
+      : 'https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com');
+```
+
+- SCF 域名 → 同源
+- 本地 127.0.0.1 / localhost → 同源
+- 静态托管域名 / file:// → 指向 SCF
+
+### 静态站点打包
+
+```bash
+python tmp/pack_web.py      # → web-static.zip（内容在根，不含 web/ 前缀）
+```
+
+上传：CloudBase 控制台 → 静态网站托管 → 网站部署 → 本地项目上传 → 上传代码包。
+默认索引文档已配 `index.html`。
+
+### 给评委的链接
+
+**用静态托管域名**，不是 SCF 域名 —— SCF 那个只会让浏览器下载文件。

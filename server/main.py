@@ -6470,9 +6470,30 @@ async def budget_paid(body: Dict):
 
 # 静态前端（若存在 web/）
 import os
-if os.path.isdir(os.path.join(os.path.dirname(__file__), "..", "web")):
-    app.mount("/", StaticFiles(directory=os.path.join(
-        os.path.dirname(__file__), "..", "web"), html=True), name="web")
+_WEB_DIR = os.path.join(os.path.dirname(__file__), "..", "web")
+if os.path.isdir(_WEB_DIR):
+    # ★ 2026-12-05（SCF 线上实测）：函数 URL 网关会给响应强加
+    #   `Content-Disposition: attachment`，浏览器于是把首页当「附件」下载，
+    #   用户右键/双击打开就变成 file:// 本地文件，所有接口必然失败
+    #   （表现为「就一个静态网页，什么都做不了」）。
+    #   这里对 HTML 入口显式声明 inline；API 的 Content-Type 能被网关保留，
+    #   说明函数自设的响应头是会被尊重的。
+    from fastapi.responses import FileResponse as _File
+
+    def _index_response() -> "_File":
+        return _File(os.path.join(_WEB_DIR, "index.html"),
+                     media_type="text/html; charset=utf-8",
+                     headers={"Content-Disposition": "inline"})
+
+    @app.get("/", include_in_schema=False)
+    async def _serve_index():
+        return _index_response()
+
+    @app.get("/index.html", include_in_schema=False)
+    async def _serve_index_html():
+        return _index_response()
+
+    app.mount("/", StaticFiles(directory=_WEB_DIR, html=True), name="web")
 
 
 if __name__ == "__main__":
