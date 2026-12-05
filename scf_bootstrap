@@ -1,0 +1,17 @@
+#!/bin/bash
+# 腾讯云 SCF · Web 函数启动脚本
+# 2026-12-05：SCF 只认 9000 端口，且 /var/user 只读，数据必须落 /tmp。
+set -e
+
+export PYTHONPATH=/var/user:/var/user/vendor
+export COG_DATA_DIR=/tmp/cog_data
+export PYTHONUNBUFFERED=1
+
+# --proxy-headers + --forwarded-allow-ips='*'：让 FastAPI 认得网关转发的
+# X-Forwarded-Proto=https，否则生成绝对 URL 时会退化成 http。
+exec python3 -m uvicorn server.main:app \
+  --host 0.0.0.0 \
+  --port 9000 \
+  --proxy-headers \
+  --forwarded-allow-ips='*' \
+  --log-level warning

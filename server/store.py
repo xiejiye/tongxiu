@@ -23,7 +23,10 @@ import threading
 import time
 from typing import Dict, List, Optional
 
-_DB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+# ★ 2026-12-05 SCF 部署：代码目录 /var/user 只读，只有 /tmp 可写。
+#   用 COG_DATA_DIR 环境变量指到 /tmp/cog_data；本地不设则沿用 server/data。
+_DB_DIR = os.environ.get("COG_DATA_DIR") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data")
 _DB_PATH = os.path.join(_DB_DIR, "tongxiu.db")
 
 _lock = threading.Lock()

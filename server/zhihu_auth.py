@@ -29,6 +29,14 @@ try:
 except Exception:
     pass
 
+# ★ 2026-12-05 SCF / 云托管部署：经过网关反代后 request.base_url 会退化成
+#   http://0.0.0.0:9000，知乎会判定 redirect_uri 不匹配。
+#   若没显式配 ZHIHU_OAUTH_REDIRECT_URI，但提供了对外域名 PUBLIC_BASE_URL，
+#   就用它拼出回调地址（SCF 默认域名是 https，正好满足知乎要求）。
+_PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+if not ZHIHU_OAUTH_REDIRECT_URI and _PUBLIC_BASE_URL:
+    ZHIHU_OAUTH_REDIRECT_URI = _PUBLIC_BASE_URL + "/api/zhihu/oauth-callback"
+
 # 默认指向知乎开放平台；可用环境变量覆盖。
 # 为什么要可覆盖：① 私有化部署 ② 用本地模拟服务端到端验证 OAuth 链路
 #（真凭证到位前，能证明代码路径是对的，而不是"等凭证再说"）

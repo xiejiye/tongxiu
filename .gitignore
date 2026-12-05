@@ -18,3 +18,5 @@ asar-extract/
 
 server/secret_local.py
 dist/
+vendor/
+cog-scf.zip
