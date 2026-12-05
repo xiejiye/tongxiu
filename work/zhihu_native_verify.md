@@ -73,7 +73,7 @@
 - scratch 清理：`tmp/_zn_peb.py` / `tmp/_zn_restart.sh` / `tmp/_zn_regress.sh` / `tmp/index_mine.html`（A/B 备份）已删；
   `tmp/_znenv.sh`（含密钥）重启规程内用后即删 ✅；8010 临时服务已终止 ✅；主服务 health 200 ✅。
 - 密钥红线：新路由响应字段白名单断言通过（只报配了没配）；前端/仓库零密钥；PEB 只打印变量名。
-- git 提交推送：**5ed4045**（feat(zhihu_native Sprint1): 登录入口三路弹窗 + login/status 薄路由 + 49/49 新件 + 十一套全绿），已推送 xiejiye/tongxiu main ✅。
+- git 提交推送：**5ed4045**（feat(zhihu_native Sprint1): 登录入口三路弹窗 + login/status 薄路由 + 49/49 新件 + 十一套全绿），已推送 xiejiye/cognitive-cultivation main ✅。
 
 ---
 
@@ -198,7 +198,7 @@ Playwright node driver 启动即 `Connection closed while reading from the drive
   `zhihu_mobile_390.png` / `zhihu_paper_switchback.png` 保留（tmp/ 已 gitignore）。
 - 后端零改动，主服务无需重启，health 200 ✅。
 - 红线：登录入口/三态保护/护栏/回写判据/玩法机制/auto_sync 零改动；前端/仓库零密钥。
-- git 提交推送：**578ba60**（feat(zhihu_native Sprint2): UI 知乎化——新增知乎皮肤并设默认 + 六区域迁移 + zhihu_native_ui_test 41/41 + 视觉审计 34/34 + 十四套全绿），已推送 xiejiye/tongxiu main ✅。
+- git 提交推送：**578ba60**（feat(zhihu_native Sprint2): UI 知乎化——新增知乎皮肤并设默认 + 六区域迁移 + zhihu_native_ui_test 41/41 + 视觉审计 34/34 + 十四套全绿），已推送 xiejiye/cognitive-cultivation main ✅。
 
 ---
 
@@ -269,7 +269,7 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 ### 3.6 清理与提交
 - scratch 清理：`tmp/_arch1_check.py` 转正为 `work/arch1_ports_test.py`（项目惯例：每 Sprint 留一套可复跑验证件）；`tmp/_arch1_out/` 回归日志已删（tmp/ 已 gitignore）。
 - 现有模块零改动 → 主服务未重启，health 200 ✅；前端/仓库零密钥（ports/adapters 不含任何密钥值，`auth_status` 只报 set 与否）。
-- git 提交推送：**bb33467**（feat(arch Sprint1): 可吸收架构地基——ports.py 五能力 Port 契约 + PortRegistry 登记 31 个既有函数 + adapters 三态薄封装 + ARCHITECTURE.md 九节；现有模块零改动；arch1_ports_test 14/14 + 十三套件 461/461 + 已交付两套 90/90 全绿），已推送 xiejiye/tongxiu main ✅。
+- git 提交推送：**bb33467**（feat(arch Sprint1): 可吸收架构地基——ports.py 五能力 Port 契约 + PortRegistry 登记 31 个既有函数 + adapters 三态薄封装 + ARCHITECTURE.md 九节；现有模块零改动；arch1_ports_test 14/14 + 十三套件 461/461 + 已交付两套 90/90 全绿），已推送 xiejiye/cognitive-cultivation main ✅。
 
 ## 四、大事③ 可吸收架构 · Sprint-2（领域层抽取 · 纯搬家零行为变化）
 
@@ -358,7 +358,7 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 
 ### 4.9 清理与提交
 - scratch 清理：`tmp/_arch2_move.py` / `_arch2_peb.py` / `_arch2_restart.sh` / `_arch2_probe.py` / `arch2_probe_before|after.json` 验毕即删；PEB 临时 env 文件三次均用后即删；密钥未入库未打印（只打印变量名）。
-- git 提交推送：三域提交 b06cfd5 / 41a2497 / 73aff8f + 校准提交 aacaaac + 文档提交 91e9ae4（与收尾轮同件，见 §五），已推送 xiejiye/tongxiu main。
+- git 提交推送：三域提交 b06cfd5 / 41a2497 / 73aff8f + 校准提交 aacaaac + 文档提交 91e9ae4（与收尾轮同件，见 §五），已推送 xiejiye/cognitive-cultivation main。
 
 ## 五、收尾轮：末屏 CTA 真按钮化 + 洞察判据加固（full11 遗留两项 → 696/696 全绿）
 
@@ -409,4 +409,4 @@ python -c "import sys; sys.path.insert(0,'server'); import ports, adapters.data_
 ### 5.4 清理与提交
 - scratch 清理：`tmp/lastmile_ab.py`（A/B 脚本，跑完即删）、`tmp/_kill_regress.ps1` / `_list_py.ps1`（进程管理临时件）验毕即删；insight_probe*.py/log 为本轮判据演进的探针实证，随 tmp/ gitignore 留存本地。
 - 语法层：`ast.parse` last_mile_test.py / insight_quality_test.py 全过；前端改动经浏览器套件真跑 + 无 JS 报错背书。
-- git 提交推送：**91e9ae4**（fix+test(收尾): 末屏CTA真按钮化+洞察判据加固——产品 web/index.html + 判据 last_mile/insight_quality + verify §4.7/§五 + ARCHITECTURE Sprint-2 现状 + 全量/套件结果件），已推送 xiejiye/tongxiu main ✅。
+- git 提交推送：**91e9ae4**（fix+test(收尾): 末屏CTA真按钮化+洞察判据加固——产品 web/index.html + 判据 last_mile/insight_quality + verify §4.7/§五 + ARCHITECTURE Sprint-2 现状 + 全量/套件结果件），已推送 xiejiye/cognitive-cultivation main ✅。

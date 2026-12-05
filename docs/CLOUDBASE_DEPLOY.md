@@ -98,6 +98,6 @@ curl https://<你的域名>/api/zhihu/oauth-readiness      # → configured:true
 |---|---|
 | 可运行体验链接 | `https://<你的 CloudBase 域名>/` |
 | 产品说明计划书 | `outputs/认知修炼系统-计划书.docx` |
-| 代码仓库（选交加分） | `https://github.com/xiejiye/tongxiu`（私有，需按赛事要求开放或提供 zip） |
+| 代码仓库（选交加分） | `https://github.com/xiejiye/cognitive-cultivation`（私有，需按赛事要求开放或提供 zip） |
 
 > 注意：提交页面若要求仓库可访问，需把 GitHub 仓库临时设为 public，或在提交框说明「可提供 zip」。

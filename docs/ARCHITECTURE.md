@@ -1,4 +1,4 @@
-# ARCHITECTURE —— 同修·认知修炼系统（可吸收架构）
+# ARCHITECTURE —— 认知修炼系统（可吸收架构）
 
 > 版本：架构 Sprint-2（领域层抽取）交付态 · 2026-12-01
 > 依据：`work/zhihu_native_plan.md` §4「大事③ 可吸收架构」。

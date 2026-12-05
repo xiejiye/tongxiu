@@ -20,3 +20,9 @@ server/secret_local.py
 dist/
 vendor/
 cog-scf.zip
+web-static.zip
+tmp_uvicorn.log
+extract_asar.js
+tongxiu-demo/
+*.bak
+outputs/提交素材/

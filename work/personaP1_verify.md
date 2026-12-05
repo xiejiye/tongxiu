@@ -194,4 +194,4 @@ PERSONA_100X rounds=120 issues=8
 
 对话与测试原始输出：tmp/p1_before.json、tmp/p1_after.json、tmp/p1_live.json、tmp/p1_stress.log、tmp/p1_diff.log、tmp/p1_free.log、tmp/p1_100x.log。
 
-提交：`b650d34` `feat(persona): P1 全部5项——先生问题分层/同伴卡点示范/恋人卡点记忆/锚点接入阶梯/锚点自动建记忆卡`，已推送 github.com/xiejiye/tongxiu main。
+提交：`b650d34` `feat(persona): P1 全部5项——先生问题分层/同伴卡点示范/恋人卡点记忆/锚点接入阶梯/锚点自动建记忆卡`，已推送 github.com/xiejiye/cognitive-cultivation main。

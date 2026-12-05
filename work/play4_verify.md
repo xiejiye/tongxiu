@@ -164,7 +164,7 @@
 
 ## 6. 提交
 
-- `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿（已推送 xiejiye/tongxiu main）
+- `e01fbc8` feat(play4): Sprint1 P0 两玩法——②三师会审 / ①打捞沉船 + play4_test 48/48 + 套件全绿（已推送 xiejiye/cognitive-cultivation main）
 - `b571785` fix(test): play3 B harness 终版（从纠偏提示解析实际前半句，两分支真跑 36/36）+ 本验证文档
 ## Sprint2 立场对撞（主控收尾版，2026-11-30 20:15）
 
@@ -243,4 +243,4 @@ PEB 读取运行进程 env 取 ZHIHU_ACCESS_SECRET 到 tmp 临时 env（用后�
 
 ### 6. 提交
 
-- `17f0858` feat(play4): Sprint3 P2 ④温故知新——回原文重述微挑战 + play4_s3_test 52/52 + 套件全绿（spaced.py 零改动）（已推送 xiejiye/tongxiu main）
+- `17f0858` feat(play4): Sprint3 P2 ④温故知新——回原文重述微挑战 + play4_s3_test 52/52 + 套件全绿（spaced.py 零改动）（已推送 xiejiye/cognitive-cultivation main）

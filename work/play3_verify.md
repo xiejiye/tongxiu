@@ -136,5 +136,5 @@ QUICKPEEK_RESULT 31/31
 
 ## 8. 提交
 
-- `f196324` feat(play3): 玩法A chips梯队解锁 / 玩法B 锚点纠偏再试 / 玩法C 三连读法挑战 + play3_test 36/36 + 套件全绿（已推送 xiejiye/tongxiu main）
+- `f196324` feat(play3): 玩法A chips梯队解锁 / 玩法B 锚点纠偏再试 / 玩法C 三连读法挑战 + play3_test 36/36 + 套件全绿（已推送 xiejiye/cognitive-cultivation main）
 - 本补记提交：docs(work): play3_verify 补提交哈希
