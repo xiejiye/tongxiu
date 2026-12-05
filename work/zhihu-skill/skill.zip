@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>NoSuchKey</Code>
+  <Message>The specified key does not exist.</Message>
+  <RequestId>6B14074CCE6D613635723B7D</RequestId>
+  <HostId>zhihu-fe.oss-cn-beijing.aliyuncs.com</HostId>
+  <Key>skill/zhihu-hackathon-skill_v2026.2.zip</Key>
+  <EC>0026-00000001</EC>
+  <RecommendDoc>https://api.aliyun.com/troubleshoot?q=0026-00000001</RecommendDoc>
+</Error>

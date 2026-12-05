@@ -26,3 +26,5 @@ extract_asar.js
 tongxiu-demo/
 *.bak
 outputs/提交素材/
+server/bin/
+work/secrets/

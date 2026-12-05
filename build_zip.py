@@ -26,6 +26,9 @@ SKIP_SUFFIX = (".pyc", ".pyo", ".log", ".db", ".db-wal", ".db-shm")
 OUT = "cog-scf.zip"
 MODE_EXEC = 0o755
 MODE_FILE = 0o644
+# ★ 2026-12-05：zhihu-cli 是随包分发的 Linux 二进制（A 路读本人收藏），
+#   必须带执行位，否则 SCF 上 subprocess 直接 PermissionError。
+EXEC_NAMES = {"scf_bootstrap", "zhihu-cli"}
 
 
 def add_file(z: zipfile.ZipFile, path: Path, root: Path) -> None:
@@ -33,7 +36,7 @@ def add_file(z: zipfile.ZipFile, path: Path, root: Path) -> None:
     rel = path.relative_to(root).as_posix()
     info = zipfile.ZipInfo(rel)
     # external_attr 高 16 位才是 Unix mode；低 16 位是 MS-DOS 属性
-    info.external_attr = (MODE_EXEC if path.name == "scf_bootstrap" else MODE_FILE) << 16
+    info.external_attr = (MODE_EXEC if path.name in EXEC_NAMES else MODE_FILE) << 16
     info.compress_type = zipfile.ZIP_DEFLATED
     z.writestr(info, path.read_bytes())
 

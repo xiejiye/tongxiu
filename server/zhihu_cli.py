@@ -27,11 +27,106 @@ _WIN_DEFAULT = r"C:\Users\HP\AppData\Local\ZhihuCLI\current\zhihu-cli.exe"
 
 
 def cli_path() -> Optional[str]:
-    """定位 zhihu-cli 可执行文件；找不到返回 None（调用方要能降级）。"""
-    p = os.environ.get("ZHIHU_CLI_PATH") or _WIN_DEFAULT
-    if os.path.exists(p):
+    """定位 zhihu-cli 可执行文件；找不到返回 None（调用方要能降级）。
+
+    ★ 2026-12-05 云端适配：SCF/CloudBase 是 Linux 容器，没有 Windows 默认路径。
+      随包分发 Linux 版二进制到 server/bin/zhihu-cli（build_zip 会设 755），
+      这里按「显式指定 → Windows 本地 → 随包 Linux → PATH」的顺序查找。
+    """
+    # 1) 显式指定（本地调试/自定义安装位置）
+    p = os.environ.get("ZHIHU_CLI_PATH")
+    if p and os.path.exists(p):
         return p
+    # 2) Windows 本地开发默认位置
+    if os.path.exists(_WIN_DEFAULT):
+        return _WIN_DEFAULT
+    # 3) 随包分发的 Linux 二进制（云端）
+    #    ★ SCF 的 /var/user 是只读挂载：chmod 会 EPERM。
+    #      所以先试原地执行，失败则复制到可写的 /tmp 并赋予 755。
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _tmp = "/tmp/zhihu-cli"
+    for cand in (
+        os.path.join(_here, "bin", "zhihu-cli"),   # /var/user/server/bin/zhihu-cli
+        "/var/user/bin/zhihu-cli",
+        "/opt/zhihu-cli",
+    ):
+        if not os.path.exists(cand):
+            continue
+        # 3a) 原地可执行（本地开发 / 可写挂载）
+        try:
+            os.chmod(cand, 0o755)
+            if os.access(cand, os.X_OK):
+                return cand
+        except Exception:
+            pass
+        # 3b) 只读挂载 → 复制到 /tmp（冷启动一次，之后复用）
+        try:
+            need_copy = True
+            if os.path.exists(_tmp) and os.path.getsize(_tmp) == os.path.getsize(cand):
+                need_copy = False
+            if need_copy:
+                shutil.copy2(cand, _tmp)
+            os.chmod(_tmp, 0o755)
+            if os.access(_tmp, os.X_OK):
+                return _tmp
+        except Exception:
+            pass
+        # 3c) 兜底：返回原路径（至少报错能定位到文件）
+        return cand
+    # 4) PATH
     return shutil.which("zhihu-cli")
+
+
+def _http_fetch(path: str, params: Optional[Dict] = None, timeout: int = 30) -> Dict[str, Any]:
+    """直接调知乎开放平台 HTTP API（不依赖 zhihu-cli 二进制）。
+
+    ★ 2026-12-05：SCF 的 /var/user 是只读挂载（chmod 抛 EPERM），
+      /tmp 大概率 noexec（复制过去也执行不了），Linux 二进制在该环境跑不起来。
+      官方 HTTP 契约见 Skill 的 references/user-api.md：
+
+        GET https://developer.zhihu.com/api/v1/user/collections
+        Authorization: Bearer <Access Secret>
+        X-Request-Timestamp: <unix 秒>
+
+      这条路径不需要任何二进制，容器里直接可用。
+    """
+    try:
+        import httpx  # type: ignore
+    except Exception as e:  # pragma: no cover
+        return {"ok": False, "error": f"httpx 不可用: {e}"}
+
+    secret = os.environ.get("ZHIHU_ACCESS_SECRET", "")
+    if not secret:
+        try:
+            import secret_local as _sl  # type: ignore
+            secret = getattr(_sl, "ZHIHU_ACCESS_SECRET", "")
+        except Exception:
+            pass
+    if not secret:
+        return {"ok": False, "error": "未配置 Access Secret", "code": "AUTH_REQUIRED",
+                "hint": "设置环境变量 ZHIHU_ACCESS_SECRET 或 server/secret_local.py"}
+
+    import time as _t
+    url = "https://developer.zhihu.com" + path
+    headers = {
+        "Authorization": f"Bearer {secret}",
+        "X-Request-Timestamp": str(int(_t.time())),
+        "Content-Type": "application/json",
+    }
+    try:
+        r = httpx.get(url, headers=headers, params=params or {}, timeout=timeout)
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    if r.status_code != 200:
+        return {"ok": False, "error": f"HTTP {r.status_code}", "raw": r.text[:300]}
+    try:
+        payload = r.json()
+    except Exception:
+        return {"ok": False, "error": "非 JSON 响应", "raw": r.text[:300]}
+    code = payload.get("Code")
+    if code not in (0, None):
+        return {"ok": False, "error": payload.get("Message") or f"Code={code}", "code": str(code)}
+    return {"ok": True, "data": payload}
 
 
 def _run(args: List[str], timeout: int = 40) -> Dict[str, Any]:
@@ -40,9 +135,22 @@ def _run(args: List[str], timeout: int = 40) -> Dict[str, Any]:
     if not exe:
         return {"ok": False, "error": "zhihu-cli 未安装",
                 "hint": "运行 skill 的 scripts/setup.ps1 安装"}
+    # ★ 2026-12-05 云端适配：容器没有系统密钥链（Secret Service/D-Bus），
+    #   CLI 官方支持从 ZHIHU_ACCESS_SECRET 环境变量读取。
+    #   环境变量 > secret_local.py（后者不进 git，但会打进部署包）。
+    _env = os.environ.copy()
+    if not _env.get("ZHIHU_ACCESS_SECRET"):
+        try:
+            import secret_local as _sl  # type: ignore
+            _s = getattr(_sl, "ZHIHU_ACCESS_SECRET", "")
+            if _s:
+                _env["ZHIHU_ACCESS_SECRET"] = _s
+        except Exception:
+            pass
     try:
         r = subprocess.run([exe] + args, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=timeout)
+                           encoding="utf-8", errors="replace", timeout=timeout,
+                           env=_env)
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "CLI 超时", "args": args}
     except Exception as e:
@@ -144,7 +252,12 @@ def recent_favorites(limit: int = 20) -> Dict[str, Any]:
     官方明确：recent 没有 offset/分页，只返回最近一批，不等于完整历史。
     需要完整历史要用收藏夹 items（按 UrlToken 分页，但列表接口忽略 offset）。
     """
-    r = _run(["me", "favorites", "recent", "--limit", str(limit)], timeout=60)
+    # ★ 2026-12-05：优先走官方 HTTP API（容器友好，不需要二进制），
+    #   失败再降级本地 CLI（Windows 开发机）。
+    limit = max(1, min(int(limit or 20), 50))   # 官方约束：Limit 最大 50
+    r = _http_fetch("/api/v1/user/collections", {"Limit": limit}, timeout=30)
+    if not r["ok"]:
+        r = _run(["me", "favorites", "recent", "--limit", str(limit)], timeout=60)
     if not r["ok"]:
         return {"ok": False, "error": r["error"], "code": r.get("code"),
                 "action_url": r.get("action_url"),
