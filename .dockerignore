@@ -1,0 +1,18 @@
+# 镜像构建排除（与 pack_zip 白名单口径一致：只带运行需要的东西）
+.git
+.gitignore
+tmp/
+work/
+outputs/
+dist/
+docs/*.docx
+server/data/
+server/secret_local.py
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.log
+environment.yml
+.alma-snapshots
