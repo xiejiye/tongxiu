@@ -1,6 +1,6 @@
 # 认知修炼系统 · Cognitive Cultivation
 
-<img src="docs/assets/cover.png" alt="认知修炼系统" width="100%">
+![认知修炼系统](docs/assets/cover.png)
 
 > **你收藏了 47 篇，读懂了几层？**
 
