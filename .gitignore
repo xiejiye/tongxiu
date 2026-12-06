@@ -35,7 +35,7 @@ server/bin/
 *.db-shm
 
 # === 临时研发/录屏草稿脚本（不污染公开仓库）===
-assets/
+/assets/
 work/research/
 work/audio_*.py
 work/compose_*.py
