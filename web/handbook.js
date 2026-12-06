@@ -247,18 +247,8 @@
   function boot() {
     build();
     mountEntryButton();
-    var seen = false;
-    try { seen = !!localStorage.getItem(SEEN_KEY); } catch (e) {}
-    // ★ 2026-11-29：自动化环境（Playwright/Puppeteer 的 navigator.webdriver）
-    //   不自动弹。否则遮罩会拦截所有点击 —— 实测把 12 个测试套件挡成 0/0。
-    //   真人访问行为不变；测试仍可通过顶栏「手册」按钮打开。
-    var isBot = false;
-    try { isBot = !!navigator.webdriver; } catch (e) {}
-    if (!seen && !isBot) {
-      setTimeout(function () {
-        if (window.__openHandbook) window.__openHandbook();
-      }, 1400);
-    }
+    // 2026-12-06：不再首屏自动弹出手册遮罩，避免与开场动画叠层打断评委第一印象；
+    // 随时可从顶栏「评审入口 ▾ → 入门手册」打开。
   }
 
   if (document.readyState === 'loading') {

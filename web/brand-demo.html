@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>知辩 · 旗舰图标 4 选 1 精修 Demo</title>
+<link rel="icon" id="pageFav" href="assets/icons/zhibian_prism.webp" type="image/webp">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(180deg,#f4f7fb 0%,#ebf1f8 100%);
+    color:#0f172a;line-height:1.55;min-height:100vh;padding:18px 16px 48px;
+  }
+  .wrap{max-width:1160px;margin:0 auto}
+  .top{
+    background:#fff;border:1px solid #d9e4f2;border-radius:16px;padding:16px 20px;margin-bottom:18px;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    box-shadow:0 8px 24px rgba(15,23,42,.05);
+  }
+  .top h1{font-size:20px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px}
+  .top p{font-size:13px;color:#475569;margin-top:3px}
+  .top-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .back-btn{
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    background:#0066db;color:#fff;font-size:13px;font-weight:700;padding:9px 16px;border-radius:999px;
+    box-shadow:0 4px 12px rgba(0,102,219,.24);white-space:nowrap;transition:all .15s;
+  }
+  .back-btn:hover{background:#0052b3;transform:translateY(-1px)}
+  .picked-banner{
+    display:none;margin-bottom:16px;padding:12px 16px;border-radius:12px;
+    background:#ecfdf5;border:1px solid #86efac;color:#065f46;font-size:13.5px;font-weight:700;
+    align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  }
+  .picked-banner.show{display:flex}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:#fff;border:1.5px solid #dce6f3;border-radius:18px;padding:18px 20px;
+    box-shadow:0 10px 28px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:14px;
+    transition:border-color .18s,box-shadow .18s,transform .18s;
+  }
+  .card:hover{border-color:#93c5fd;transform:translateY(-2px)}
+  .card.selected{border-color:#0066db;box-shadow:0 14px 36px rgba(0,102,219,.16)}
+  .c-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .c-tag{font-size:11.5px;font-weight:800;color:#0066db;background:#eaf3ff;border:1px solid #c6dfff;padding:3px 10px;border-radius:999px}
+  .c-sizes{
+    display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#f8fafc,#f1f6fd);
+    border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;flex-wrap:wrap;
+  }
+  .sz-item{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#64748b;font-weight:600}
+  .sz-item img{display:block;box-shadow:0 6px 16px rgba(0,102,219,.22)}
+  .c-meta{flex:1;min-width:170px}
+  .c-name{font-size:20px;font-weight:800;color:#0f172a;letter-spacing:-.2px}
+  .c-sub{font-size:12.5px;color:#475569;margin-top:2px}
+  .sim-bar{
+    background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;
+    display:flex;align-items:center;gap:10px;overflow-x:auto;
+  }
+  .sim-brand{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .sim-brand img{width:30px;height:30px;display:block}
+  .sim-bt b{display:block;font-size:14px;color:#0f172a;line-height:1.15}
+  .sim-bt span{display:block;font-size:10px;color:#64748b}
+  .sim-tabs{display:inline-flex;gap:3px;background:#f3f5f8;border-radius:999px;padding:3px;flex-shrink:0}
+  .sim-tab{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;color:#525d72;white-space:nowrap}
+  .sim-tab.on{background:#0066db;color:#fff}
+  .c-why{font-size:12.5px;color:#334155;background:#f8fbff;border-left:3px solid #0084ff;padding:9px 12px;border-radius:8px}
+  .c-foot{display:flex;gap:8px;flex-wrap:wrap}
+  .pick-btn{
+    flex:1;min-width:160px;border:1px solid #0066db;background:#0066db;color:#fff;border-radius:10px;
+    padding:9px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;
+  }
+  .pick-btn:hover{background:#0052b3}
+  .pick-btn.ghost{background:#fff;color:#0066db}
+  .pick-btn.ghost:hover,.card.selected .pick-btn.ghost{background:#eff6ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>✨ 「知辩」旗舰图标精修 4 选 1 Demo</h1>
+      <p>产品名已定稿为 <b>知辩（刷知乎真知 · 辩底层逻辑）</b>。以下 4 款图标均已配齐透明圆角高精切图，点「在主应用里即时试戴」即可实时预览效果！</p>
+    </div>
+    <div class="top-acts">
+      <a class="back-btn" href="./">← 打开「知辩」主应用体验</a>
+    </div>
+  </div>
+
+  <div class="picked-banner" id="pickedBanner">
+    <span id="pickedText">已切换试戴图标！</span>
+    <a class="back-btn" href="./" style="padding:6px 14px;font-size:12px">去主应用看实装效果 →</a>
+  </div>
+
+  <div class="grid" id="demoGrid"></div>
+</div>
+
+<script>
+const ICONS = [
+  {
+    id: 'A1',
+    title: '双弧真知眼（已设为默认）',
+    file: 'assets/icons/zhibian_prism.webp',
+    badge: 'A1 · 极速刷读 + 看穿本质',
+    why: '两道磨砂玻璃思想弧交会成「真知之眼」，中央悬浮四面体棱镜与金色洞察焦点，精准诠释「刷知乎真知 · 辩底层逻辑」。'
+  },
+  {
+    id: 'A2',
+    title: '看山思辨狐',
+    file: 'assets/icons/zhibian_kanshan.webp',
+    badge: 'A2 · 知乎原生 IP × 圆桌神兽',
+    why: '极简折纸风格刘看山北极狐轮廓 + 发光青蓝圆桌光环，与主推的「10 人格看山圆桌大辩论」一脉相承，知乎味最纯正、识别度最高。'
+  },
+  {
+    id: 'A3',
+    title: '破壁棱镜',
+    file: 'assets/icons/zhibian_blade.webp',
+    badge: 'A3 · 正反立面 × 破除信息茧房',
+    why: '深海知乎蓝宝石底托上，白与冰蓝双立面棱镜被一道琥珀金光干净切开，隐喻「打破回音室、看见另一面」，稳重克制。'
+  },
+  {
+    id: 'A4',
+    title: '知辩书话',
+    file: 'assets/icons/zhibian_book.webp',
+    badge: 'A4 · 知识卡片 + 辩论气泡 + 指南针',
+    why: '将「打开的书页（知识）+ 对话气泡尖角（辩论）+ 向上指南针（探索）」融为一体，贴合赛道一「AI × 知识与探索」全功能心智。'
+  }
+];
+
+const curSaved = (() => {
+  try { return localStorage.getItem('tx_zhibian_icon') || 'assets/icons/zhibian_prism.webp'; }
+  catch (e) { return 'assets/icons/zhibian_prism.webp'; }
+})();
+
+const grid = document.getElementById('demoGrid');
+grid.innerHTML = ICONS.map(d => {
+  const isSel = curSaved === d.file;
+  return `<div class="card ${isSel ? 'selected' : ''}" id="card-${d.id}">
+    <div class="c-head">
+      <span class="c-tag">${d.badge}</span>
+      <span style="font-size:11.5px;color:#64748b">256px 高清透明角标</span>
+    </div>
+    <div class="c-sizes">
+      <div class="sz-item"><img src="${d.file}" width="64" height="64" alt="${d.title}"><span>64px App</span></div>
+      <div class="sz-item"><img src="${d.file}" width="36" height="36" alt=""><span>36px 顶栏</span></div>
+      <div class="sz-item"><img src="${d.file}" width="20" height="20" alt=""><span>20px 标签</span></div>
+      <div class="c-meta">
+        <div class="c-name">${d.id} · ${d.title}</div>
+        <div class="c-sub">知辩 · 刷知乎真知 · 辩底层逻辑</div>
+      </div>
+    </div>
+    <div class="sim-bar" aria-label="顶栏效果预览">
+      <div class="sim-brand">
+        <img src="${d.file}" alt="">
+        <div class="sim-bt"><b>知辩</b><span>刷知乎真知 · 辩底层逻辑</span></div>
+      </div>
+      <div class="sim-tabs">
+        <span class="sim-tab on">🔥 刷知乎</span>
+        <span class="sim-tab">⚔️ 辩论场</span>
+        <span class="sim-tab">🪑 圆桌辩论</span>
+        <span class="sim-tab">🎭 人格共读</span>
+      </div>
+    </div>
+    <div class="c-why"><b>视觉调性：</b>${d.why}</div>
+    <div class="c-foot">
+      <button class="pick-btn try-btn" data-id="${d.id}" type="button">✨ 在主应用试戴 ${d.id}</button>
+      <button class="pick-btn ghost copy-btn" data-id="${d.id}" type="button">📋 选定并复制「${d.id} · ${d.title}」</button>
+    </div>
+  </div>`;
+}).join('');
+
+function selectIcon(id, shouldCopy) {
+  const d = ICONS.find(x => x.id === id);
+  if (!d) return;
+  try { localStorage.setItem('tx_zhibian_icon', d.file); } catch (e) {}
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('card-' + id).classList.add('selected');
+  const fav = document.getElementById('pageFav');
+  if (fav) fav.href = d.file;
+  if (shouldCopy) {
+    try { navigator.clipboard.writeText(`选定知辩图标 ${d.id}：${d.title}`); } catch (e) {}
+  }
+  const ban = document.getElementById('pickedBanner');
+  document.getElementById('pickedText').textContent = shouldCopy
+    ? `✓ 已选定并复制「${d.id} · ${d.title}」，同时已在主应用试戴生效！`
+    : `✨ 主应用已切换试戴「${d.id} · ${d.title}」，点右侧立刻查看实装效果！`;
+  ban.classList.add('show');
+}
+
+grid.querySelectorAll('.try-btn').forEach(btn => {
+  btn.onclick = () => selectIcon(btn.dataset.id, false);
+});
+grid.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.onclick = () => selectIcon(btn.dataset.id, true);
+});
+</script>
+</body>
+</html>

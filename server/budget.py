@@ -166,13 +166,202 @@ def _looks_bad(text: str) -> bool:
     return False
 
 # 统计
-_stats = {"calls": 0, "free": 0, "kanshan": 0, "paid": 0, "mock": 0,
+_stats = {"calls": 0, "free": 0, "kanshan": 0, "zhida": 0, "paid": 0, "mock": 0,
           "minimax": 0, "minimax_fail": 0,
           "cache_hits": 0, "errors": 0, "tokens_est": 0,
           "fallback_used": 0, "started": time.time()}
 _cache: Dict[str, tuple] = {}
 _lock = threading.Lock()
 CACHE_TTL = int(os.environ.get("TX_CACHE_TTL", "3600"))  # 默认 1 小时
+
+# ---- 知乎官方直答 & 云端 OpenAI 兼容大模型（SCF 云端主力）----
+ZHIDA_FAST_MODEL = os.environ.get("TX_ZHIDA_FAST_MODEL", "zhida-fast-1p5")
+ZHIDA_DEEP_MODEL = os.environ.get("TX_ZHIDA_DEEP_MODEL", "zhida-thinking-1p5")
+ZHIDA_DEEP_TASKS = {"depth_read", "insight_chain", "fav_chain", "insight_gaps", "extensions"}
+ZHIDA_DAILY_CAP = int(os.environ.get("TX_ZHIDA_CAP", "95"))
+_zhida_day = {"date": "", "used": 0}
+_zhida_down = {"until": 0.0, "reason": ""}
+
+
+def _cloud_openai_cfg() -> tuple:
+    """读取云端 OpenAI 兼容配置（如智谱 GLM-4-Flash / DeepSeek / 混元 / 硅基流动）。
+    只要配了 TX_OPENAI_KEY 且 base 不是本机 127.0.0.1，即视作可用云端主力。
+    """
+    try:
+        from models import _get_openai_cfg
+        base, key, model = _get_openai_cfg()
+    except Exception:
+        base = (os.environ.get("TX_OPENAI_BASE") or "").strip().rstrip("/")
+        key = (os.environ.get("TX_OPENAI_KEY") or "").strip()
+        model = (os.environ.get("TX_OPENAI_MODEL") or FREE_MODEL).strip()
+    if key and base and "127.0.0.1" not in base and "localhost" not in base:
+        return base, key, model
+    return "", "", ""
+
+
+def _cloud_openai_ready() -> bool:
+    base, key, _ = _cloud_openai_cfg()
+    return bool(base and key)
+
+
+async def _cloud_openai_call(messages: list, max_tokens: int = 2048,
+                             timeout: float = 15.0, total_budget: float = 16.0) -> str:
+    """调用云端 OpenAI 兼容接口（带 Bearer 鉴权、硬时间预算防叠罗汉超时与真实 token 统计）。"""
+    base, key, model = _cloud_openai_cfg()
+    if not (base and key):
+        return ""
+    candidates = [model]
+    if "bigmodel.cn" in base:
+        for alt in ("glm-4-flash", "glm-4-flash-250414", "glm-4-flashx"):
+            if alt not in candidates:
+                candidates.append(alt)
+    candidates = candidates[:2]
+    deadline = time.monotonic() + max(3.0, total_budget)
+
+    for m in candidates:
+        rem = deadline - time.monotonic()
+        if rem < 2.2:
+            break
+        per_to = min(timeout, rem)
+        _t0 = time.time()
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(per_to, connect=min(3.5, per_to))) as client:
+                r = await client.post(
+                    f"{base}/chat/completions",
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json={"model": m, "messages": messages, "stream": False, "max_tokens": max_tokens},
+                )
+                if r.status_code != 200:
+                    _health_rec(f"cloud:{m}", False, (time.time() - _t0) * 1000)
+                    with _lock:
+                        _stats["last_fallback_model"] = f"cloud-http-{r.status_code}:{m}"
+                    continue
+                d = r.json()
+                txt = ((d.get("choices") or [{}])[0].get("message", {}).get("content", "") or "").strip()
+                if not txt:
+                    _health_rec(f"cloud:{m}", False, (time.time() - _t0) * 1000)
+                    continue
+                tok = int((d.get("usage") or {}).get("total_tokens") or 0)
+                if not tok:
+                    in_c = sum(len(str(mm.get("content") or "")) for mm in messages)
+                    tok = max(1, (in_c + len(txt)) // 2)
+                _free_fail_reset()
+                _health_rec(f"cloud:{m}", True, (time.time() - _t0) * 1000)
+                with _lock:
+                    _stats["free"] += 1
+                    _stats["tokens_est"] += tok
+                    _stats["last_fallback_model"] = f"cloud:{m}"
+                return txt
+        except Exception as _ce:
+            _health_rec(f"cloud:{m}", False, (time.time() - _t0) * 1000)
+            with _lock:
+                _stats["last_fallback_model"] = f"cloud-err:{type(_ce).__name__}:{m}"
+            continue
+    return ""
+
+
+def _zhida_quota_left() -> int:
+    today = time.strftime("%Y-%m-%d")
+    with _lock:
+        if _zhida_day["date"] != today:
+            _zhida_day["date"] = today
+            _zhida_day["used"] = 0
+        return ZHIDA_DAILY_CAP - _zhida_day["used"]
+
+
+def _zhida_quota_use() -> None:
+    today = time.strftime("%Y-%m-%d")
+    with _lock:
+        if _zhida_day["date"] != today:
+            _zhida_day["date"] = today
+            _zhida_day["used"] = 0
+        _zhida_day["used"] += 1
+
+
+def _zhida_available() -> bool:
+    if time.time() < _zhida_down["until"]:
+        return False
+    if _zhida_quota_left() <= 0:
+        return False
+    try:
+        from models import _get_zhihu_secret
+        return bool(_get_zhihu_secret())
+    except Exception:
+        return bool(os.environ.get("ZHIHU_ACCESS_SECRET", "").strip())
+
+
+def _is_cloud_zhida() -> bool:
+    """云端 SCF 且未配置外部云端 API Key 时，直走知乎直答（已配置云端 Key 则云端 Key 优先，保护直答 2 次/天额度）。"""
+    if _cloud_openai_ready():
+        return False
+    if not _zhida_available():
+        return False
+    if os.environ.get("TX_PREFER_ZHIDA") == "1":
+        return True
+    if (os.environ.get("TENCENTCLOUD_RUNENV")
+            or os.environ.get("SCF_FUNCTIONNAME")
+            or os.environ.get("SCF_RUNTIME")):
+        return True
+    return False
+
+
+def _zhida_model_for(task: str) -> str:
+    return ZHIDA_DEEP_MODEL if task in ZHIDA_DEEP_TASKS else ZHIDA_FAST_MODEL
+
+
+def record_zhida(tokens: int = 0, model: str = "") -> None:
+    """供 models.chat_stream 记录直答流式调用，让技术透明度账本真实反映直答消耗。"""
+    _zhida_quota_use()
+    with _lock:
+        _stats["calls"] += 1
+        _stats["zhida"] = _stats.get("zhida", 0) + 1
+        _stats["tokens_est"] += max(0, int(tokens or 0))
+        if model:
+            _stats["last_fallback_model"] = f"zhida:{model}"
+
+
+def record_external_chat(tokens: int = 0) -> None:
+    """供 models.chat_stream 记录云端/本机 OpenAI 流式对话消耗。"""
+    with _lock:
+        _stats["calls"] += 1
+        _stats["free"] += 1
+        _stats["tokens_est"] += max(0, int(tokens or 0))
+
+
+async def _zhida_budget_call(messages: list, task: str = "chat", fallback: bool = False) -> str:
+    """调用知乎官方直答（遇到 429 额度耗尽立刻熔断 10 分钟；兜底模式硬控 9s 防超时）。"""
+    if not _zhida_available():
+        return ""
+    from models import zhida_call
+    if fallback:
+        models_to_try = [ZHIDA_FAST_MODEL]
+    else:
+        primary = _zhida_model_for(task)
+        models_to_try = [primary] if primary == ZHIDA_FAST_MODEL else [primary, ZHIDA_FAST_MODEL]
+    for _m in models_to_try:
+        _t0 = time.time()
+        _to = 6.0 if fallback else (18.0 if _m == ZHIDA_DEEP_MODEL else 12.0)
+        try:
+            _txt, _tok = await zhida_call(messages, model=_m, timeout=_to)
+            if _txt and len(_txt.strip()) >= 4:
+                _zhida_quota_use()
+                _health_rec(_m, True, (time.time() - _t0) * 1000)
+                with _lock:
+                    _stats["zhida"] = _stats.get("zhida", 0) + 1
+                    _stats["tokens_est"] += _tok
+                    _stats["last_fallback_model"] = f"zhida:{_m}"
+                return _txt.strip()
+            _health_rec(_m, False, (time.time() - _t0) * 1000)
+        except Exception as _ze:
+            _msg = str(_ze)
+            _health_rec(_m, False, (time.time() - _t0) * 1000)
+            with _lock:
+                _stats["last_fallback_model"] = f"zhida-err:{_msg[:40]}"
+            if "429" in _msg or "quota" in _msg.lower():
+                _zhida_down["until"] = time.time() + 600
+                _zhida_down["reason"] = "quota_exhausted"
+                return ""
+    return ""
 
 
 def _key(task: str, messages: list, requested: str = "auto") -> str:
@@ -270,6 +459,10 @@ def stats() -> Dict:
     d["free_model"] = FREE_MODEL
     d["kanshan_quota_left"] = _kanshan_quota_left()
     d["kanshan_daily_cap"] = KANSHAN_DAILY_CAP
+    d["zhida_quota_left"] = _zhida_quota_left()
+    d["zhida_daily_cap"] = ZHIDA_DAILY_CAP
+    d["cloud_zhida"] = _is_cloud_zhida()
+    d["cloud_openai"] = _cloud_openai_ready()
     d["free_chain"] = FREE_CHAIN
     # MiniMax 的真实状态（token 还剩多久、熔断与否、出了多少力）
     try:
@@ -282,7 +475,7 @@ def stats() -> Dict:
 
 def reset_stats():
     with _lock:
-        for k in ["calls", "free", "kanshan", "paid", "mock", "cache_hits", "errors", "tokens_est", "fallback_used", "empty_content"]:
+        for k in ["calls", "free", "kanshan", "zhida", "paid", "mock", "cache_hits", "errors", "tokens_est", "fallback_used", "empty_content"]:
             _stats[k] = 0
 
 
@@ -300,13 +493,23 @@ def _eff_max_tokens(model: str, max_tokens: int) -> int:
 
 
 async def _free_chain_call(messages: list, max_tokens: int = 2048,
-                          fast: bool = False) -> str:
+                          fast: bool = False, task: str = "chat") -> str:
     """沿免费 failover 链依次尝试，返回第一个有内容的回复
 
     Args:
         fast: True 用快速链（非推理模型优先）。
               不需要深度推理的任务（找结构/抽字段）用它，实测快 10 倍。
     """
+    # ★ 优先 1：已配置云端 OpenAI 兼容 API（如智谱免费 glm-4-flash / DeepSeek），云端零额度焦虑
+    if _cloud_openai_ready():
+        _ct = await _cloud_openai_call(messages, max_tokens=max_tokens)
+        if _ct:
+            return _ct
+    # ★ 优先 2：无外部云端 Key 时的云端 SCF，直走知乎官方直答（不白撞本机 127.0.0.1:8787）
+    if _is_cloud_zhida():
+        _zt = await _zhida_budget_call(messages, task=task)
+        if _zt:
+            return _zt
     # ★ MiniMax 优先（最快，且不消耗 workbuddy 积分）
     # 这是用户的核心诉求：workbuddy 积分要见底了，能白嫖的先白嫖
     if MINIMAX_FIRST:
@@ -389,12 +592,9 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
             last_err = f"{_m} {type(e).__name__}"
             _health_rec(_m, False, (time.time() - _t0) * 1000)
             continue
-    _free_fail()
-    # ★ 最后防线：免费链全挂（空内容/超时/熔断）时，试一次 MiniMax。
-    #   这不是"多用 MiniMax"——它只在免费彻底失败时出手，
-    #   正好符合用户「省着用，主要用免费混元」的指示。
-    #   没有这道防线，用户会看到空白（实测 8 次里 1 次 insight=0 字）。
-    # 兜底永远允许，即使 MINIMAX_FIRST=0（默认非链首）
+    _free_fail_inc()
+    # ★ 最后防线 1：免费链全挂（空内容/超时/熔断）时，试一次 MiniMax。
+    #   兜底永远允许，即使 MINIMAX_FIRST=0（默认非链首）
     try:
         import minimax as _mm
         if _mm.ok():
@@ -407,6 +607,13 @@ async def _free_chain_call(messages: list, max_tokens: int = 2048,
     except Exception:
         with _lock:
             _stats["minimax_fail"] = _stats.get("minimax_fail", 0) + 1
+    # ★ 最后防线 2：云端/任意无本机中继环境，自动回落知乎官方直答，绝不直接退回假 Mock
+    if _zhida_available():
+        _zt = await _zhida_budget_call(messages, task=task, fallback=True)
+        if _zt:
+            with _lock:
+                _stats["fallback_used"] += 1
+            return _zt
     return ""
 
 
@@ -454,6 +661,11 @@ def resolve_model(task: str, requested: str = "auto") -> tuple:
     """返回 (backend, model)"""
     if requested in ("mock",):
         return "mock", "mock"
+    if _cloud_openai_ready() and requested not in ("zhida",):
+        _, _, _cm = _cloud_openai_cfg()
+        return "cloud_openai", _cm
+    if requested == "zhida" or _is_cloud_zhida():
+        return "zhida", _zhida_model_for(task)
     if requested == "kanshan":
         # ★ 兼容降级（2026-11-28）：用户要求看山省着用，已退出常态链路。
         #   但大量历史测试/E2E 仍写 backend="kanshan"（16+ 处），
@@ -503,6 +715,18 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
             text = "（演示模式）说得不错。卡壳的地方，就是你的知识边界。"
             with _lock:
                 _stats["mock"] += 1
+        elif backend == "cloud_openai":
+            text = await _cloud_openai_call(messages, max_tokens=max_tokens, timeout=15.0, total_budget=16.0)
+            if not text and _zhida_available():
+                text = await _zhida_budget_call(messages, task=task, fallback=True)
+            if not text:
+                raise RuntimeError("cloud_openai unavailable")
+        elif backend == "zhida":
+            text = await _zhida_budget_call(messages, task=task)
+            if not text and _cloud_openai_ready():
+                text = await _cloud_openai_call(messages, max_tokens=max_tokens)
+            if not text:
+                raise RuntimeError("zhida empty or unavailable")
         elif backend == "minimax":
             import minimax as _mm
             try:
@@ -565,7 +789,7 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                 else:
                     _kanshan_mark_down(_msg)
                 # ★ 看山挂了/慢了都不能直接放弃——级联到免费链
-                _tail = await _free_chain_call(messages, max_tokens)
+                _tail = await _free_chain_call(messages, max_tokens, task=task)
                 # 已经拿到部分看山内容时，保留它 + 补免费链结论
                 text = (text + chr(10) + _tail) if text.strip() else _tail
         else:
@@ -606,7 +830,7 @@ async def call(messages: list, task: str = "chat", requested: str = "auto",
                 #   重复的 fallback 逻辑是 bug 温床，合成一份才是对的。
                 _fast_tasks = {"insight_chain", "extensions", "insight_gaps", "fav_chain"}
                 text = await _free_chain_call(
-                    messages, max_tokens, fast=(task in _fast_tasks))
+                    messages, max_tokens, fast=(task in _fast_tasks), task=task)
                 if not text:
                     raise RuntimeError("free chain exhausted")
     except Exception as _e:

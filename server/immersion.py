@@ -144,14 +144,15 @@ def build_stream(session: Dict) -> List[Dict]:
             else:
                 _read = "开了个头就放下了，不是你懒，是没接上"
 
+            _TYPE_ZH = {"answer": "回答", "article": "专栏文章", "question": "问题",
+                        "pin": "想法", "zvideo": "视频", "zvideo_v2": "视频"}
             cards_n.append({
                 "kind": "taste",
                 "eyebrow": "你收藏的东西，有形状",
-                "title": "你收藏的最多的是" + chr(10) + (
-                    "回答" if _top[0][0] == "answer" else "专栏文章"),
+                "title": "你收藏的最多的是" + chr(10) + _TYPE_ZH.get(_top[0][0], "专栏文章"),
                 # 2026-11-29：_read 可能为空（读进度未知），不能直接接 "，" 变成「，。」
                 "body": _lean + "。" + chr(10) + _rhythm + ("，" + _read if _read else "") + "。"
-                        + chr(10) + " · ".join(f"{k} {v} 篇" for k, v in _top),
+                        + chr(10) + " · ".join(f"{_TYPE_ZH.get(k, k)} {v} 篇" for k, v in _top),
                 "hook": "这不是随机列表，是你的兴趣地图",
             })
         # 最久没读的那一篇——点名，最扎

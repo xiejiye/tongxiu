@@ -104,10 +104,21 @@ def deploy_web(cfg: dict, only_index: bool = False) -> bool:
     for p in files:
         rel = p.relative_to(web_dir).as_posix()
         key = f"{COS_PREFIX}/{rel}"
-        ctype = "text/html; charset=utf-8" if rel.endswith(".html") else None
+        ext = p.suffix.lower()
+        ctype = {
+            ".html": "text/html; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }.get(ext)
         try:
             kwargs = dict(Bucket=COS_BUCKET, Body=p.read_bytes(), Key=key,
-                          CacheControl="no-cache, max-age=0" if rel.endswith(".html") else "max-age=3600")
+                          CacheControl="no-cache, max-age=0" if ext in (".html", ".js", ".css") else "max-age=3600")
             if ctype:
                 kwargs["ContentType"] = ctype
             cli.put_object(**kwargs)

@@ -14,15 +14,40 @@ import httpx
 # ---------- 配置 ----------
 ZHIHU_SECRET = os.environ.get("ZHIHU_ACCESS_SECRET", "")
 ZHIDA_BASE = "https://developer.zhihu.com/v1/chat/completions"
+ZHIHU_GLOBAL_SEARCH_URL = "https://developer.zhihu.com/api/v1/content/global_search"
 
-# OpenAI 兼容后端（默认指向看山工作台的本地中继，若中继不在则走其他 base_url）
+
+def _get_zhihu_secret() -> str:
+    """动态读取知乎 Access Secret（优先环境变量，本地开发回落 server/secret_local.py）。"""
+    s = os.environ.get("ZHIHU_ACCESS_SECRET", "") or ZHIHU_SECRET
+    if s:
+        return s.strip()
+    try:
+        import secret_local as _sl  # type: ignore
+        return (getattr(_sl, "ZHIHU_ACCESS_SECRET", "") or "").strip()
+    except Exception:
+        return ""
+
+# OpenAI 兼容后端（云端可配 DeepSeek/智谱GLM/混元/硅基流动等；本机默认看山/WorkBuddy中继）
 OPENAI_BASE = os.environ.get("TX_OPENAI_BASE", "http://127.0.0.1:8787/v1")
 OPENAI_KEY = os.environ.get("TX_OPENAI_KEY", "")
-# ★ 2026-11-28：原值 hy4free 是混元推理模型，content 恒为空
-#   （思考链吃掉整个预算，finish_reason=length）。chat_stream 走这条链
-#   拿不到内容，最后落到 mock 固定话术 —— 用户看到的是「模板回复」。
-#   实测 deepseek-v4-flash：首字 1.4s、有内容、质量好。
 OPENAI_MODEL = os.environ.get("TX_OPENAI_MODEL", "deepseek-v4-flash")
+
+
+def _get_openai_cfg() -> tuple:
+    """动态读取 OpenAI 兼容模型配置（优先环境变量，次选 server/secret_local.py）。"""
+    base = (os.environ.get("TX_OPENAI_BASE") or "").strip()
+    key = (os.environ.get("TX_OPENAI_KEY") or "").strip()
+    model = (os.environ.get("TX_OPENAI_MODEL") or "").strip()
+    if not key:
+        try:
+            import secret_local as _sl  # type: ignore
+            base = base or (getattr(_sl, "TX_OPENAI_BASE", "") or "").strip()
+            key = key or (getattr(_sl, "TX_OPENAI_KEY", "") or "").strip()
+            model = model or (getattr(_sl, "TX_OPENAI_MODEL", "") or "").strip()
+        except Exception:
+            pass
+    return (base or OPENAI_BASE).rstrip("/"), (key or OPENAI_KEY), (model or OPENAI_MODEL)
 
 MOCK_FALLBACK = os.environ.get("TX_MOCK_FALLBACK", "1") == "1"
 
@@ -124,10 +149,11 @@ def _zhida_payload(messages: List[Dict], model: str, stream: bool) -> Dict:
 
 async def _zhida_chat(messages: List[Dict], model: str, stream: bool):
     """知乎直答官方接口"""
-    if not ZHIHU_SECRET:
+    secret = _get_zhihu_secret()
+    if not secret:
         raise ModelError("ZHIHU_ACCESS_SECRET 未配置")
     headers = {
-        "Authorization": f"Bearer {ZHIHU_SECRET}",
+        "Authorization": f"Bearer {secret}",
         "X-Request-Timestamp": str(int(time.time())),
         "Content-Type": "application/json",
     }
@@ -167,47 +193,102 @@ async def _zhida_chat(messages: List[Dict], model: str, stream: bool):
             yield msg.get("content") or ""
 
 
-async def _openai_chat(messages: List[Dict], stream: bool, model: Optional[str] = None):
-    """OpenAI 兼容后端（看山中继 / 任意 OpenAI 协议服务）"""
-    base = OPENAI_BASE.rstrip("/")
-    url = f"{base}/chat/completions"
-    m = model or OPENAI_MODEL
-    headers = {"Content-Type": "application/json"}
-    if OPENAI_KEY:
-        headers["Authorization"] = f"Bearer {OPENAI_KEY}"
-    body = {
-        "model": m,
-        "messages": messages,
-        "stream": stream,
-        "max_tokens": int(os.environ.get("TX_OPENAI_MAX_TOKENS", "2048")),
+async def zhida_call(messages: List[Dict], model: str = "zhida-fast-1p5",
+                     timeout: float = 42.0) -> tuple:
+    """非流式调用知乎官方直答，返回 (content, tokens_est)。供 budget.py 云端复用。"""
+    secret = _get_zhihu_secret()
+    if not secret:
+        raise ModelError("ZHIHU_ACCESS_SECRET 未配置")
+    headers = {
+        "Authorization": f"Bearer {secret}",
+        "X-Request-Timestamp": str(int(time.time())),
+        "Content-Type": "application/json",
     }
-    async with httpx.AsyncClient(timeout=180) as client:
-        if stream:
-            async with client.stream("POST", url, headers=headers, json=body) as resp:
-                if resp.status_code != 200:
-                    text = (await resp.aread())[:300]
-                    raise ModelError(f"openai HTTP {resp.status_code}: {text}")
-                async for line in resp.aiter_lines():
-                    if not line.startswith("data:"):
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        resp = await client.post(
+            ZHIDA_BASE, headers=headers,
+            json=_zhida_payload(messages, model, False),
+        )
+        if resp.status_code != 200:
+            raise ModelError(f"zhida HTTP {resp.status_code}: {resp.text[:300]}")
+        data = resp.json()
+        choice = (data.get("choices") or [{}])[0]
+        msg = choice.get("message") or {}
+        content = (msg.get("content") or "").strip()
+        usage = data.get("usage") or {}
+        tokens = int(usage.get("total_tokens") or 0)
+        if not tokens and content:
+            in_chars = sum(len(str(m.get("content") or "")) for m in messages)
+            tokens = max(1, (in_chars + len(content)) // 2)
+        return content, tokens
+
+
+async def _openai_chat(messages: List[Dict], stream: bool, model: Optional[str] = None):
+    """OpenAI 兼容后端（云端 DeepSeek/智谱GLM/混元等，带多模型容灾；或本机中继）"""
+    base, key, default_model = _get_openai_cfg()
+    url = f"{base}/chat/completions"
+    m0 = model or default_model
+    if m0.startswith(("zhida-", "zh-hackathon")):
+        m0 = default_model
+    candidates = [m0]
+    if "bigmodel.cn" in base:
+        for alt in ("glm-4-flash", "glm-4-flash-250414", "glm-4-flashx"):
+            if alt not in candidates:
+                candidates.append(alt)
+
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+
+    last_err = None
+    async with httpx.AsyncClient(timeout=35) as client:
+        for m in candidates:
+            body = {
+                "model": m,
+                "messages": messages,
+                "stream": stream,
+                "max_tokens": int(os.environ.get("TX_OPENAI_MAX_TOKENS", "2048")),
+            }
+            try:
+                if stream:
+                    yielded = False
+                    async with client.stream("POST", url, headers=headers, json=body) as resp:
+                        if resp.status_code != 200:
+                            text = (await resp.aread())[:300]
+                            last_err = ModelError(f"openai HTTP {resp.status_code}: {text}")
+                            continue
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data)
+                            except json.JSONDecodeError:
+                                continue
+                            delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
+                            if delta.get("content"):
+                                yielded = True
+                                yield delta["content"]
+                    if yielded:
+                        return
+                else:
+                    resp = await client.post(url, headers=headers, json=body)
+                    if resp.status_code != 200:
+                        last_err = ModelError(f"openai HTTP {resp.status_code}: {resp.text[:300]}")
                         continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
-                    if delta.get("content"):
-                        yield delta["content"]
-        else:
-            resp = await client.post(url, headers=headers, json=body)
-            if resp.status_code != 200:
-                raise ModelError(f"openai HTTP {resp.status_code}: {resp.text[:300]}")
-            data = resp.json()
-            choice = (data.get("choices") or [{}])[0]
-            msg = choice.get("message") or {}
-            yield msg.get("content") or ""
+                    data = resp.json()
+                    choice = (data.get("choices") or [{}])[0]
+                    msg = choice.get("message") or {}
+                    content = msg.get("content") or ""
+                    if content:
+                        yield content
+                        return
+            except Exception as e:
+                last_err = e
+                continue
+    raise last_err or ModelError("openai all candidates failed")
 
 
 def _mock_reply(messages: List[Dict]) -> str:
@@ -254,20 +335,36 @@ async def chat_stream(messages: List[Dict], model: str = "zhida-thinking-1p5",
                     yield piece
                 return
             elif b == "zhida":
+                _out_chars = 0
                 async for piece in _zhida_chat(messages, model, True):
+                    _out_chars += len(piece)
                     yield piece
+                try:
+                    import budget as _bg
+                    _in_chars = sum(len(str(m.get("content") or "")) for m in messages)
+                    _bg.record_zhida(max(1, (_in_chars + _out_chars) // 2), model=model)
+                except Exception:
+                    pass
                 return
             elif b == "openai":
-                # ★ 2026-11-28 修：原来只挡 "zh-" 前缀，但入参默认是
-                #   "zhida-thinking-1p5"（以 zhida- 开头，不是 zh-），
-                #   于是原样发给 WorkBuddy 反代 → 模型不存在 → 400 →
-                #   静默落到 mock 固定话术。用户看到的是「模板回复」。
-                #   白名单式判断：只认代理上真实存在的模型，其余一律用 OPENAI_MODEL。
+                _base_o, _key_o, _default_m = _get_openai_cfg()
                 _known = {"deepseek-v4-flash", "deepseek-v4.1-flash", "glm-5.3-flash",
                           "hy4flash", "hy4std", "hy4free", "deepseek-v4.1-flash-sg"}
-                om = model if model in _known else OPENAI_MODEL
+                # 云端配置了外部 Key 时，强制使用云端模型名，避免发本机代理模型名报错
+                if _key_o and "127.0.0.1" not in _base_o and "localhost" not in _base_o:
+                    om = _default_m
+                else:
+                    om = model if model in _known else _default_m
+                _out_chars = 0
                 async for piece in _openai_chat(messages, True, om):
+                    _out_chars += len(piece)
                     yield piece
+                try:
+                    import budget as _bg
+                    _in_chars = sum(len(str(m.get("content") or "")) for m in messages)
+                    _bg.record_external_chat(max(1, (_in_chars + _out_chars) // 2))
+                except Exception:
+                    pass
                 return
             elif b == "mock":
                 # Mock 也模拟流式
@@ -457,8 +554,88 @@ async def web_search_fallback(query: str, limit: int = 8) -> List[Dict]:
     return []
 
 
+_GLOBAL_SEARCH_CACHE: Dict[str, tuple] = {}
+_GLOBAL_SEARCH_TTL = 3600  # 1 小时缓存，保护全网搜索日额度（10次/天）
+
+
+async def query_zhihu_quota() -> Dict:
+    """零额度消耗探测知乎开放平台各能力剩余额度（GET /api/v1/quota）。"""
+    secret = _get_zhihu_secret()
+    if not secret:
+        return {}
+    headers = {
+        "Authorization": f"Bearer {secret}",
+        "X-Request-Timestamp": str(int(time.time())),
+        "Content-Type": "application/json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get("https://developer.zhihu.com/api/v1/quota", headers=headers)
+            if r.status_code != 200:
+                return {}
+            data = r.json().get("Data") or []
+            return {it.get("APIID"): it for it in data if isinstance(it, dict) and it.get("APIID")}
+    except Exception:
+        return {}
+
+
+async def _zhihu_global_search(query: str, limit: int = 8) -> List[Dict]:
+    """知乎开放平台官方全网搜索 API（带 1 小时缓存，保护日额度；云端 SCF 直接可用）。"""
+    secret = _get_zhihu_secret()
+    if not secret:
+        return []
+    ck = f"{query.strip().lower()}|{int(limit or 8)}"
+    hit = _GLOBAL_SEARCH_CACHE.get(ck)
+    if hit and time.time() - hit[0] < _GLOBAL_SEARCH_TTL:
+        return list(hit[1])
+    import re as _re
+    headers = {
+        "Authorization": f"Bearer {secret}",
+        "X-Request-Timestamp": str(int(time.time())),
+        "Content-Type": "application/json",
+    }
+    params = {"Query": query, "Count": max(1, min(int(limit or 8), 20))}
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.get(ZHIHU_GLOBAL_SEARCH_URL, headers=headers, params=params)
+        if r.status_code != 200:
+            raise ModelError(f"zhihu global_search HTTP {r.status_code}: {r.text[:200]}")
+        payload = r.json()
+    if isinstance(payload, dict) and payload.get("Code", 0) not in (0, None):
+        raise ModelError(f"zhihu global_search code={payload.get('Code')}: {payload.get('Message', '')}")
+    data = (payload.get("Data") or payload.get("data") or {}) if isinstance(payload, dict) else {}
+    raw_items = data.get("Items") or data.get("items") or []
+    out: List[Dict] = []
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        title = _re.sub(r"<[^>]+>", "", str(it.get("Title") or it.get("title") or "")).strip()
+        url = str(it.get("Url") or it.get("url") or "").strip()
+        snippet = _re.sub(r"<[^>]+>", "", str(it.get("ContentText") or it.get("content_text") or it.get("snippet") or "")).strip()
+        author = str(it.get("AuthorName") or it.get("author_name") or "").strip()
+        site = "zhihu.com" if "zhihu.com" in url else (author or "全网搜索")
+        if title or snippet:
+            out.append({
+                "title": (title or snippet[:40])[:80],
+                "url": url[:200],
+                "site": site[:60],
+                "snippet": snippet[:220],
+            })
+        if len(out) >= limit:
+            break
+    if out:
+        _GLOBAL_SEARCH_CACHE[ck] = (time.time(), list(out))
+    return out
+
+
 async def web_search(query: str, limit: int = 8) -> List[Dict]:
-    """全网搜索：先走看山 MCP（token 死则自动切必应/360 备用链），全失败抛 ModelError。"""
+    """全网搜索：优先知乎官方全网搜索 API / 看山 MCP，均不可用时回落必应/360。"""
+    try:
+        r = await _zhihu_global_search(query, limit)
+        if r:
+            _SEARCH_META.update({"source": "知乎开放平台·全网搜索", "count": len(r)})
+            return r
+    except Exception:
+        pass
     try:
         r = await _kanshan_web_search(query, limit)
         if r:
@@ -469,7 +646,7 @@ async def web_search(query: str, limit: int = 8) -> List[Dict]:
     r = await web_search_fallback(query, limit)
     if r:
         return r
-    raise ModelError("搜索不可用：看山 token 失效且备用源（必应/360）均无结果")
+    raise ModelError("搜索不可用：官方全网搜索、看山及备用源（必应/360）均无结果")
 
 
 async def fetch_page_text(url: str, max_len: int = 3000) -> str:

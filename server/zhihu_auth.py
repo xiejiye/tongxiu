@@ -45,6 +45,10 @@ AUTHORIZE_URL = os.environ.get("ZHIHU_AUTHORIZE_URL", _OAPI + "/authorize")
 TOKEN_URL = os.environ.get("ZHIHU_TOKEN_URL", _OAPI + "/access_token")
 PROFILE_URL = os.environ.get("ZHIHU_PROFILE_URL", _OAPI + "/user")
 USER_API = os.environ.get("ZHIHU_USER_API", "https://developer.zhihu.com/api/v1/user")
+FRONTEND_URL = os.environ.get(
+    "FRONTEND_URL",
+    "https://unconscious-barnacle-d0a0b6a8693-1551525248.tcloudbaseapp.com/tongxiu-web/",
+)
 
 # 会话存储（demo 级；生产换 Redis）
 _sessions: Dict[str, Dict] = {}
@@ -90,72 +94,152 @@ def build_authorize_url(session_token: str) -> str:
             f"&state={session_token}")
 
 
+def _as_dict(val) -> Dict:
+    return val if isinstance(val, dict) else {}
+
+
 async def exchange_code(code: str) -> Dict:
     """用授权码换 access token"""
     if not oauth_configured():
         raise OAuthError("OAuth 未配置")
     async with httpx.AsyncClient(timeout=30) as client:
-        r = await client.post(TOKEN_URL, data={
-            "app_id": ZHIHU_OAUTH_APP_ID,
-            "app_key": ZHIHU_OAUTH_APP_KEY,
-            "grant_type": "authorization_code",
-            "redirect_uri": ZHIHU_OAUTH_REDIRECT_URI,
-            "code": code,
-        })
-        if r.status_code != 200:
-            raise OAuthError(f"token exchange HTTP {r.status_code}")
-        data = r.json()
-        if "access_token" not in data:
-            raise OAuthError("token exchange 响应缺 access_token")
-        return data
+        r = await client.post(
+            TOKEN_URL,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            data={
+                "app_id": ZHIHU_OAUTH_APP_ID,
+                "app_key": ZHIHU_OAUTH_APP_KEY,
+                "grant_type": "authorization_code",
+                "redirect_uri": ZHIHU_OAUTH_REDIRECT_URI,
+                "code": code,
+            },
+        )
+        try:
+            raw = r.json()
+        except Exception:
+            raw = {}
+        data = _as_dict(raw)
+        inner_d = _as_dict(data.get("data"))
+        inner_D = _as_dict(data.get("Data"))
+        token = data.get("access_token") or inner_d.get("access_token") or inner_D.get("access_token")
+        if r.status_code != 200 or not token:
+            err_code = data.get("code") if data.get("code") is not None else data.get("Code")
+            raw_d = data.get("data") if isinstance(data.get("data"), str) else ""
+            raw_D = data.get("Data") if isinstance(data.get("Data"), str) else ""
+            msg = (
+                data.get("message")
+                or data.get("Message")
+                or inner_d.get("message")
+                or inner_D.get("message")
+                or raw_d
+                or raw_D
+                or r.text[:160]
+            )
+            prefix = f"code={err_code} " if err_code is not None else ""
+            raise OAuthError(f"token exchange HTTP {r.status_code} ({prefix}{msg})")
+        out = dict(data)
+        out["access_token"] = token
+        if "expires_in" not in out:
+            exp = inner_d.get("expires_in") if inner_d.get("expires_in") is not None else inner_D.get("expires_in")
+            if exp is not None:
+                out["expires_in"] = exp
+        return out
 
 
 async def get_profile(oauth_token: str) -> Dict:
-    """获取授权用户基础信息（黑客松专用接口）"""
-    async with httpx.AsyncClient(timeout=30) as client:
-        r = await client.get(PROFILE_URL,
-                             headers={"Authorization": f"Bearer {oauth_token}"})
+    """获取授权用户基础信息（黑客松官方 /user 接口：Access Secret + X-OAuth-Token）"""
+    if ZHIHU_ACCESS_SECRET:
+        headers = {
+            "Authorization": f"Bearer {ZHIHU_ACCESS_SECRET}",
+            "X-OAuth-Token": oauth_token,
+            "X-Request-Timestamp": str(int(time.time())),
+            "Content-Type": "application/json",
+        }
+    else:
+        headers = {"Authorization": f"Bearer {oauth_token}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.get(PROFILE_URL, headers=headers)
         if r.status_code != 200:
             raise OAuthError(f"profile HTTP {r.status_code}")
-        return r.json()
+        data = _as_dict(r.json())
+        src = _as_dict(data.get("data")) or _as_dict(data.get("Data")) or _as_dict(data.get("user")) or data
+        if not src:
+            return {"name": "知乎用户"}
+        return {
+            "name": src.get("name") or src.get("Fullname") or src.get("fullname") or "知乎用户",
+            "avatar_url": src.get("avatar_url") or src.get("AvatarUrl") or "",
+            "headline": src.get("headline") or src.get("Headline") or "",
+            "url": src.get("url") or src.get("Url") or "",
+        }
+
+
+def _parse_collection_items(items: List[Dict]) -> List[Dict]:
+    """将知乎开放平台 CollectionContentItem 归一化为站内标准收藏条目。"""
+    out = []
+    now_ts = time.time()
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        days = None
+        for k in ("FavTime", "CreatedAt", "Created", "Updated", "CreatedTime"):
+            ts = it.get(k)
+            if isinstance(ts, (int, float)) and ts > 0:
+                days = max(0, int((now_ts - (ts / 1000 if ts > 1e12 else ts)) / 86400))
+                break
+        author_obj = it.get("Author")
+        author_name = author_obj.get("Name", "") if isinstance(author_obj, dict) else ""
+        out.append({
+            "title": it.get("Title", ""),
+            "url": it.get("Url", ""),
+            "type": it.get("ContentType", "article"),
+            "excerpt": (it.get("Summary") or "")[:200],
+            "author": author_name,
+            "days_ago": days if days is not None else 30,
+            "read_pct": it.get("ReadProgress", 0),
+            "real": True,
+        })
+    return [x for x in out if x.get("title")]
 
 
 async def get_favorites(oauth_token: str, limit: int = 50) -> List[Dict]:
-    """拉取授权用户收藏（收藏夹列表 + 内容）"""
+    """拉取授权用户收藏（优先 /collections，空时降级 /favlists + /favlist_contents）"""
     if not ZHIHU_ACCESS_SECRET:
         raise OAuthError("Access Secret 未配置（developer.zhihu.com 生成）")
     headers = {
         "Authorization": f"Bearer {ZHIHU_ACCESS_SECRET}",
         "X-OAuth-Token": oauth_token,
         "X-Request-Timestamp": str(int(time.time())),
+        "Content-Type": "application/json",
     }
     async with httpx.AsyncClient(timeout=30) as client:
         r = await client.get(f"{USER_API}/collections", headers=headers,
                              params={"Limit": limit})
         if r.status_code != 200:
             raise OAuthError(f"collections HTTP {r.status_code}")
-        data = r.json().get("Data", {})
-        items = data.get("Items", [])
-        out = []
-        for it in items:
-            # 知乎返回的时间戳 → 距今天数
-            days = None
-            for k in ("Created", "Updated", "CreatedTime"):
-                ts = it.get(k)
-                if isinstance(ts, (int, float)) and ts > 0:
-                    days = max(0, int((time.time() - (ts / 1000 if ts > 1e12 else ts)) / 86400))
-                    break
-            out.append({
-                "title": it.get("Title", ""),
-                "url": it.get("Url", ""),
-                "type": it.get("ContentType", "article"),
-                "excerpt": (it.get("Summary") or "")[:200],
-                "days_ago": days if days is not None else 30,
-                # 阅读进度知乎不提供，用「未读完」的默认值，前端会显示成"读了一半"
-                "read_pct": it.get("ReadProgress", 0),
-                "real": True,
-            })
-        return out
+        raw = _as_dict(r.json())
+        data = _as_dict(raw.get("Data")) or _as_dict(raw.get("data"))
+        items = _parse_collection_items(data.get("Items") or [])
+        if items:
+            return items
+        # Fallback: /favlists -> first UrlToken -> /favlist_contents
+        rf = await client.get(f"{USER_API}/favlists", headers=headers, params={"Limit": 10})
+        if rf.status_code == 200:
+            rf_raw = _as_dict(rf.json())
+            rf_data = _as_dict(rf_raw.get("Data")) or _as_dict(rf_raw.get("data"))
+            favlists = rf_data.get("Items") or []
+            if favlists and isinstance(favlists[0], dict) and favlists[0].get("UrlToken"):
+                tok = favlists[0]["UrlToken"]
+                rc = await client.get(
+                    f"{USER_API}/favlist_contents",
+                    headers=headers,
+                    params={"FavlistUrlToken": str(tok), "Offset": 0, "Limit": min(30, limit)},
+                )
+                if rc.status_code == 200:
+                    rc_raw = _as_dict(rc.json())
+                    rc_data = _as_dict(rc_raw.get("Data")) or _as_dict(rc_raw.get("data"))
+                    citems = rc_data.get("Items") or []
+                    return _parse_collection_items(citems)
+        return []
 
 
 # ================= Mock 演示账号 =================

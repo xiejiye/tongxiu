@@ -1,30 +1,49 @@
+# === 密钥与本地凭证（严禁入库）===
+.env
+.env.local
+.env.*.local
+server/secret_local.py
+work/secrets/
+*.pem
+*.key
+*.p12
+
+# === 构建产物与运行日志 ===
 outputs/
-work/research/
+dist/
+vendor/
 tmp/
 .alma-snapshots/
 __pycache__/
 *.pyc
-tmp/*.log
+*.pyo
+*.bak
+*.log
+tmp_api.log
+tmp_uvicorn.log
+cog-scf.zip
+web-static.zip
+asar-extract/
+extract_asar.js
+tongxiu-demo/
 
-# 运行时数据库（本地数据不入库）
+# === 本地运行数据库与二进制 ===
 server/data/
+server/bin/
 *.db
 *.db-wal
 *.db-shm
-tmp_api.log
 
-# WorkBuddy asar 解析中间产物（非项目文件）
-asar-extract/
-
-server/secret_local.py
-dist/
-vendor/
-cog-scf.zip
-web-static.zip
-tmp_uvicorn.log
-extract_asar.js
-tongxiu-demo/
-*.bak
-outputs/提交素材/
-server/bin/
-work/secrets/
+# === 临时研发/录屏草稿脚本（不污染公开仓库）===
+assets/
+work/research/
+work/audio_*.py
+work/compose_*.py
+work/explore*.py
+work/make_cover*.py
+work/make_video*.py
+work/record_*.py
+work/shoot_video*.py
+work/clean_kling.py
+work/probe_demo.py
+项目ICON_1024.png

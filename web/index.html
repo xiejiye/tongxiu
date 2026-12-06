@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>认知修炼系统 · 从收藏，到真的懂</title>
+<title>知辩 · 刷知乎真知 · 辩底层逻辑</title>
+<link rel="icon" id="pageFav" href="assets/icons/zhibian_prism.webp" type="image/webp">
 <style>
 :root{
   --bg:#080b14;--bg2:#0c1120;
@@ -98,7 +99,7 @@ body{
 .persona-mark.run .pm-buddy{animation:pmSticker .7s .25s cubic-bezier(.175,.885,.32,1.275) both}
 @keyframes pmSticker{to{transform:rotate(-3deg) scale(1);opacity:1}}
 /* 恋人：一句只在切换时浮现的低语 */
-.pm-lover{position:absolute;bottom:22%;font-size:20px;letter-spacing:2px;
+.pm-lover{position:absolute;top:14%;font-size:18px;letter-spacing:1.5px;
   color:var(--text);opacity:0;text-shadow:0 2px 14px rgba(0,0,0,.4)}
 .persona-mark.run .pm-lover{animation:pmWhisper 1.4s .3s ease both}
 @keyframes pmWhisper{0%{opacity:0;transform:translateY(10px)}
@@ -150,35 +151,178 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opa
 body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0;pointer-events:none;
   background:linear-gradient(180deg,color-mix(in srgb,var(--p1) 7%,transparent),transparent 78%)}
 
-/* Splash */
-.splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);transition:opacity .7s ease,visibility .7s}
-.splash.gone{opacity:0;visibility:hidden}
-.splash-logo{font-size:34px;font-weight:800;letter-spacing:10px;background:var(--pgrad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:rise .9s cubic-bezier(.2,0,0,1) both}
-.splash-slogan{font-size:13px;color:var(--dim);letter-spacing:3px;animation:rise .9s .25s cubic-bezier(.2,0,0,1) both}
-.splash-dot{display:flex;gap:6px;margin-top:16px;animation:rise .9s .45s cubic-bezier(.2,0,0,1) both}
-.splash-dot i{width:5px;height:5px;border-radius:50%;background:var(--p1);animation:dotb 1.2s ease-in-out infinite}
-.splash-dot i:nth-child(2){animation-delay:.15s}
-.splash-dot i:nth-child(3){animation-delay:.3s}
-@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+/* AuthGate — 知乎原生全屏登录入口（先登录 → 登录后弹开场页 → 叉掉进入体验） */
+.auth-gate{position:fixed;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;
+  background:radial-gradient(circle at 20% 14%,rgba(0,132,255,.13),transparent 42%),
+             radial-gradient(circle at 85% 84%,rgba(37,99,235,.10),transparent 42%),
+             linear-gradient(155deg,#f4f8ff 0%,#eef4fc 55%,#f8fafc 100%);
+  transition:opacity .32s ease,visibility .32s ease}
+.auth-gate.gone{opacity:0;visibility:hidden;pointer-events:none}
+.ag-card{width:min(460px,96vw);background:#fff;border:1px solid #d5e2f3;border-top:4px solid #0066db;border-radius:22px;
+  padding:26px 26px 22px;box-shadow:0 24px 68px rgba(15,23,42,.13),0 2px 10px rgba(0,102,219,.07);
+  animation:rise .4s cubic-bezier(.2,.9,.3,1) both}
+.ag-top{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+.ag-mark{width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;
+  box-shadow:0 6px 16px rgba(0,102,219,.24);background:transparent}
+.ag-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.ag-title{font-size:19px;font-weight:800;color:#0f172a;letter-spacing:-.2px;line-height:1.25}
+.ag-pill{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:#0066db;background:#eaf3ff;
+  border:1px solid #c6dfff;border-radius:999px;padding:2px 9px}
+.ag-desc{font-size:13px;color:#475569;line-height:1.6;margin-bottom:10px}
+@keyframes ksBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.ag-guide{display:flex;align-items:center;gap:10px;margin-bottom:13px;padding:7px 12px 7px 10px;border-radius:14px;
+  background:linear-gradient(135deg,#f0f7ff 0%,#e8f2ff 100%);border:1px solid #cfe2ff}
+.ag-guide img{height:46px;width:auto;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,102,219,.16));animation:ksBob 3.2s ease-in-out infinite}
+.ag-guide-txt{font-size:12px;line-height:1.5;color:#1e3a5f}
+.ag-guide-txt b{color:#0066db}
+.ag-alert{display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;
+  color:#991b1b;font-size:12px;line-height:1.55}
+.ag-alert.show{display:block}
+.ag-btn-zhihu{width:100%;border:none;background:linear-gradient(135deg,#0084ff,#0066db);color:#fff;border-radius:12px;
+  padding:13px 16px;font-size:14.5px;font-weight:800;cursor:pointer;font-family:inherit;
+  box-shadow:0 8px 22px rgba(0,102,219,.28);transition:all .16s;display:flex;align-items:center;justify-content:center;gap:8px}
+.ag-btn-zhihu:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.ag-btn-zhihu:disabled{opacity:.7;cursor:wait;transform:none}
+.ag-div{display:flex;align-items:center;gap:10px;margin:14px 0 11px;font-size:11.5px;color:#94a3b8}
+.ag-div::before,.ag-div::after{content:"";flex:1;height:1px;background:#e2e8f0}
+.ag-sec-list{display:flex;flex-direction:column;gap:8px}
+.ag-btn-sec{width:100%;border:1px solid #d5e2f2;background:#f8fbff;color:#0f172a;border-radius:11px;padding:10px 13px;
+  font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;transition:all .15s;
+  display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ag-btn-sec:hover{border-color:#0084ff;background:#eff6ff;color:#0066db}
+.ag-btn-sec.guest{background:#fff;color:#475569;border-color:#e2e8f0}
+.ag-btn-sec span.ag-sub{font-size:11px;font-weight:600;color:#64748b;flex-shrink:0}
+.ag-foot{margin-top:13px;padding-top:11px;border-top:1px dashed #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#64748b;flex-wrap:wrap}
+.ag-foot button{border:none;background:none;color:#0066db;font-weight:700;cursor:pointer;font-family:inherit;font-size:11.5px;padding:0;text-decoration:underline}
+
+/* Splash — 知乎旗舰级 3 秒看懂产品开场页（非阻塞、一键直达三模式） */
+.splash{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(circle at 18% 12%,rgba(0,132,255,.10),transparent 42%),
+             radial-gradient(circle at 86% 85%,rgba(37,99,235,.09),transparent 40%),
+             linear-gradient(160deg,#f7faff 0%,#edf4fc 100%);
+  transition:opacity .38s ease,visibility .38s ease;overflow-y:auto}
+.splash.gone{opacity:0;visibility:hidden;pointer-events:none}
+.sp-shell{width:min(1140px,96vw);background:rgba(255,255,255,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid #d7e3f4;border-radius:20px;padding:26px 30px 22px;
+  box-shadow:0 24px 70px rgba(15,23,42,.12),0 2px 10px rgba(0,102,219,.06);
+  animation:rise .45s cubic-bezier(.2,.9,.3,1) both}
+.sp-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.sp-badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-ey{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;
+  background:#eaf3ff;color:#0066db;border:1px solid #c6dfff}
+.sp-ey.sub{background:#f8fafc;color:#475569;border-color:#e2e8f0;font-weight:600}
+.sp-close-x{border:1px solid #d8e2ef;background:#fff;color:#475569;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;
+  cursor:pointer;font-family:inherit;transition:all .16s}
+.sp-close-x:hover{border-color:#0084ff;color:#0066db;background:#f0f7ff}
+.sp-hero-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.sp-hero-main{flex:1;min-width:0}
+.sp-hero-h{font-size:clamp(22px,2.5vw,30px);font-weight:800;color:#0f172a;letter-spacing:-.4px;line-height:1.28;margin-bottom:8px}
+.sp-hero-h em{font-style:normal;color:#0066db}
+.sp-hero-p{font-size:13.5px;color:#475569;line-height:1.6;max-width:840px;margin-bottom:0}
+.sp-guide{flex-shrink:0;display:flex;align-items:center;gap:9px;padding:8px 13px 8px 10px;border-radius:16px;
+  background:linear-gradient(135deg,#f0f7ff 0%,#e6f0ff 100%);border:1px solid #c9dfff;max-width:255px}
+.sp-guide img{height:64px;width:auto;flex-shrink:0;filter:drop-shadow(0 6px 12px rgba(0,102,219,.18));animation:ksBob 3.4s ease-in-out infinite}
+.sp-guide-b{font-size:11.5px;line-height:1.48;color:#1e3a5f}
+.sp-guide-b strong{display:block;font-size:12px;color:#0066db;margin-bottom:2px}
+@media(max-width:740px){.sp-hero-row{flex-direction:column;align-items:stretch;gap:10px;margin-bottom:12px}.sp-guide{max-width:none;padding:6px 10px}.sp-guide img{height:44px}}
+.sp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media(max-width:960px){.sp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.sp-grid{grid-template-columns:1fr}}
+.sp-card{text-align:left;background:#fff;border:1px solid #dce6f3;border-radius:14px;overflow:hidden;cursor:pointer;
+  font-family:inherit;display:flex;flex-direction:column;transition:transform .2s,border-color .2s,box-shadow .2s;padding:0}
+.sp-card:hover{transform:translateY(-3px);border-color:#0084ff;box-shadow:0 14px 32px rgba(0,102,219,.14)}
+.sp-card-img{position:relative;height:96px;overflow:hidden;background:#eef5ff}
+.sp-rt-banner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 50%,#dbeafe 0%,#f0f7ff 70%,#ffffff 100%);padding-top:12px}
+.sp-rt-banner img{width:52px!important;height:52px!important;border-radius:50%;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(0,102,219,.2);object-fit:cover}
+.sp-card-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .45s ease}
+.sp-card:hover .sp-card-img img{transform:scale(1.05)}
+.sp-card-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,.05) 0%,rgba(255,255,255,.78) 100%)}
+.sp-card-tag{position:absolute;top:10px;left:12px;z-index:2;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;
+  background:rgba(0,102,219,.92);color:#fff;box-shadow:0 3px 10px rgba(0,102,219,.24)}
+.sp-card-body{padding:12px 15px 14px;display:flex;flex-direction:column;gap:5px;flex:1}
+.sp-card-t{font-size:15.5px;font-weight:800;color:#0f172a}
+.sp-card-d{font-size:12.5px;color:#475569;line-height:1.55;flex:1}
+.sp-card-cta{margin-top:8px;display:inline-flex;align-items:center;justify-content:center;width:100%;padding:8px 12px;
+  border-radius:9px;background:#f0f7ff;color:#0066db;border:1px solid #bfdbfe;font-size:12.5px;font-weight:700;transition:all .16s}
+.sp-card:hover .sp-card-cta{background:#0066db;color:#fff;border-color:#0066db}
+.sp-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid #e6edf6;
+  font-size:12px;color:#64748b;flex-wrap:wrap}
+.sp-checks{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sp-checks span{display:inline-flex;align-items:center;gap:4px}
+.sp-checks b{color:#0066db}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes dotb{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 
 /* 布局 */
 .app{position:relative;z-index:1;display:flex;height:100dvh;width:100vw}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
 
-/* Header */
-.header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px}
-.brand-mark{width:34px;height:34px;border-radius:10px;background:var(--pgrad);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--p1) 40%,transparent);transition:background .6s}
-.brand-name{font-size:16px;font-weight:700;letter-spacing:1px}
-.brand-sub{font-size:11px;color:var(--faint);letter-spacing:.5px}
-.personas{display:flex;gap:4px;background:var(--panel-strong);border:1px solid var(--line);border-radius:999px;padding:2px}
-.persona{position:relative;border:none;background:transparent;color:var(--dim);
-  font-size:13px;padding:6px 16px;border-radius:999px;cursor:pointer;
-  font-family:inherit;transition:color .3s;
-  /* 两个汉字在窄屏会被挤成竖排（"先生"变"先/生"）——不许断行 */
-  white-space:nowrap;flex-shrink:0}
-.persona.on{color:#fff;background:var(--pgrad);font-weight:600;box-shadow:0 3px 12px color-mix(in srgb,var(--p1) 35%,transparent)}
+/* Header — 知乎原生极简一级顶栏（品牌 | 三大模式 | 账号与工具） */
+.header{display:flex;align-items:center;gap:14px;padding:9px 20px;background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--line);flex-shrink:0}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.brand-mark{width:34px;height:34px;border-radius:9px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;transition:transform .2s}
+.brand-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.brand-name{font-size:15.5px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.brand-sub{font-size:10.5px;color:var(--faint);letter-spacing:.3px;white-space:nowrap}
+@media(max-width:1240px){.brand-sub{display:none}}
+
+/* 人格共读专属单人格顶栏 + 8 大心理学/文言人格图鉴浮层 */
+.chat-persona-bar{position:relative;display:flex;align-items:center;gap:10px;padding:8px 20px;background:#f8fafd;border-bottom:1px solid #e6edf5;flex-shrink:0;flex-wrap:wrap}
+.pp-cur{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.pp-emb{width:32px;height:32px;border-radius:50%;color:#fff;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.16);background:#fff;border:2px solid #0066db}
+.pp-emb img{width:100%;height:100%;object-fit:cover;display:block}
+.qp-p9-av{width:18px;height:18px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.tl-av-img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid #dbe4f0}
+/* 四标签顶栏在带右侧栏的「人格共读」下自适应防重叠 */
+.main{min-width:0}
+.app:not(.mode-alt) .header{gap:6px;padding:8px 14px;flex-wrap:wrap;row-gap:6px;overflow:visible}
+.app:not(.mode-alt) .brand-sub{display:none}
+.app:not(.mode-alt) .zh-mode{padding:5px 9px;font-size:11.5px}
+.app:not(.mode-alt) .dsrc,.app:not(.mode-alt) .sfx-btn,.app:not(.mode-alt) .judge-trigger{padding:4px 8px;font-size:11px}
+@media (max-width:1240px){
+  .app:not(.mode-alt) .dsrc-t{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+.theme-row{display:flex;gap:6px;padding:4px 2px 2px}
+.theme-btn{flex:1;border:1px solid var(--line-strong);background:#fff;color:#334155;border-radius:8px;padding:6px 8px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.theme-btn.on,.theme-btn:hover{border-color:#0066db;color:#0066db;background:#eff6ff}
+.pp-cur-t{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pp-cur-t b{font-size:14px;font-weight:800;color:#0f172a}
+.pp-cur-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eaf3ff;color:#0066db}
+.pp-btn{border:1px solid #bfdbfe;background:#fff;color:#0066db;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .16s}
+.pp-btn:hover{background:#0066db;color:#fff;border-color:#0066db}
+.pp-pop{display:none;position:absolute;top:calc(100% + 6px);left:20px;z-index:85;width:min(760px,92vw);
+  background:#ffffff;border:1px solid #d5e2f2;border-radius:16px;padding:16px;
+  box-shadow:0 22px 60px rgba(15,23,42,.18),0 2px 10px rgba(0,102,219,.08)}
+.pp-pop.show{display:block}
+.pp-pop-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;font-size:12.5px;color:#475569}
+.pp-pop-h b{color:#0f172a;font-size:13.5px}
+.pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:58vh;overflow-y:auto}
+@media(max-width:680px){.pp-grid{grid-template-columns:1fr}}
+.pp-card{text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:10px 12px;cursor:pointer;font-family:inherit;
+  display:flex;align-items:flex-start;gap:10px;transition:all .16s}
+.pp-card:hover{background:#f0f7ff;border-color:#0084ff;transform:translateY(-1px)}
+.pp-card.on{background:#eaf3ff;border-color:#0066db;box-shadow:0 0 0 2px rgba(0,102,219,.12)}
+.pp-card-b{min-width:0;flex:1}
+.pp-card-top{display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap}
+.pp-card-top b{font-size:13.5px;color:#0f172a}
+.pp-card-top span{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#fff;color:#475569;border:1px solid #e2e8f0}
+.pp-card-role{font-size:11.5px;color:#475569;line-height:1.42;margin-bottom:3px}
+.pp-card-q{font-size:11px;color:#0066db;line-height:1.4;font-style:italic}
+.cpb-meta{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--dim);flex:1;overflow:hidden}
+.cpb-dot{width:6px;height:6px;border-radius:50%;background:#0084ff;flex-shrink:0}
+.cpb-desc{color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpb-title{color:#0f172a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.cpb-links{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.cpb-links a{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;text-decoration:none;background:#eef6ff;color:#0066db;border:1px solid #cce3ff;white-space:nowrap}
+.cpb-links a:hover{background:#0066db;color:#fff}
+.cpb-links a.cmt{background:#f5f3ff;color:#7c3aed;border-color:#ddd6fe}
+.cpb-links a.cmt:hover{background:#7c3aed;color:#fff}
+.cpb-acts{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.board h4{display:flex;align-items:center;justify-content:space-between}
+.board-x{border:none;background:transparent;color:var(--faint);font-size:15px;cursor:pointer;padding:0 4px;line-height:1}
+.board-x:hover{color:var(--text)}
+@media(max-width:860px){.cpb-desc{display:none}}
 .skins{display:flex;gap:8px;margin-left:auto;align-items:center;flex-shrink:0}
 /* 顶栏右侧留出安全边距：+5 提示原来贴着右边缘被裁掉 */
 .header{padding-right:24px}
@@ -214,13 +358,15 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 聊天流 */
 .msgs{flex:1;overflow-y:auto;padding:24px 24px 32px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth;max-width:960px;width:100%;margin:0 auto}
 .msg{display:flex;gap:10px;animation:msgin .45s cubic-bezier(.2,0,0,1) both}
+.msg.msg-instant{animation:none!important;opacity:1!important;transform:none!important}
 /* ★ 2026-11-29 反应速度差：三个人格的回话节奏不同 —— 纯前端，不改语义。
    先生：先想清楚再开口（停顿最久，出现得稳）；
    同伴：同桌抢话（几乎立刻）；
    恋人：慢半拍，像在斟酌。 */
-[data-persona="先生"] .msgs .msg{animation-delay:.55s}
-[data-persona="同伴"] .msgs .msg{animation-delay:0s}
-[data-persona="恋人"] .msgs .msg{animation-delay:.32s}
+/* 三个人格切换秒现，不延迟隐藏气泡 */
+[data-persona="先生"] .msgs .msg,
+[data-persona="同伴"] .msgs .msg,
+[data-persona="恋人"] .msgs .msg{animation-delay:0s}
 @media (prefers-reduced-motion: reduce){.msg{animation:none}}
 @keyframes msgin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .msg.user{flex-direction:row-reverse}
@@ -343,9 +489,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .send-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
 .send-btn svg{width:17px;height:17px}
 
-/* 侧栏（桌面） */
-.side{width:330px;flex-shrink:0;border-left:1px solid var(--line);background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);display:flex;flex-direction:column;padding:20px 16px;gap:22px;overflow-y:auto}
-.side-sec h3{font-size:11px;color:var(--faint);letter-spacing:2.5px;margin-bottom:12px}
+/* 侧栏（桌面）— 紧凑清爽，680px 笔记本首屏不裁切 */
+.side{width:296px;flex-shrink:0;border-left:1px solid var(--line);background:var(--panel);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);display:flex;flex-direction:column;padding:14px 14px;gap:12px;overflow-y:auto}
+.side-sec h3{font-size:11px;color:var(--faint);letter-spacing:2px;margin-bottom:8px}
 /* 等级卡 */
 .level-card{padding:16px;border-radius:var(--r-lg);background:var(--panel-strong);border:1px solid var(--line);display:flex;align-items:center;gap:15px}
 .lv-ring{position:relative;width:66px;height:66px;flex-shrink:0}
@@ -631,7 +777,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 语音 */
 .voice-btn{margin-top:4px;align-self:flex-start;background:none;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 10px;font-size:11px;cursor:pointer;transition:all .2s;font-family:inherit}
 .voice-btn:hover{color:var(--p1);border-color:var(--p1)}
-.voice-on{position:fixed;bottom:76px;right:20px;z-index:30;padding:8px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font-size:12px;cursor:pointer;font-family:inherit;backdrop-filter:blur(12px)}
+.voice-on{position:static;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font-size:11.5px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0}
 .voice-on.active{color:var(--p1);border-color:var(--p1)}
 
 /* 思维导图 */
@@ -722,10 +868,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 
 /* ── 区域1 顶栏 ── */
 :root[data-skin="知乎"] .header{background:#ffffff;border-bottom:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
-:root[data-skin="知乎"] .brand-mark{background:#192233;border-radius:6px;box-shadow:none}
-:root[data-skin="知乎"] .personas{background:transparent;border:none;border-radius:0;padding:0;gap:2px}
-:root[data-skin="知乎"] .persona{color:var(--dim);border-radius:0;padding:8px 12px;min-height:36px;border-bottom:2px solid transparent}
-:root[data-skin="知乎"] .persona.on{color:var(--p1);background:transparent;font-weight:650;box-shadow:none;border-bottom-color:var(--p1)}
+:root[data-skin="知乎"] .brand-mark{background:transparent;border-radius:9px;box-shadow:none}
+:root[data-skin="知乎"] .personas{background:#eef2f7;border:1px solid #dfe7f2;border-radius:999px;padding:2px;gap:3px}
+:root[data-skin="知乎"] .persona{color:#475569;border-radius:999px;padding:5px 12px;min-height:30px;border-bottom:none}
+:root[data-skin="知乎"] .persona.on{color:#fff;background:#0066db;font-weight:700;box-shadow:0 3px 10px rgba(0,102,219,.24);border-bottom:none}
 :root[data-skin="知乎"] .dsrc{background:var(--p2);border-color:var(--p2);color:#fff}
 :root[data-skin="知乎"] .dsrc:hover{border-color:var(--p2);color:#fff;background:#0052b3}
 :root[data-skin="知乎"] .dsrc-dot{background:#fff}
@@ -735,6 +881,69 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 :root[data-skin="知乎"] .console-btn:hover,:root[data-skin="知乎"] .tour-btn:hover{border-color:var(--p1);color:var(--p1);background:#fff}
 :root[data-skin="知乎"] .voice-on{background:#fff;border:1px solid var(--line-strong);color:var(--dim)}
 :root[data-skin="知乎"] .sys-dot{background:#fff;border:1px solid var(--line-strong)}
+/* 顶栏「评审入口 ▾」下拉菜单：把评委辅助工具干净收纳，不挤占主导航 */
+.judge-menu{position:relative;flex-shrink:0}
+.judge-trigger{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);color:var(--dim);font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .2s}
+.judge-trigger:hover,.judge-menu.open .judge-trigger{border-color:var(--p1);color:var(--p1)}
+.judge-trigger .jm-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+.judge-pop{position:absolute;top:calc(100% + 8px);right:0;min-width:210px;padding:8px;border-radius:10px;background:var(--bg2);border:1px solid var(--line-strong);box-shadow:0 16px 40px rgba(0,0,0,.22);display:none;flex-direction:column;gap:6px;z-index:260}
+.judge-menu.open .judge-pop{display:flex}
+.judge-pop button{width:100%;justify-content:flex-start;text-align:left;border-radius:7px!important;padding:8px 12px!important;font-size:12.5px!important;min-height:36px!important;display:flex;align-items:center;gap:8px}
+.judge-pop .sys-dot{width:100%;height:auto;border-radius:7px;padding:8px 12px;gap:8px;font-size:12.5px;color:var(--dim)}
+.judge-pop .hb-entry{border:1px solid var(--line-strong);background:var(--panel);color:var(--dim);cursor:pointer;font-family:inherit}
+.judge-pop .hb-entry:hover{border-color:var(--p1);color:var(--p1)}
+:root[data-skin="知乎"] .judge-trigger{background:#fff}
+:root[data-skin="知乎"] .judge-pop{background:#fff;box-shadow:0 14px 36px rgba(15,23,42,.16)}
+.vd-next-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vd-next-btn{border:1px solid var(--p1);background:var(--p2);color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.vd-next-btn.ghost{background:transparent;color:var(--p1)}
+.vd-next-btn:hover{opacity:.9}
+/* ===== 超薄单行压箱底收藏快捷带（把 75%+ 垂直视野还给三师对话） ===== */
+.hero-deck{max-width:960px;width:100%;margin:8px auto 0;padding:0 20px;flex-shrink:0}
+.hero-deck-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px}
+.hero-deck-cap{font-size:11.5px;font-weight:600;color:var(--dim);display:flex;align-items:center;gap:6px}
+.hero-deck-cap b{color:var(--text)}
+.hero-deck-toggle{border:none;background:transparent;color:var(--p1);font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;padding:2px 6px;border-radius:4px}
+.hero-deck-toggle:hover{background:rgba(0,132,255,.08)}
+.hero-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:4px}
+@media(max-width:1040px){.hero-cards{grid-template-columns:1fr}}
+.hc-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;transition:border-color .18s,box-shadow .18s}
+.hc-card:hover{border-color:#0084ff;box-shadow:0 4px 14px rgba(0,102,219,.08)}
+.hc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px}
+.hc-topic{background:#eaf3ff;color:#0066db;padding:1px 7px;border-radius:999px;font-weight:700;white-space:nowrap}
+.hc-age{color:#d97706;font-weight:600;white-space:nowrap}
+.hc-title{font-size:12.5px;font-weight:700;color:#0f172a;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc-acts{display:flex;gap:5px}
+.hc-btn{flex:1;border:1px solid #0066db;background:#0066db;color:#fff;border-radius:6px;padding:4px 6px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;transition:opacity .15s}
+.hc-btn.ghost{background:#fff;color:#0066db;border-color:#bfdbfe}
+.hc-btn:hover{opacity:.88}
+
+/* 单行极简认知画像缎带（原 130px → 38px，清爽不挤占对话流） */
+.profile-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 20px;
+  background:#fff;border-bottom:1px solid var(--line);flex-shrink:0;flex-wrap:wrap}
+.ps-ribbon-l{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#334155;flex-wrap:wrap}
+.ps-ribbon-l b{color:#0f172a;font-weight:800}
+.ps-ribbon-l .ps-hl{color:#0066db;font-weight:800}
+.ps-ribbon-l .ps-sep{color:#cbd5e1}
+.ps-ribbon-r{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap}
+.ps-pill{border:1px solid #d5e2f2;background:#f8fbff;color:#0066db;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
+.ps-pill:hover{background:#0066db;color:#fff;border-color:#0066db}
+.ps-pill.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+.ps-pill.ghost:hover{border-color:#0084ff;color:#0066db;background:#f0f7ff}
+/* 侧栏真实领域掌握进度条 */
+.dom-prog{display:flex;flex-direction:column;gap:7px;padding:2px}
+.dp-row{cursor:pointer;padding:5px 7px;border-radius:7px;border:1px solid transparent;transition:background .15s,border-color .15s}
+.dp-row:hover{background:var(--panel-strong);border-color:var(--line)}
+.dp-top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-bottom:4px}
+.dp-top b{color:var(--text);font-weight:600}
+.dp-top span{font-size:10.5px;color:var(--dim)}
+.dp-bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden}
+.dp-bar i{display:block;height:100%;border-radius:999px;background:var(--pgrad);transition:width .5s ease}
+.dp-foot{font-size:10.5px;color:var(--faint);text-align:center;margin-top:2px}
+.judge-pop .skins-row{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:12px;color:var(--dim)}
+.judge-pop .skins-row:hover{border-color:var(--p1);color:var(--p1)}
+.judge-pop .skins{margin-left:0}
+.judge-pop .skin-dot{width:14px;height:14px}
 
 /* ── 区域2 卡片基型 ── */
 :root[data-skin="知乎"] .favcard{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 3px rgba(18,18,18,.06)}
@@ -773,11 +982,15 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 :root[data-skin="知乎"] .tour-actions button.primary{background:var(--p2);border-color:var(--p2)}
 :root[data-skin="知乎"] .ladder-you{background:var(--p2)}
 
-/* ── 区域6 overlay（统一知乎卡片：白底 + 蓝色主按钮）── */
-:root[data-skin="知乎"] .imp-card,:root[data-skin="知乎"] .af-box,:root[data-skin="知乎"] .console-panel,:root[data-skin="知乎"] .card-panel{background:#fff;border:1px solid var(--line);border-radius:6px}
-:root[data-skin="知乎"] .overlay-bg{background:rgba(18,18,18,.45);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* ── 区域6 overlay（统一知乎卡片：实底不透字 + 遮罩柔虚化 + 蓝色主按钮）── */
+:root[data-skin="知乎"] .imp-card,:root[data-skin="知乎"] .af-box,:root[data-skin="知乎"] .console-panel,:root[data-skin="知乎"] .card-panel,:root[data-skin="知乎"] .route-card{background:#ffffff;border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 20px 60px rgba(15,23,42,.22)}
+:root[data-skin="知乎"] .gcard{background:#ffffff;border:1px solid var(--line-strong);box-shadow:0 24px 64px rgba(15,23,42,.24)}
+:root[data-skin="知乎"] .gcard-inner{background:#ffffff}
+:root[data-skin="知乎"] .overlay-bg{background:rgba(15,23,42,.58);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 :root[data-skin="知乎"] .gcard-btn{background:var(--p2);box-shadow:none}
 :root[data-skin="知乎"] .mm-root{background:var(--p2)}
+:root[data-skin="知乎"] .sm-root{background:#f8fafc}
+.lg-unlit{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px dashed var(--faint);background:rgba(100,116,139,.15);margin-right:5px;vertical-align:middle}
 /* 皮肤选择器：知乎色板（实色蓝，识别度来自配色而非 logo） */
 .skin-swatch[data-c="知乎"]{background:#0084ff}
 
@@ -1010,26 +1223,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 /* 2026-11-29：自动填演示数据时的说明条 */
 .imm-auto-note{font-size:12px;color:var(--dim);background:color-mix(in srgb,var(--amber) 8%,transparent);
   border-left:2px solid color-mix(in srgb,var(--amber) 45%,transparent);padding:7px 10px;margin:0 0 10px}
-/* 认知画像条 —— 编辑式排版：大号衬线数字 + 发丝分隔线，靠对比而不靠装饰 */
-.profile-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;padding:2px 24px 12px;
-  flex-shrink:0;border-bottom:1px solid var(--line);margin-bottom:4px}
-.ps-item{flex:1;display:flex;flex-direction:column;gap:3px;padding-right:16px;
-  border-right:1px solid var(--line);margin-right:16px}
-.ps-item:last-child{border-right:none;margin-right:0;padding-right:0}
-.ps-num{font-family:ui-serif,Georgia,"Songti SC","Noto Serif SC",serif;
-  font-size:24px;line-height:1.05;letter-spacing:-.02em;color:var(--text);
-  font-variant-numeric:tabular-nums;font-weight:600}
-.ps-num small{font-size:12px;font-weight:400;color:var(--dim);margin-left:2px;letter-spacing:0}
-.ps-lab{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:var(--faint)}
-.ps-verdict{flex-basis:100%;width:100%;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--text)}
-.ps-sub{font-size:12px;color:var(--dim);margin-top:2px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:880px){
-  .profile-strip{padding:2px 12px 10px;overflow-x:auto}
-  .ps-item{min-width:104px}
-  .ps-num{font-size:22px}
-  .ps-lab{letter-spacing:1.4px}
-}
+/* 旧版大块画像条已升级为上方 38px 极简缎带 .profile-strip */
 
 /* 输入框上方的快捷引用条：12 chip = 两行 × 6，行内可换行、移动端行内横滚 */
 .composer-tools{display:flex;flex-direction:column;gap:6px;padding:8px 24px 0;flex-shrink:0}
@@ -2053,7 +2247,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .insight-flash.collide .if-core{animation-delay:.95s}
 .insight-flash.collide .if-text{animation-delay:1.05s}
 
-.insight-flash{position:fixed;inset:0;z-index:300;display:flex;
+.insight-flash{position:fixed;inset:0;z-index:300;display:flex;pointer-events:none!important;
   align-items:center;justify-content:center;pointer-events:none;
   visibility:hidden;opacity:0}
 /* 没有背景的居中文字会直接叠在卡片上，读起来像渲染错乱。
@@ -2344,7 +2538,14 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
 .mtab.on{color:var(--p1)}
 .mpage{display:none;flex:1;overflow-y:auto;padding:20px 16px 32px;flex-direction:column;gap:18px}
 .mpage.on{display:flex}
-@media (max-width:880px){
+@media (min-width:741px){
+  .mtabs{display:none!important}
+  .mpage,.mpage.on{display:none!important}
+}
+@media (max-width:960px) and (min-width:741px){
+  .side{width:254px!important;min-width:240px!important}
+}
+@media (max-width:740px){
   .side{display:none}
   .mtabs{display:flex}
   .msg-body{max-width:88%}
@@ -2404,15 +2605,93 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   .gcard{max-width:92vw}
   .gcard-inner{padding:20px 16px 16px}
   .gender-pick{max-width:100%}
+  /* ===== 全站移动端适配（390x844 底部导航 + 单行清爽顶栏 + 防横溢） ===== */
+  .header{padding:8px 12px!important;gap:6px!important;flex-wrap:nowrap!important}
+  .brand-name{font-size:14.5px}
+  #sfxToggle{display:none!important}
+  .dsrc .dsrc-t{display:inline-block!important;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dsrc{padding:0 9px!important;min-height:32px!important;font-size:11px!important}
+  .judge-trigger{padding:5px 9px!important;font-size:11px!important}
+  .zh-modes{position:fixed!important;left:0;right:0;bottom:0;z-index:95;width:100%;border-radius:0!important;
+    border:0!important;border-top:1px solid #e2e8f0!important;background:rgba(255,255,255,.97)!important;
+    backdrop-filter:blur(12px);padding:6px 6px calc(6px + env(safe-area-inset-bottom))!important;
+    justify-content:space-around!important;box-shadow:0 -4px 16px rgba(15,23,42,.07)}
+  .zh-mode{flex:1;text-align:center;padding:7px 4px!important;font-size:11px!important}
+  .app:not(.mode-alt) .input-bar{margin-bottom:54px}
+  .composer-tools{padding:6px 10px!important}
+  .chat-persona-bar{padding:7px 12px!important;gap:6px!important}
+  .pp-pop{left:8px!important;right:8px!important;width:auto!important;max-height:70dvh}
+  #mobFab{bottom:124px!important;right:12px!important}
+  body.mode-alt #mobFab{display:none!important}
+  .auth-gate{padding:12px}
+  .ag-card{padding:20px 16px 16px;border-radius:18px}
+  .splash{padding:10px;align-items:flex-start}
+  .sp-shell{max-height:92dvh;overflow-y:auto;padding:16px 14px;border-radius:16px}
+  .sp-grid{grid-template-columns:1fr!important;gap:9px}
+  .sp-hero-h{font-size:19px!important}
+  .sp-hero-p{font-size:12.5px;margin-bottom:12px}
 }
 
 /* 滚动条 */
 ::-webkit-scrollbar{width:5px}
 ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:2px}
 ::-webkit-scrollbar-track{background:transparent}
+
+/* ===== 极简普通人模式（默认） + 10 秒可选评委解说弹窗 + 9 人格组件 ===== */
+body.ui-simple .exp-only,
+body.ui-simple .zone-n,
+body.ui-simple #secTools,
+body.ui-simple .imm-entry-d,
+body.ui-simple .lv-info .d{display:none!important}
+.exp-prompt{position:fixed;right:20px;top:66px;bottom:auto;z-index:1180;width:min(330px,90vw);
+  background:#fff;border:1px solid #cfe2ff;border-radius:16px;padding:14px 16px;
+  box-shadow:0 16px 42px rgba(15,23,42,.16);display:none;flex-direction:column;gap:8px}
+.exp-prompt.show{display:flex}
+.exp-p-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.exp-p-head b{font-size:13.5px;color:#0f172a}
+.exp-p-x{border:none;background:transparent;color:#94a3b8;font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
+.exp-p-desc{font-size:12px;color:#475569;line-height:1.55}
+.exp-p-acts{display:flex;gap:8px;margin-top:2px}
+.exp-p-btn{flex:1;border:none;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s}
+.exp-p-btn.pri{background:#0066db;color:#fff}
+.exp-p-btn.pri:hover{background:#0052b3}
+.exp-p-btn.sec{background:#f1f5f9;color:#475569}
+.exp-p-btn.sec:hover{background:#e2e8f0}
+.exp-p-note{font-size:11px;color:#94a3b8}
+
+/* 9 人格增强速览层（输入框上方我的收藏/热榜） */
+.qp-zh-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.qp-zh-a{font-size:11.5px;font-weight:700;color:#0066db;text-decoration:none;background:#f0f7ff;border:1px solid #cfe2ff;border-radius:999px;padding:3px 10px}
+.qp-zh-a:hover{background:#e0efff}
+.qp-pri{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:12px;
+  border:none;background:linear-gradient(135deg,#0084ff,#0066db);color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;
+  box-shadow:0 6px 16px rgba(0,102,219,.24);margin-bottom:8px;text-align:left}
+.qp-pri:hover{filter:brightness(1.06)}
+.qp-pri small{display:block;font-size:11px;font-weight:500;opacity:.92;margin-top:2px}
+.qp-p9-label{font-size:11px;color:var(--dim);font-weight:700;margin:4px 0 6px}
+.qp-p9-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.qp-p9-btn{border:1px solid var(--line-strong);background:#fff;color:var(--fg);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;
+  cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+.qp-p9-btn:hover{border-color:#0084ff;color:#0066db;background:#f0f7ff}
+.qp-p9-btn.cur{border-color:#0066db;background:#eff6ff;color:#0066db}
+.qp-p9-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.qp-act-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.qp-act-btn{border:1px solid var(--line-strong);background:#f8fafc;color:var(--fg);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;
+  cursor:pointer;font-family:inherit;text-align:left;transition:all .15s}
+.qp-act-btn:hover{border-color:#0084ff;color:#0066db;background:#f0f7ff}
+.qp-act-btn.hot{border-color:#fed7aa;background:#fff7ed;color:#c2410c}
+.qp-act-btn.hot:hover{background:#ffedd5}
+.tl-tabs{overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:thin;padding-bottom:4px}
+.tl-tab{flex-shrink:0}
+.tl-row-wrap{display:flex;align-items:center;gap:6px}
+.tl-row-wrap .tl-row{flex:1;min-width:0}
+.tl-del{border:1px solid var(--line);background:#fff;color:var(--faint);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px;flex-shrink:0}
+.tl-del:hover{border-color:#ef4444;color:#ef4444;background:#fef2f2}
+.tl-av-dot{width:28px;height:28px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.af-read,.dp-read-sw{flex-wrap:wrap!important}
 </style>
 </head>
-<body>
+<body class="ui-simple">
 <div class="skin-bg" id="skinBg"></div>
 <div class="persona-aura"></div>
 <div class="persona-mark" id="personaMark" aria-hidden="true"></div>
@@ -2424,7 +2703,7 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   <div class="gcard" style="max-width:min(420px,90vw)">
     <div class="gcard-inner" style="text-align:left">
       <div class="gcard-ribbon">30 秒上手</div>
-      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到认知修炼系统</div>
+      <div class="gcard-title" id="guideTitle" style="font-size:18px">欢迎来到知辩</div>
       <div class="gcard-sub" id="guideSub" style="text-align:left">把知乎收藏夹，变成你的技能树</div>
       <div class="gcard-rows" id="guideRows"></div>
       <div style="display:flex;gap:10px;align-items:center">
@@ -2437,42 +2716,120 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   </div>
 </div>
 
-<!-- Splash：认知生长动画（四幕，把三套体验串成一条叙事） -->
-<div class="splash" id="splash">
-  <div class="sp-stage">
-    <!-- 幕1：收藏如卡片堆落下 —— 数字由真实收藏夹填入，不写死 -->
-    <div class="sp-act sp-act1" id="spAct1">
-      <div class="sp-cards" id="spCards"></div>
-      <div class="sp-line sp-l1" id="spL1">你收了一堆文章</div>
-      <div class="sp-sub sp-s1">每一篇都写着「以后再看」</div>
-    </div>
-    <!-- 幕2：塌缩成一个问题 -->
-    <div class="sp-act sp-act2" id="spAct2">
-      <div class="sp-collapse" id="spCollapse"></div>
-      <div class="sp-line sp-l2">读懂了几层？</div>
-      <div class="sp-sub sp-s2">收藏不等于理解</div>
-    </div>
-    <!-- 幕3：三条路径裂变 -->
-    <div class="sp-act sp-act3" id="spAct3">
-      <svg class="sp-branch" viewBox="0 0 600 200" aria-hidden="true">
-        <path d="M300 190 Q300 110 120 40" class="sp-path p1" fill="none"/>
-        <path d="M300 190 Q300 100 300 30" class="sp-path p2" fill="none"/>
-        <path d="M300 190 Q300 110 480 40" class="sp-path p3" fill="none"/>
-      </svg>
-      <div class="sp-branches">
-        <div class="sp-br sp-br1"><b>陪你挖</b><span>三种人格 · 四层阶梯</span></div>
-        <div class="sp-br sp-br2"><b>照见你</b><span>9 屏认知剖面</span></div>
-        <div class="sp-br sp-br3"><b>连成网</b><span>可交互认知星图</span></div>
+<!-- AuthGate：知乎原生全屏登录首页（先登录 → 登录后弹开场页 → 叉掉进入体验） -->
+<div class="auth-gate" id="authGate" role="dialog" aria-label="登录知乎账号">
+  <div class="ag-card">
+    <div class="ag-top">
+      <div class="ag-mark"><img class="zb-icon-img" src="assets/icons/zhibian_prism.webp" alt="知辩"></div>
+      <div>
+        <div class="ag-title">知辩 · 刷知乎真知 · 辩底层逻辑</div>
+        <span class="ag-pill">知乎黑客松 S3 · AI × 知识与探索</span>
       </div>
     </div>
-    <!-- 幕4：落版 -->
-    <div class="sp-act sp-act4" id="spAct4">
-      <div class="sp-logo">认知修炼</div>
-      <div class="sp-tagline">从收藏，到真的懂</div>
+    <p class="ag-desc">登录你的知乎账号，同步个人收藏与阅读兴趣，开启 0ms 极速刷知乎、1v1 辩论实战与 10 人格看山圆桌。</p>
+    <div class="ag-guide">
+      <img src="assets/icons/kanshan_guide.webp" alt="知乎看山引导员">
+      <div class="ag-guide-txt"><b>看山引导员</b>：点下方一键授权，我带你把沉睡收藏唤醒成一场 10 人格圆桌大辩论！</div>
+    </div>
+    <div class="ag-alert" id="agAlert"></div>
+    <button class="ag-btn-zhihu" id="agOAuthBtn" type="button">知乎账号一键登录（OAuth）</button>
+    <div class="ag-div">或选择快速体验通道</div>
+    <div class="ag-sec-list">
+      <button class="ag-btn-sec" id="agSelfBtn" type="button">
+        <span>📚 使用本人已接入收藏登录</span>
+        <span class="ag-sub" id="agSelfSub">真实收藏 · 即点即入</span>
+      </button>
+      <button class="ag-btn-sec guest" id="agGuestBtn" type="button">
+        <span>✨ 游客免登直接体验</span>
+        <span class="ag-sub">无需账号</span>
+      </button>
+    </div>
+    <div class="ag-foot">
+      <span>只读同步，绝不代发任何知乎内容</span>
+      <button id="agImportLink" type="button">手动粘贴导入收藏</button>
     </div>
   </div>
-  <div class="sp-progress"><i id="spBar"></i></div>
-  <button class="sp-skip" id="spSkip">跳过 →</button>
+</div>
+
+<!-- Splash：3 秒看懂产品的知乎旗舰开场展示页（登录后弹出，叉掉或点卡即刻体验） -->
+<div class="splash gone" id="splash" role="dialog" aria-hidden="true" aria-label="知辩产品概览">
+  <div class="sp-shell">
+    <div class="sp-top">
+      <div class="sp-badge-row">
+        <span class="sp-ey">知乎黑客松 S3 · AI × 知识与探索</span>
+        <span class="sp-ey sub" id="spFavBadge">已接入知乎真实收藏 · 8-Port 可吸收架构</span>
+      </div>
+      <button class="sp-close-x" id="spSkip" type="button">✕ 关闭直接体验</button>
+    </div>
+    <div class="sp-hero-row">
+      <div class="sp-hero-main">
+        <h1 class="sp-hero-h">像刷抖音一样<em>极速刷知乎</em>，和 <em>10 大看山认知透镜</em>围桌激辩</h1>
+        <p class="sp-hero-p">聚焦<b>「AI × 知识与探索」</b>：0ms 预载秒刷真实知乎原文与收藏，绝不伪造评论；<b>10 大看山认知透镜（5 位理性拆解 + 5 位大众破壁）</b>圆桌激辩——点谁头顶想法气泡谁就起立发言！</p>
+      </div>
+      <div class="sp-guide">
+        <img src="assets/icons/kanshan_guide.webp" alt="知乎看山引导员">
+        <div class="sp-guide-b"><strong>看山引导员已就位</strong>点下方任一模式秒进体验，也可以随时点右上角 ✕ 直接开刷～</div>
+      </div>
+    </div>
+    <div class="sp-grid">
+      <button class="sp-card" data-go="feed" type="button">
+        <div class="sp-card-img">
+          <img src="assets/hero_feed_prism.jpg" alt="极速刷知乎">
+          <span class="sp-card-tag">0ms 预载 · 新文+热榜+收藏</span>
+        </div>
+        <div class="sp-card-body">
+          <div class="sp-card-t">🔥 刷知乎（极速版）</div>
+          <div class="sp-card-d">按你口味刷全站知乎新文与收藏！先看真实知乎原文概要、AI 锐评与多方争议透视，点任意观点直通辩论或圆桌。</div>
+          <span class="sp-card-cta">立即秒刷 →</span>
+        </div>
+      </button>
+      <button class="sp-card" data-go="debate" type="button">
+        <div class="sp-card-img">
+          <img src="assets/hero_debate_arena.jpg" alt="知友辩论场">
+          <span class="sp-card-tag">客观公正 / 10人格 / 串子</span>
+        </div>
+        <div class="sp-card-body">
+          <div class="sp-card-t">⚔️ 辩论场</div>
+          <div class="sp-card-d">默认 ⚖️ 客观公正 拆逻辑摆事实，也能切 🎭 10 人格 或 🤡 串子整活；AI 陪练与知乎真人无限轮续打。</div>
+          <span class="sp-card-cta">进入辩论场 →</span>
+        </div>
+      </button>
+      <button class="sp-card" data-go="roundtable" type="button">
+        <div class="sp-card-img">
+          <div class="sp-rt-banner">
+            <img src="assets/personas/xiansheng.webp" alt="先生">
+            <img src="assets/personas/laoge.webp" alt="贴吧老哥">
+            <img src="assets/personas/qile.webp" alt="高级串子">
+          </div>
+          <span class="sp-card-tag">NEW · 点想法气泡请TA发言</span>
+        </div>
+        <div class="sp-card-body">
+          <div class="sp-card-t">🪑 圆桌辩论</div>
+          <div class="sp-card-d">10 位看山形象人格围坐圆桌，头顶冒出实时想法气泡！想听谁说点谁的想法，发言完瞬间引爆其他 9 位新想法！</div>
+          <span class="sp-card-cta">主持圆桌开辩 →</span>
+        </div>
+      </button>
+      <button class="sp-card" data-go="workbench" type="button">
+        <div class="sp-card-img">
+          <img src="assets/hero_aha_bridge.jpg" alt="10人格共读">
+          <span class="sp-card-tag">10 位看山人格 · 写回知乎</span>
+        </div>
+        <div class="sp-card-body">
+          <div class="sp-card-t">🎭 人格共读</div>
+          <div class="sp-card-d">文言先生、贴吧老哥、高级串子、反驳陆铮、依恋绵绵、讨好林屿、高敏感苏瑾等 10 位看山人格任切深读。</div>
+          <span class="sp-card-cta">挑个人格开聊 →</span>
+        </div>
+      </button>
+    </div>
+    <div class="sp-foot">
+      <div class="sp-checks">
+        <span><b>✓</b> 接入 4 项知乎官方开放能力（含 5000次/天站内搜索）</span>
+        <span><b>✓</b> 8-Port 零耦合可被知乎吸收架构 · 真实原文可溯源</span>
+        <span><b>✓</b> 默认极简清爽，10 秒后可选「评委解说模式」</span>
+      </div>
+      <span>点任意一张卡片立即开始</span>
+    </div>
+  </div>
 </div>
 
 <!-- 思维导图 overlay -->
@@ -2637,7 +2994,10 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
       失败会直说原因——绝不把「没拉到」冒充空收藏。</p>
     <div id="loginBody"><p class="imp-note">正在检查凭证状态…</p></div>
     <div class="lg-err" id="loginErr"></div>
-    <div class="imp-row"><span class="imp-st" id="loginSt"></span></div>
+    <div class="imp-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span class="imp-st" id="loginSt"></span>
+      <button class="imp-btn ghost" id="logoutGateBtn" type="button" style="font-size:11.5px;padding:6px 11px">退出登录（回到登录页）</button>
+    </div>
   </div>
 </div>
 <div class="arch-overlay" id="archOverlay" aria-hidden="true">
@@ -2686,8 +3046,9 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   <div id="smDetail" class="sm-detail"></div>
   <div class="sm-legend">
     <span><i class="lg-hub"></i>枢纽技能（连接多个领域）</span>
-    <span><i class="lg-skill"></i>技能</span>
+    <span><i class="lg-skill"></i>已点亮技能</span>
     <span><i class="lg-domain"></i>领域</span>
+    <span><i class="lg-unlit"></i>待点亮收藏（点击开读）</span>
     <span class="sm-tip">点节点看详情 · 拖动节点可移动</span>
   </div>
 </div>
@@ -2728,68 +3089,86 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   <div class="main">
     <div class="header">
       <div class="brand">
-        <div class="brand-mark" id="brandMark">修</div>
+        <div class="brand-mark" id="brandMark"><img class="zb-icon-img" src="assets/icons/zhibian_prism.webp" alt="知辩"></div>
         <div>
-          <div class="brand-name">认知修炼</div>
-          <div class="brand-sub" id="brandSub">你收藏了 47 篇，读懂了几层？</div>
+          <div class="brand-name">知辩</div>
+          <div class="brand-sub" id="brandSub">刷知乎真知 · 辩底层逻辑</div>
         </div>
       </div>
-      <div class="personas" id="personas">
-        <button class="persona on" data-p="先生" title="先生 · 苏格拉底式追问——不告诉你答案，用问题逼你想清楚">先生</button>
-        <button class="persona" data-p="同伴" title="阿修 · 同伴共读找茬——我当初也卡这儿，咱俩一起抠">阿修</button>
-        <button class="persona" data-p="恋人" title="月见 · 赛博伴侣共读——提升认知的同时，情感需求也有落脚点">月见</button>
+      <div class="zh-modes" id="zhModes" role="tablist" aria-label="知乎模式切换">
+        <button class="zh-mode" data-m="feed" title="0ms 预载极速刷知乎新文、热榜与收藏，评论区一键开辩">🔥 刷知乎</button>
+        <button class="zh-mode" data-m="debate" title="默认客观公正，支持切换 10 种看山人格或串子整活，无限轮实战">⚔️ 辩论场</button>
+        <button class="zh-mode" data-m="roundtable" title="10 位看山形象人格围坐圆桌，点谁的想法气泡谁就起立发言！">🪑 圆桌辩论</button>
+        <button class="zh-mode on" data-m="workbench" title="10 种看山人格单格清爽深读与知乎回写">🎭 人格共读</button>
       </div>
-      <button class="dsrc" id="dataSrc" title="登录 / 数据来源 · 点击打开登录弹窗">
-        <span class="dsrc-dot"></span><span class="dsrc-t">登录知乎</span>
-      </button>
-      <button class="console-btn" id="btnRoute" title="3 分钟评审路线：按顺序看三站">3 分钟路线</button>
-      <button class="console-btn" id="btnConsole" title="演示控制台：8 个体验一张地图">▦ 演示控制台</button>
-      <button class="tour-btn" id="btnTour" title="分步导览：高亮讲解每个入口">◎ 演示导览</button>
-      <button class="voice-on" id="voiceToggle" onclick="toggleVoice()">🔇 自动语音</button>
-      <button class="sys-dot" id="sysDot" title="系统状态 · 技术透明度">
-        <span class="sys-dot-in"></span>
-      </button>
-      <div class="skins" title="切换皮肤" onclick="toggleSkinPop()" style="cursor:pointer">
-        <span class="skin-dot on" data-k="书斋"></span>
-        <span class="skin-dot" data-k="夜航"></span>
-        <span class="skin-dot" data-k="糖纸"></span>
-        <span class="skin-more" style="font-size:10px;color:var(--faint);margin-left:2px;flex-shrink:0">+7</span>
+      <div class="header-right">
+        <button class="dsrc" id="dataSrc" title="登录 / 数据来源 · 点击打开登录弹窗">
+          <span class="dsrc-dot"></span><span class="dsrc-t">登录知乎</span>
+        </button>
+        <button class="sfx-btn on" id="sfxToggle" type="button" title="开关顿悟与连击微音效">🔊 音效</button>
+        <div class="judge-menu" id="judgeMenu">
+          <button class="judge-trigger" id="judgeMenuBtn" type="button" title="评委解说模式、产品概览与技术透明度">
+            <span class="jm-dot"></span>评审入口 ▾
+          </button>
+          <div class="judge-pop" id="judgeMenuPop">
+            <button class="console-btn" id="btnExplainer" type="button" onclick="toggleExplainerMode();document.getElementById('judgeMenuPop').classList.remove('show')" title="开启后显示算法实时驾驶舱与技术说明">💡 评委解说模式：关</button>
+            <button class="console-btn" id="btnOverview" type="button" onclick="showSplashAgain();document.getElementById('judgeMenuPop').classList.remove('show')" title="重新打开产品概览开场页">✨ 产品概览（开场页）</button>
+            <button class="sys-dot" id="sysDot" title="系统状态 · 技术透明度">
+              <span class="sys-dot-in"></span><span>技术透明度 · 实时状态</span>
+            </button>
+            <div class="theme-row">
+              <button class="theme-btn on" type="button" onclick="setSkin('知乎');this.classList.add('on');this.nextElementSibling.classList.remove('on')">☀️ 知乎亮色</button>
+              <button class="theme-btn" type="button" onclick="setSkin('夜航');this.classList.add('on');this.previousElementSibling.classList.remove('on')">🌙 夜间深色</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="skin-popover" id="skinPop"></div>
     </div>
-    <!-- ★ 三个人格 = 三条独立对话线，各有自己的消息流与上下文。
-         切人格就是切窗口，而不是把三句话挤进同一个时间线。 -->
-    <!-- ★ 认知画像条：用他自己的真实数字做第一眼记忆点（不是插画，是数据） -->
+    <!-- ★ 四大核心独立舞台：🔥 刷知乎 · ⚔️ 辩论场 · 🪑 10人格圆桌辩论 · 🎭 人格共读 -->
+    <div id="feedStage" class="mode-stage" aria-label="极速刷知乎"></div>
+    <div id="debateStage" class="mode-stage" aria-label="知友辩论场"></div>
+    <div id="roundtableStage" class="mode-stage" aria-label="10 人格看山圆桌大辩论"></div>
+    <!-- ★ 极简单行认知画像缎带（38px，清爽呈现真实收藏概况与快捷动作） -->
     <div class="profile-strip" id="profileStrip" aria-hidden="true"></div>
+    <!-- ★ 人格共读专属单人格切换栏（10 位看山形象人格随时切换 + 知乎原文/评论直达） -->
+    <div class="chat-persona-bar" id="chatPersonaBar">
+      <div class="pp-cur" id="curPersonaBadge">
+        <span class="pp-emb" id="ppCurEmb"><img src="assets/personas/xiansheng.webp" alt="先生"></span>
+        <div class="pp-cur-t">
+          <b id="ppCurName">先生</b>
+          <span class="pp-cur-badge" id="ppCurTag">浅近文言宗师</span>
+        </div>
+      </div>
+      <button class="pp-btn" id="personaPickerBtn" type="button" title="从 10 位看山形象人格中自由切换">🎭 切换人格（10 种）▾</button>
+      <div class="cpb-meta">
+        <span class="cpb-dot"></span>
+        <span class="cpb-desc" id="tbDesc">浅近文言 · 拆逻辑前提</span>
+        <span class="tb-sep">·</span>
+        <span class="cpb-title" id="tbTitle">新对话</span>
+      </div>
+      <div class="cpb-links" id="cpbZhihuLinks" style="display:none"></div>
+      <div class="cpb-acts">
+        <button class="tb-btn" id="tbNew" type="button" title="在当前人格下开一段新对话">＋ 新对话</button>
+        <button class="tb-btn ghost" id="tbHist" type="button" title="查看对话记录">对话记录</button>
+      </div>
+      <div class="pp-pop" id="personaPickerPop" role="dialog" aria-label="选择共读人格"></div>
+    </div>
+    <!-- ★ 超薄单行压箱底收藏快捷带（可收起，不挤占下方宽敞对话视野） -->
+    <div class="hero-deck" id="heroDeck" style="display:none"></div>
     <div class="msgs" id="msgs-先生" data-p="先生"></div>
     <div class="msgs" id="msgs-同伴" data-p="同伴" style="display:none"></div>
     <div class="msgs" id="msgs-恋人" data-p="恋人" style="display:none"></div>
     <div class="interrupt" id="interrupt" onclick="doInterrupt()">
       <span>✋ 打断一下 · 这里没懂</span>
     </div>
-    <!-- ★ 输入框上方的快捷引用：把热榜 / 自己的收藏直接引用进对话 -->
+    <!-- ★ 输入框上方极简 4 大高频快捷工具（已清理旧版冗余弹窗） -->
     <div class="composer-tools" id="composerTools">
-      <!-- ★ 玩法 A 梯队解锁：核心组 5 chip +「+ 更多」默认可见；
-           进阶组 7 chip 默认收起，第一个已验锚点（/api/anchors count>0）
-           出现时自动展开成完整两行。置灰逻辑仍由 ctRefreshGates 按真实数据刷新。
-           ≤720px 每行横向滚动（见 .ct-row 媒体查询）。 -->
       <div class="ct-row" id="ctRowCore">
-        <button class="ct-chip" id="ctHot">知乎热榜</button>
-        <button class="ct-chip" id="ctFav">我的收藏</button>
-        <button class="ct-chip" id="ctResume" disabled title="还没有卡点记忆——聊几句，这里会记住你卡在哪">继续上次</button>
-        <button class="ct-chip" id="ctInsight" disabled title="至少 2 篇收藏（或读过 2 篇）才能找跨文章的联系">今日认知</button>
-        <button class="ct-chip" id="ctSearch" title="输入任意问题，搜知乎相关讨论并拆成 2-3 种立场">搜问题</button>
-        <button class="ct-chip ct-more" id="ctMore" title="点亮第一个认知锚点，进阶招式自动解锁">+ 更多</button>
-      </div>
-      <div class="ct-row" id="ctRowAdv" style="display:none">
-        <button class="ct-chip" id="ctMap" disabled title="先在热榜/收藏里选一篇，才有立场可拆">立场地图</button>
-        <button class="ct-chip" id="ctQuiz" disabled title="出题端点连接中…">考我一下</button>
-        <button class="ct-chip" id="ctReview" disabled title="记忆曲线里还没有到期项——学会后这里会亮">今天复习</button>
-        <button class="ct-chip" id="ctPub" disabled title="还没有学习记录——先读懂一篇再来写回答">写成回答</button>
-        <button class="ct-chip" id="ctArch" disabled title="还没有收藏——导入后就能考古放了最久没读的那几篇">收藏考古</button>
-        <button class="ct-chip" id="ctQuote" disabled title="还没有已验证的认知锚点——对话里验证通过一条，这里会亮">金句卡</button>
-        <button class="ct-chip" id="ctHotCat" title="按分类看热榜，你收藏最多的话题排第一">热榜分类</button>
-        <span class="ct-hint" id="ctHint"></span>
+        <button class="ct-chip" id="ctFav">📚 我的收藏</button>
+        <button class="ct-chip" id="ctHot">🔥 知乎热榜</button>
+        <button class="ct-chip" id="ctPubClean" onclick="try{afOpen({title:(typeof CUR_TOPIC!=='undefined'&&CUR_TOPIC&&CUR_TOPIC.title)||'',excerpt:(typeof CUR_TOPIC!=='undefined'&&CUR_TOPIC&&CUR_TOPIC.content)||''})}catch(e){}" title="把你的想法整理成知乎高赞回答">✍️ 帮我写回答</button>
+        <button class="ct-chip" id="ctRoundtable" onclick="try{window.__switchMode&&window.__switchMode('roundtable',(typeof CUR_TOPIC!=='undefined'&&CUR_TOPIC&&CUR_TOPIC.title)?{topic:CUR_TOPIC.title,context:CUR_TOPIC.content||'',url:CUR_TOPIC.url||''}:undefined)}catch(e){}" title="把当前话题拉进 10 位看山人格圆桌激辩">🪑 去圆桌辩论</button>
       </div>
     </div>
     <div class="input-bar">
@@ -2802,140 +3181,41 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
     </div>
     <div class="mtabs">
       <button class="mtab on" data-t="chat"><svg viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 20l1-5.4A8.5 8.5 0 1 1 21 11.5Z" stroke="currentColor" stroke-width="1.8"/></svg>对话</button>
-      <button class="mtab" data-t="tree"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v6m0 0v6m0 0v6M12 9H6a3 3 0 0 1 0-6h12a3 3 0 0 1 0 6h-6Zm0 6H6a3 3 0 0 0 0 6h12a3 3 0 0 0 0-6h-6Z" stroke="currentColor" stroke-width="1.8"/></svg>技能树</button>
+      <button class="mtab" data-t="tree"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v6m0 0v6m0 0v6M12 9H6a3 3 0 0 1 0-6h12a3 3 0 0 1 0 6h-6Zm0 6H6a3 3 0 0 0 0 6h12a3 3 0 0 0 0-6h-6Z" stroke="currentColor" stroke-width="1.8"/></svg>收获</button>
       <button class="mtab" data-t="me"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" stroke="currentColor" stroke-width="1.8"/></svg>我的</button>
     </div>
   </div>
 
-  <!-- 侧栏（play5 §6：三区分层 01 此刻 / 02 认知资产 / 03 进阶工具） -->
+  <!-- 极简清爽侧栏：保留「我的知识地图（认知星图）」+「30 秒看懂兴趣偏好」+「我最常看的话题」+「写回知乎/去圆桌」，彻底移除旧版 RPG 等级环/技能卡/记忆曲线/进阶工具 -->
   <div class="side">
-    <!-- 01 此刻：我在哪（等级环缩小 + 当前文章 + 到期复习红点） -->
-    <div class="side-sec side-now" id="secNow">
-      <h3 class="zone-h"><span class="zone-n">01</span> 此刻</h3>
-      <div class="level-card" id="levelCard" title="再点亮经验，解锁「请先生讲一篇新文」">
-        <div class="lv-ring">
-          <svg width="52" height="52" viewBox="0 0 66 66">
-            <defs><linearGradient id="lvGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c8cff"/><stop offset="100%" stop-color="#4ade80"/></linearGradient></defs>
-            <circle cx="33" cy="33" r="28" stroke="var(--panel-strong)" stroke-width="5" fill="none"/>
-            <circle id="lvArc" cx="33" cy="33" r="28" stroke="#7c8cff" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="44" style="transition:stroke-dashoffset 1s cubic-bezier(.2,0,0,1);filter:drop-shadow(0 0 4px rgba(124,140,255,.5))"/>
-          </svg>
-          <div class="num"><b id="lvl">3</b><span>LV</span></div>
-        </div>
-        <div class="lv-info">
-          <div class="t">修行者 · 第 <span id="lvlTier">3</span> 阶</div>
-          <div class="d" id="lvDesc">再点亮 <b style="color:var(--amber)" id="xpRemain">40</b> 经验，解锁「请先生讲一篇新文」</div>
-        </div>
-      </div>
-      <div class="now-row">
-        <span class="now-art" title="当前在读的篇目">📖 <i id="nowArtName">还没读文章</i></span>
-        <button class="now-due" id="nowDue" style="display:none" title="记忆曲线里有到期项——点去温故">🔔 <b id="nowDueN">0</b></button>
-      </div>
-    </div>
-    <!-- 02 认知资产：我攒了什么（星图 hero + 沉浸横幅 + 技能树/技能卡/记忆曲线 tabs） -->
-    <div class="side-sec side-assets" id="secAssets">
-      <h3 class="zone-h"><span class="zone-n">02</span> 认知资产</h3>
+    <div class="side-sec side-assets" id="secAssets" style="padding-top:14px">
+      <h3 class="zone-h">我的兴趣与地图</h3>
       <button class="km-exp-btn asset-hero" id="btnStarMap"
-        title="打开全屏可交互认知星图">✧ 打开认知星图（可交互）</button>
-      <button class="imm-entry imm-slim" id="btnImmersion" title="8 屏，刷完你自己的认知剖面">
+        title="用互动图谱看清你收藏和读过的所有话题">🗺️ 我的知识地图（认知星图）</button>
+      <button class="imm-entry imm-slim" id="btnImmersion" title="30 秒看懂你最常看什么、最在意什么">
         <span class="imm-entry-glow"></span>
-        <span class="imm-entry-t">沉浸式回顾</span>
-        <span class="imm-entry-d">8 屏，刷完你自己的认知剖面</span>
-        <span class="imm-entry-go">开始 ↓</span>
+        <span class="imm-entry-t">⚡ 30 秒看懂我的兴趣偏好</span>
+        <span class="imm-entry-d">零模型调用 · 刷完你的兴趣画像</span>
+        <span class="imm-entry-go">去看 →</span>
       </button>
-      <div class="asset-tabs" id="assetTabs">
-        <button class="asset-tab on" data-t="tree" title="读懂一篇，就长出一根枝">技能树</button>
-        <button class="asset-tab" data-t="cards" title="完成验证后点亮的技能卡">技能卡</button>
-        <button class="asset-tab" data-t="mem" title="你快要忘的，会自己回来找你">记忆曲线</button>
+      <div style="font-size:12px;font-weight:800;color:var(--fg);margin:10px 0 6px;display:flex;align-items:center;justify-content:space-between">
+        <span>📊 我最常看的话题</span>
+        <span style="font-size:11px;font-weight:500;color:var(--faint)">来自你的知乎收藏</span>
       </div>
       <div class="asset-pane on" id="apTree">
         <div class="tree-wrap" id="treeWrap"></div>
-        <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">换一篇收藏试试（八卦向）</button>
-      </div>
-      <div class="asset-pane" id="apCards">
-        <div id="cards"><div class="empty-hint">完成验证后，<br>点亮你的第一张技能卡</div></div>
-      </div>
-      <div class="asset-pane" id="apMem">
-        <div id="memPanel"><div class="empty-hint">学会后，这里会显示<br>每项技能还记得多少</div></div>
-        <div class="asset-sub">轨迹</div>
-        <div id="learnLog"><div class="empty-hint">点亮技能后，这里会记录你的修炼足迹</div></div>
-      </div>
-      <div class="asset-ladder" id="secLadder" style="display:none">
-        <h3 title="一篇收藏，你能挖到第几层">认知阶梯</h3>
-        <div id="ladderPanel"></div>
-        <div id="loopPanel" data-empty="1" style="margin-top:10px"></div>
+        <button class="gcard-btn" style="margin-top:12px;padding:10px 0;font-size:12.5px" id="nextArt">✍️ 帮我写知乎回答</button>
+        <button class="km-exp-btn" style="margin-top:8px;width:100%" id="sideRtBtn" type="button" onclick="try{window.__switchMode&&window.__switchMode('roundtable')}catch(e){}">🪑 去 10 人格圆桌辩论</button>
       </div>
     </div>
-    <!-- 03 进阶工具：还能玩什么（默认折叠，虚线暗示「还有更多」） -->
-    <div class="side-sec side-tools" id="secTools">
-      <h3 class="zone-h"><span class="zone-n">03</span> 进阶工具</h3>
-      <button class="tools-t" id="toolsToggle" type="button">＋ 进阶工具（洞察链 · 礼物 · 考古 · 立场地图）<span class="tools-dot" id="toolsDot" style="display:none"></span></button>
-      <div class="tools-body" id="toolsBody" style="display:none">
-        <div class="tools-grp">
-          <div class="tools-cap" title="你以为不相干的两篇，其实是同一件事">洞察链</div>
-          <div class="insight-entry">
-            <button class="mm-btn" id="btnChain">
-              <span class="mm-ico">⟡</span>
-              <span><b>两件事其实是同一件</b><i>在你学过的文章里找结构</i></span>
-            </button>
-            <button class="mm-btn" id="btnGaps">
-              <span class="mm-ico">◈</span>
-              <span><b>你以为懂了的盲区</b><i>不是没学过，是缺一块</i></span>
-            </button>
-            <button class="mm-btn" id="btnGrowth">
-              <span class="mm-ico">↗</span>
-              <span><b>你在变深</b><i id="growthHint">同一件事，当时 vs 现在</i></span>
-            </button>
-            <button class="mm-btn" id="btnBadges">
-              <span class="mm-ico">✦</span>
-              <span><b>认知徽章</b><i id="badgeHint">奖励的是思维方式，不是打卡</i></span>
-            </button>
-          </div>
-        </div>
-        <div class="tools-grp">
-          <div class="tools-cap" title="升一级，换一件能立刻用的工具">升级礼物</div>
-          <div class="gift-wrap" id="giftWrap"></div>
-          <button class="mm-btn gift-open" id="btnGifts">
-            <span class="mm-ico">✦</span>
-            <span><b>你收到的思维工具</b><i id="giftHint">升级不只有权限，还有能立刻用的东西</i></span>
-          </button>
-        </div>
-        <div class="tools-grp">
-          <div class="tools-cap" title="从学到写再到参与：官方选题推荐、看自己创作下的评论（只读）">知乎参与</div>
-          <div class="insight-entry">
-            <button class="mm-btn" id="btnQr">
-              <span class="mm-ico">▦</span>
-              <span><b>选题推荐</b><i>收藏话题 + 热榜，值得答的问题</i></span>
-            </button>
-            <button class="mm-btn" id="btnMc">
-              <span class="mm-ico">◈</span>
-              <span><b>我的评论区</b><i>只看本人创作下的评论（只读）</i></span>
-            </button>
-          </div>
-        </div>
-        <div class="tools-grp">
-          <div class="tools-cap">带走 / 回溯</div>
-          <div style="display:flex;gap:6px;margin-bottom:8px">
-            <button class="km-exp-btn" id="btnCard" style="flex:1;min-width:0"
-              title="把你的认知状态生成一张可分享的名片">◈ 认知名片</button>
-            <button class="km-exp-btn" id="btnArch" style="flex:1;min-width:0"
-              title="把你的知乎收藏夹铺成时间长河">⌛ 收藏夹考古</button>
-          </div>
-          <div class="mm-entry" id="mmEntry">
-            <button class="mm-btn" id="mmBtnArticle">
-              <span class="mm-ico">🧠</span>
-              <span><b>当前文章导图</b><i id="mmArtName">还没读文章</i></span>
-            </button>
-            <button class="mm-btn" id="mmBtnTopic">
-              <span class="mm-ico">⚖️</span>
-              <span><b>热榜立场地图</b><i>把争议拆成 N 个立场</i></span>
-            </button>
-            <button class="mm-btn" id="mmBtnMap">
-              <span class="mm-ico">🗺️</span>
-              <span><b>我的知识地图</b><i id="kmCount">还没点亮技能</i></span>
-            </button>
-          </div>
-        </div>
-      </div>
+    <!-- 隐藏兼容占位，防止后台旧逻辑访问 DOM 报空指针 -->
+    <div style="display:none" aria-hidden="true">
+      <span id="lvl">3</span><span id="lvlTier">3</span><span id="xpRemain">40</span><span id="lvDesc"></span>
+      <svg><circle id="lvArc" r="28"/></svg>
+      <span id="nowArtName"></span><button id="nowDue"><b id="nowDueN">0</b></button>
+      <div id="cards"></div><div id="memPanel"></div><div id="learnLog"></div>
+      <div id="secLadder"><div id="ladderPanel"></div><div id="loopPanel"></div></div>
+      <span id="mmArtName"></span><span id="kmCount"></span>
     </div>
   </div>
 
@@ -2967,7 +3247,22 @@ body::after{content:"";position:fixed;left:0;right:0;top:0;height:38vh;z-index:0
   </div>
 </div>
 
-<script src="persona-text.js"></script>
+<!-- 10 秒后非阻塞浮层：询问评委是否需要开启解说模式（随时可在评审入口重新开关） -->
+<div class="exp-prompt" id="explainerPrompt" role="dialog" aria-label="评委解说模式询问">
+  <div class="exp-p-head">
+    <b>💡 需要开启「评委解说模式」吗？</b>
+    <button class="exp-p-x" id="expPromptX" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="exp-p-desc">现在默认展示最清爽的普通用户界面。如果你正在评审，可以一键开启解说模式，随时查看<b>推荐算法驾驶舱、技术说明与进阶工具</b>。</div>
+  <div class="exp-p-acts">
+    <button class="exp-p-btn pri" id="expPromptOn" type="button">开启解说模式</button>
+    <button class="exp-p-btn sec" id="expPromptOff" type="button">不用，保持极简</button>
+  </div>
+  <div class="exp-p-note">之后随时可在右上角「评审入口 ▾」里重新开启或关闭</div>
+</div>
+
+<script src="persona-text.js?v=20261206q"></script>
+<script src="custom-persona.js?v=20261206q"></script>
 <script src="handbook.js"></script>
 <script src="handbook-detail.js"></script>
 <script>
@@ -3066,10 +3361,36 @@ function renderLog(){
        <span class="log-time">${esc(x.t)}</span>
      </div>`).join('');
 }
-function AI_AVATAR(){
-  if(persona==='恋人') return (loverGender==='girl') ? 'assets/lover_girl.png' : 'assets/lover_boy.png';
-  // 先生/同伴用 WebP（12-18KB，比 PNG 小 90%）
-  return persona==='先生' ? 'assets/teacher.webp' : 'assets/buddy.webp';
+function getPersonaMeta(p){
+  const list = window.PERSONA_CATALOG || [];
+  return list.find(x => x.id === p || x.name === p) || list[0] || {
+    id: '先生', name: '先生', badge: '浅近文言宗师', short_tag: '文言拆前提',
+    role: '以浅近文言拆解逻辑前提', color: '#0066db', emblem: '文',
+    sample_quote: '观君所论，似已执果为因。', greeting: '善哉，请择一卷共析之。'
+  };
+}
+function _monogramSvg(emblem, color){
+  const ch = encodeURIComponent(emblem || '修');
+  const c1 = encodeURIComponent(color || '#0066db');
+  return `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='32' fill='${c1}'/><text x='32' y='41' text-anchor='middle' font-size='28' font-weight='800' font-family='sans-serif' fill='%23ffffff'>${ch}</text></svg>`;
+}
+function AI_AVATAR(p){
+  const who = p || persona || '先生';
+  const m = getPersonaMeta(who);
+  if(m && m.avatar) return m.avatar;
+  const fallbackMap = {
+    '先生':'assets/personas/xiansheng.webp',
+    '同伴':'assets/personas/axiu.webp',
+    '恋人':'assets/personas/yuejian.webp',
+    '反驳型':'assets/personas/luzheng.webp',
+    '依恋型':'assets/personas/mianmian.webp',
+    '讨好型':'assets/personas/linyu.webp',
+    '高敏感':'assets/personas/sujin.webp',
+    '毒舌极简':'assets/personas/jichen.webp',
+    '串子':'assets/personas/qile.webp',
+    '贴吧':'assets/personas/laoge.webp',
+  };
+  return fallbackMap[who] || 'assets/personas/xiansheng.webp';
 }
 // 皮肤池：8 款全风格，完成验证随机掉落
 // 皮肤池：4 档稀有度，权重越低越难获得（越华丽越稀有）
@@ -3170,7 +3491,7 @@ function renderUpset(t){
       <span class="upset-new">${esc(sp.neu)}</span></div>
   </div>`;
 }
-const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const now = ()=>{const d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 
 // 每个浏览器一个稳定会话 id（多标签页/多人同时演示互不串数据）
@@ -3205,69 +3526,150 @@ async function api(path, opts={}){
 }
 
 // ============ 消息渲染 ============
-// 三条独立消息流：MS() 返回「当前人格」自己的那个面板
-const MS_IDS = {'先生':'msgs-先生','同伴':'msgs-同伴','恋人':'msgs-恋人'};
-// ★ P1：命名统一——对外显示名一律「先生 / 阿修 / 月见」。
-// 内部 key（同伴/恋人）不动（接口、DOM id、测试全用它），只统一「评委看到的字」。
-const PNAME = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+// 多人格独立消息流：按需懒创建每个看山人格的独立面板（10 种人格互不串台）
+const MS_IDS = {'先生':'msgs-先生','同伴':'msgs-同伴','恋人':'msgs-恋人','反驳型':'msgs-反驳型','依恋型':'msgs-依恋型','讨好型':'msgs-讨好型','高敏感':'msgs-高敏感','毒舌极简':'msgs-毒舌极简','串子':'msgs-串子','贴吧':'msgs-贴吧'};
+const PNAME = {'先生':'先生','同伴':'阿修','恋人':'月见','反驳型':'陆铮','依恋型':'绵绵','讨好型':'林屿','高敏感':'苏瑾','毒舌极简':'纪沉','串子':'齐乐','贴吧':'老哥'};
+function getAllPersonaIds(){
+  return (window.PERSONA_CATALOG && window.PERSONA_CATALOG.length)
+    ? window.PERSONA_CATALOG.map(x => x.id)
+    : ['先生','同伴','恋人','反驳型','依恋型','讨好型','高敏感','毒舌极简','串子','贴吧'];
+}
+function getPersonaDisplayName(p){
+  const m = getPersonaMeta(p);
+  return (m && m.name) || PNAME[p] || p;
+}
+function getPersonaColor(p){
+  const m = getPersonaMeta(p);
+  return (m && m.color) || '#0066db';
+}
+function getTrioPersonas(curP){
+  const cur = curP || persona || '先生';
+  const all = getAllPersonaIds();
+  const pick = [cur];
+  const preferred = ['先生','反驳型','贴吧','串子','同伴','高敏感'];
+  for(const x of preferred){
+    if(pick.length >= 3) break;
+    if(all.includes(x) && !pick.includes(x)) pick.push(x);
+  }
+  for(const x of all){
+    if(pick.length >= 3) break;
+    if(!pick.includes(x)) pick.push(x);
+  }
+  return pick;
+}
+function ensurePane(p){
+  const id = MS_IDS[p] || ('msgs-' + p);
+  MS_IDS[p] = id;
+  let elPane = document.getElementById(id);
+  if(!elPane){
+    elPane = document.createElement('div');
+    elPane.className = 'msgs';
+    elPane.id = id;
+    elPane.dataset.p = p;
+    elPane.style.display = 'none';
+    const main = document.querySelector('.main');
+    const intr = document.getElementById('interrupt');
+    if(main && intr) main.insertBefore(elPane, intr);
+    else if(main) main.appendChild(elPane);
+  }
+  return elPane;
+}
 function MS(){
-  return document.getElementById(MS_IDS[persona] || 'msgs-先生')
-      || document.getElementById('msgs-先生');
+  return ensurePane(persona || '先生');
 }
 function scrollMsgs(){ const m = MS(); if(m) m.scrollTop = m.scrollHeight; }
-// 当前人格的消息面板（三条独立对话线；测试与调试统一走它）
 window.activePane = () => MS();
-// 顶部线程标签：一眼看出"现在这条对话是谁"
 const THREAD_LABEL = {
-  '先生': {t:'先生', d:'只问不答 · 拆你的前提'},
-  '同伴': {t:'阿修', d:'同桌 · 一起啃这篇'},
-  '恋人': {t:'月见', d:'记得你卡在哪'},
+  '先生': {t:'先生', d:'浅近文言 · 拆逻辑前提'},
+  '同伴': {t:'阿修', d:'热血伙伴 · 并肩找茬'},
+  '恋人': {t:'月见', d:'温柔陪伴 · 情境锚定'},
+  '反驳型': {t:'陆铮', d:'反驳型人格 · 极限压测'},
+  '依恋型': {t:'绵绵', d:'依恋型人格 · 反向费曼'},
+  '讨好型': {t:'林屿', d:'讨好型人格 · 极致夸夸'},
+  '高敏感': {t:'苏瑾', d:'高敏感 HSP · 潜台词雷达'},
+  '毒舌极简': {t:'纪沉', d:'第一性原理 · 三行拆骨'},
+  '串子': {t:'齐乐', d:'高级串子 · 顺着说到荒谬'},
+  '贴吧': {t:'老哥', d:'贴吧老哥 · 专治大词装逼'},
 };
-function paintThreadLabel(p){
-  let box = document.getElementById('threadBar');
-  if(!box){
-    box = document.createElement('div');
-    box.id = 'threadBar';
-    box.className = 'thread-bar';
-    const main = document.querySelector('.main');
-    const msgs = document.getElementById(MS_IDS['先生']);
-    if(main && msgs) main.insertBefore(box, msgs);
-    else if(main) main.insertBefore(box, main.firstChild);
+function paintZhihuLinks(title, url){
+  const box = document.getElementById('cpbZhihuLinks');
+  if(!box) return;
+  if(!title && !url){ box.style.display='none'; box.innerHTML=''; return; }
+  const lk = (typeof window.__zhLinks === 'function')
+    ? window.__zhLinks(title, url)
+    : { zhihu: url || ('https://www.zhihu.com/search?type=content&q='+encodeURIComponent(title||'知乎')),
+        comment: (url ? url.split('#')[0]+'#comment' : ('https://www.zhihu.com/search?type=content&q='+encodeURIComponent(title||'知乎'))) };
+  box.style.display = 'inline-flex';
+  box.innerHTML = `<a href="${esc(lk.zhihu)}" target="_blank" rel="noopener" title="跳转知乎阅读原文">📖 原文 ↗</a>`
+    + `<a class="cmt" href="${esc(lk.comment)}" target="_blank" rel="noopener" title="跳转知乎评论区">💬 评论区 ↗</a>`;
+}
+function renderPersonaPicker(){
+  const pop = document.getElementById('personaPickerPop');
+  if(!pop) return;
+  const list = window.PERSONA_CATALOG || [];
+  pop.innerHTML = `<div class="pp-pop-h">
+      <b>🎭 看山认知透镜（10 内置 + 自建人格）</b>
+      <button type="button" id="ppForgeBtn" style="border:1px solid #93c5fd;background:#eff6ff;color:#0066db;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit">✨ + 捏一个专属人格（如齐夏）</button>
+    </div>
+    <div class="pp-grid">${list.map(x => `
+      <button class="pp-card ${x.id===persona?'on':''}" data-pid="${esc(x.id)}" type="button">
+        <span class="pp-emb" style="border-color:${esc(x.color)}"><img src="${esc(x.avatar || AI_AVATAR(x.id))}" alt="${esc(x.name)}"></span>
+        <div class="pp-card-b">
+          <div class="pp-card-top"><b>${esc(x.name)}</b><span>${esc(x.badge)}</span></div>
+          <div class="pp-card-role">${esc(x.role)}</div>
+          <div class="pp-card-q">“${esc(x.sample_quote)}”</div>
+        </div>
+      </button>`).join('')}
+    </div>`;
+  const fb = pop.querySelector('#ppForgeBtn');
+  if(fb){
+    fb.onclick = (e)=>{
+      e.stopPropagation();
+      pop.classList.remove('show');
+      if(typeof window.openPersonaForge === 'function'){
+        window.openPersonaForge({ onCreated: (cp)=>{ if(cp && cp.id) setPersona(cp.id); } });
+      }
+    };
   }
-  const L = THREAD_LABEL[p] || {t:p, d:''};
+  pop.querySelectorAll('.pp-card').forEach(btn=>{
+    btn.onclick = ()=>{
+      pop.classList.remove('show');
+      setPersona(btn.dataset.pid);
+    };
+  });
+}
+function paintThreadLabel(p){
+  const m = getPersonaMeta(p);
+  const L = THREAD_LABEL[p] || {t:m.name, d:m.short_tag};
   const _title = threadTitle(p);
-  box.innerHTML = `<span class="tb-dot"></span><b>${L.t}</b>`
-    + `<span class="tb-d">${L.d}</span>`
-    + `<span class="tb-sep">·</span>`
-    + `<span class="tb-title" id="tbTitle">${esc(_title)}</span>`
-    + `<span class="tb-acts">`
-    + `  <button class="tb-btn" id="tbNew" title="在这个人格下开一段新对话">＋ 新对话</button>`
-    + `  <button class="tb-btn ghost" id="tbHist" title="查看三个人的对话记录">对话记录</button>`
-    + `</span>`;
+  const emb = document.getElementById('ppCurEmb');
+  const nm = document.getElementById('ppCurName');
+  const tg = document.getElementById('ppCurTag');
+  if(emb){ emb.innerHTML = `<img src="${esc(m.avatar || AI_AVATAR(p))}" alt="${esc(m.name)}">`; emb.style.borderColor = m.color || '#0066db'; }
+  if(nm) nm.textContent = m.name;
+  if(tg) tg.textContent = m.badge;
+  const descEl = document.getElementById('tbDesc');
+  const titleEl = document.getElementById('tbTitle');
+  if(descEl) descEl.textContent = L.d;
+  if(titleEl) titleEl.textContent = _title;
   const _n = document.getElementById('tbNew');
   if(_n) _n.onclick = ()=> newThread(p);
   const _h = document.getElementById('tbHist');
   if(_h) _h.onclick = ()=> openThreadList(p);
+  renderPersonaPicker();
 }
 function switchPane(p){
-  Object.keys(MS_IDS).forEach(k=>{
-    const e = document.getElementById(MS_IDS[k]);
-    if(e) e.style.display = (k === p) ? '' : 'none';
+  const target = ensurePane(p);
+  document.querySelectorAll('.msgs').forEach(e=>{
+    e.style.display = (e === target) ? '' : 'none';
   });
+  requestAnimationFrame(()=>{ try{ target.scrollTop = target.scrollHeight; }catch(_){} });
 }
-// 每个人的三条对话各有自己的上下文历史（模型只看到「当前这个人格」聊过什么）
-const PH = {'先生':[], '同伴':[], '恋人':[]};
-// 声明之后才挂到 window（放在声明前会触发 TDZ：
-// "Cannot access 'PH' before initialization" —— 整个脚本会崩，
-// 表现为开场不播、输入框永远 disabled）
+const PH = {'先生':[], '同伴':[], '恋人':[], '反驳型':[], '依恋型':[], '讨好型':[], '高敏感':[], '毒舌极简':[], '串子':[], '贴吧':[]};
 window.PH = PH;
-
-// ── 上下文容量与压缩（借鉴 Alma 的做法：超预算就把早期对话压实成摘要）──
-// 为什么必须做：每条人格只带最近 10 条，一旦聊过 30 轮，
-// 前面说过的话就全丢了 —— 用户会觉得"它不记得我了"。
-const CTX_BUDGET_CHARS = 4000;   // 超过这个字符数就压缩
-const CTX_KEEP = 10;             // 压缩后保留最近 N 条原文
-const PH_SUM = {'先生':'', '同伴':'', '恋人':''};
+const CTX_BUDGET_CHARS = 4000;
+const CTX_KEEP = 10;
+const PH_SUM = {'先生':'', '同伴':'', '恋人':'', '反驳型':'', '依恋型':'', '讨好型':'', '高敏感':'', '毒舌极简':'', '串子':'', '贴吧':''};
 window.PH_SUM = PH_SUM;
 
 function _phChars(arr){
@@ -3303,32 +3705,54 @@ function loadArchive(){ try{ return JSON.parse(localStorage.getItem(ARCHIVE_KEY)
 function saveArchive(list){ try{ localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list.slice(-40))); }catch(e){} }
 function archiveThread(p){
   const arr = PH[p] || [];
-  if(arr.length < 2) return null;          // 太短不占位
+  // 只要用户发过哪怕 1 条真实消息就值得归档；纯开场白不占历史列表
+  if(!arr.some(m => m && m.role === 'user' && String(m.content||'').trim())) return null;
   const list = loadArchive();
-  const item = {id:'t'+Date.now()+Math.floor(Math.random()*99), persona:p,
-                title:threadTitle(p), at:Date.now(),
+  const title = threadTitle(p);
+  // 去重：避免同一人格同一段未改动对话重复归档
+  const lastSame = [...list].reverse().find(x => x.persona === p);
+  if(lastSame && lastSame.title === title && (lastSame.messages||[]).length === arr.length){
+    return lastSame;
+  }
+  const item = {id:'t'+Date.now()+Math.floor(Math.random()*999), persona:p,
+                title:title, at:Date.now(),
                 sum: PH_SUM[p]||'', messages: arr.slice(-40)};
   list.push(item); saveArchive(list);
   return item;
 }
+function deleteArchivedThread(id){
+  const list = loadArchive().filter(x => x.id !== id);
+  saveArchive(list);
+}
 function resumeThread(id){
   const list = loadArchive();
-  const it = list.find(x=>x.id===id);
-  if(!it) return false;
+  const idx = list.findIndex(x=>x.id===id);
+  if(idx < 0) return false;
+  const it = list[idx];
   const p = it.persona || '先生';
+  // 先把当前人格未归档的真实对话安全存进归档，再把要恢复的那条从归档取出（避免来回切产生重复副本）
+  list.splice(idx, 1);
+  saveArchive(list);
+  const curArr = PH[p] || [];
+  if(curArr.some(m => m && m.role === 'user' && String(m.content||'').trim())){
+    archiveThread(p);
+  }
   PH[p] = (it.messages||[]).slice();
   PH_SUM[p] = it.sum || '';
-  const pane = document.getElementById(MS_IDS[p]);
-  if(pane) pane.innerHTML = '';
+  persona = p;
+  document.documentElement.dataset.persona = p;
+  const pane = ensurePane(p);
+  pane.innerHTML = '';
   try{ replayThread(p); }catch(e){}
+  switchPane(p);
+  try{ paintThreadLabel(p); }catch(e){}
   saveThreads();
+  enableInput(true);
   return true;
 }
 
-// ── 三条对话的持久化 ─────────────────────────────────────────
-// 用户要求：下次回来能接着上次的话题聊，并且能新建对话。
-// ★ 2026-11-29 修复：THREAD_KEY 必须包含 client_id，否则所有会话共享历史
-//   导致新会话加载到旧会话的消息 → 开场跳过逻辑触发 → 入口按钮不出现
+// ── 多人格对话持久化 ─────────────────────────────────────────
+// ★ THREAD_KEY 必须包含 client_id，否则多会话共享历史
 function getThreadKey(){ return 'tx_threads_v1_' + clientId(); }
 function saveThreads(){
   try{
@@ -3347,7 +3771,7 @@ function loadThreads(){
     if(!raw) return false;
     const d = JSON.parse(raw);
     let any = false;
-    Object.keys(PH).forEach(k=>{
+    getAllPersonaIds().forEach(k=>{
       const arr = (d.ph && d.ph[k]) || [];
       if(arr.length){ PH[k] = arr; any = true; }
       if(d.sum && d.sum[k]){ PH_SUM[k] = d.sum[k]; }
@@ -3355,24 +3779,25 @@ function loadThreads(){
     return any;
   }catch(e){ return false; }
 }
-// 把已保存的纯文本历史重放成气泡（不带按钮，只读）
+// 把已保存的纯文本历史准确重放到「对应人格 p」自己的面板，绝不串到当前人格面板（且立即显示，零白屏闪烁）
 function replayThread(p){
   const arr = PH[p] || [];
   if(!arr.length) return;
-  const pane = document.getElementById(MS_IDS[p]);
-  if(!pane) return;
+  const pane = ensurePane(p);
+  pane.innerHTML = '';
   arr.forEach(m=>{
     const who = m.role === 'user' ? 'user' : 'ai';
-    addMsg(who, el('div','bubble', esc(String(m.content||''))));
+    const body = addMsg(who, el('div','bubble', esc(String(m.content||''))), '', p);
+    if(body && body.parentElement) body.parentElement.classList.add('msg-instant');
   });
 }
-// 对话记录：三个人格各自的最近话题，点一条就接着聊
+// 对话记录：支持「全部」+ 全部 9 个人格切换、安全接续与删除
 function openThreadList(cur){
   let ov = document.getElementById('threadListOv');
   if(!ov){
     ov = el('div','tl-overlay'); ov.id='threadListOv';
     ov.innerHTML = '<div class="tl-card">'
-      + '<div class="tl-head"><b>对话记录</b>'
+      + '<div class="tl-head"><b>对话记录（10 种看山人格全保留）</b>'
       + '<button class="tl-x" id="tlClose" aria-label="关闭">×</button></div>'
       + '<div class="tl-tabs" id="tlTabs"></div>'
       + '<div class="tl-body" id="tlBody"></div>'
@@ -3383,46 +3808,61 @@ function openThreadList(cur){
   }
   const tabs = document.getElementById('tlTabs');
   const body = document.getElementById('tlBody');
+  const hasReal = (arr) => (arr||[]).some(m => m && m.role === 'user' && String(m.content||'').trim());
 
   function paint(active){
-    // 横排三个人格
-    tabs.innerHTML = ['先生','同伴','恋人'].map(k=>{
-      const L = THREAD_LABEL[k] || {t:k};
-      const n = (loadArchive().filter(x=>x.persona===k).length)
-              + ((PH[k]||[]).length ? 1 : 0);
-      return `<button class="tl-tab${k===active?' on':''}" data-k="${k}">`
-        + `${esc(L.t)}<i>${n}</i></button>`;
-    }).join('');
+    const allIds = getAllPersonaIds();
+    const archAll = loadArchive();
+    const totalN = archAll.length + allIds.filter(k => hasReal(PH[k])).length;
+    tabs.innerHTML = `<button class="tl-tab${active==='ALL'?' on':''}" data-k="ALL">全部<i>${totalN}</i></button>`
+      + allIds.map(k=>{
+        const m = getPersonaMeta(k);
+        const n = archAll.filter(x=>x.persona===k).length + (hasReal(PH[k]) ? 1 : 0);
+        return `<button class="tl-tab${k===active?' on':''}" data-k="${esc(k)}">${esc(m.name)}<i>${n}</i></button>`;
+      }).join('');
     tabs.querySelectorAll('.tl-tab').forEach(btn=>{
       btn.onclick = ()=> paint(btn.dataset.k);
     });
 
-    // 竖排：该人格的当前会话 + 全部历史
-    const list = loadArchive().filter(x=>x.persona===active).slice().reverse();
-    const curArr = PH[active] || [];
     const fmt = (ts)=>{ try{ const d=new Date(ts);
       return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     }catch(e){ return ''; } };
 
     let html = '';
-    if(curArr.length){
-      const lastUser = [...curArr].reverse().find(m=>m.role==='user');
-      html += `<button class="tl-row cur" data-p="${active}">
-        <span class="tl-av"></span>
-        <span class="tl-tx"><b>${esc(threadTitle(active))}</b>
-          <em>${esc(lastUser ? String(lastUser.content).slice(0,30) : '')} · ${curArr.length} 条</em></span>
-        <span class="tl-go">当前</span></button>`;
-    }
-    if(!list.length && !curArr.length){
-      html += '<div class="tl-empty">这段对话还没开始过</div>';
-    }
-    list.forEach(it=>{
-      html += `<button class="tl-row" data-id="${it.id}">
-        <span class="tl-av dim"></span>
-        <span class="tl-tx"><b>${esc(it.title)}</b>
-          <em>${fmt(it.at)} · ${(it.messages||[]).length} 条</em></span>
-        <span class="tl-go">接上 →</span></button>`;
+    const targetIds = active === 'ALL' ? allIds : [active];
+    // 1) 当前进行中的真实对话
+    targetIds.forEach(k=>{
+      const curArr = PH[k] || [];
+      if(!hasReal(curArr)) return;
+      const m = getPersonaMeta(k);
+      const lastUser = [...curArr].reverse().find(x=>x.role==='user');
+      html += `<div class="tl-row-wrap">
+        <button class="tl-row cur" data-p="${esc(k)}">
+          <img class="tl-av-img" src="${esc(AI_AVATAR(k))}" alt="${esc(m.name)}">
+          <span class="tl-tx"><b>${esc(m.name)} · ${esc(threadTitle(k))}</b>
+            <em>${esc(lastUser ? String(lastUser.content).slice(0,28) : '')} · ${curArr.length} 条</em></span>
+          <span class="tl-go">当前</span>
+        </button>
+        <button class="tl-del" data-clear-p="${esc(k)}" title="清空这段当前对话">×</button>
+      </div>`;
     });
+    // 2) 历史归档
+    const list = (active === 'ALL' ? archAll : archAll.filter(x=>x.persona===active)).slice().reverse();
+    list.forEach(it=>{
+      const m = getPersonaMeta(it.persona || '先生');
+      html += `<div class="tl-row-wrap">
+        <button class="tl-row" data-id="${esc(it.id)}">
+          <img class="tl-av-img" src="${esc(AI_AVATAR(it.persona || '先生'))}" alt="${esc(m.name)}">
+          <span class="tl-tx"><b>${esc(m.name)} · ${esc(it.title)}</b>
+            <em>${fmt(it.at)} · ${(it.messages||[]).length} 条</em></span>
+          <span class="tl-go">接上 →</span>
+        </button>
+        <button class="tl-del" data-del-id="${esc(it.id)}" title="删除这条记录">×</button>
+      </div>`;
+    });
+    if(!html){
+      html = '<div class="tl-empty">还没有对话记录——在下方输入框发一句话，或从「我的收藏」选一篇开聊</div>';
+    }
     body.innerHTML = html;
 
     body.querySelectorAll('.tl-row[data-p]').forEach(b2=>{
@@ -3430,25 +3870,39 @@ function openThreadList(cur){
     });
     body.querySelectorAll('.tl-row[data-id]').forEach(b2=>{
       b2.onclick = ()=>{
-        const it = loadArchive().find(x=>x.id===b2.dataset.id);
         ov.classList.remove('show');
-        if(!it) return;
-        if(resumeThread(it.id)){
-          persona = it.persona;
-          document.documentElement.dataset.persona = persona;
-          switchPane(persona);
-          try{ paintThreadLabel(persona); }catch(e){}
-          enableInput(true);
-        }
+        resumeThread(b2.dataset.id);
+      };
+    });
+    body.querySelectorAll('.tl-del[data-del-id]').forEach(b2=>{
+      b2.onclick = (e)=>{
+        e.stopPropagation();
+        deleteArchivedThread(b2.dataset.delId);
+        paint(active);
+      };
+    });
+    body.querySelectorAll('.tl-del[data-clear-p]').forEach(b2=>{
+      b2.onclick = async (e)=>{
+        e.stopPropagation();
+        const k = b2.dataset.clearP;
+        PH[k] = []; PH_SUM[k] = '';
+        ensurePane(k).innerHTML = '';
+        saveThreads();
+        if(k === persona){ try{ paintThreadLabel(k); }catch(_){} }
+        paint(active);
       };
     });
     const nb = document.getElementById('tlNew');
-    if(nb) nb.onclick = async ()=>{
-      ov.classList.remove('show');
-      await newThread(active);
-    };
+    if(nb){
+      const targetP = active === 'ALL' ? (persona || '先生') : active;
+      nb.textContent = `＋ 用「${getPersonaDisplayName(targetP)}」新建对话`;
+      nb.onclick = async ()=>{
+        ov.classList.remove('show');
+        await newThread(targetP);
+      };
+    }
   }
-  paint(cur || persona);
+  paint(cur || 'ALL');
   const c = document.getElementById('tlClose');
   if(c) c.onclick = ()=> ov.classList.remove('show');
   ov.classList.add('show');
@@ -3463,50 +3917,38 @@ function threadTitle(p){
   return '新对话';
 }
 
-// 新建对话：只清空当前这个人格（另两条保留）
+// 新建对话：先归档旧对话，再清空当前人格面板与上下文（不影响其他人格）
 async function newThread(p){
-  p = p || persona;
-  // ★ 2026-11-29：开新对话必须把"答题阶段"一起重置。
-  //   否则用户以为在自由聊天，输入却被当成上一题的答案送去判卷 ——
-  //   实测三个人格都回同一句判卷反馈，看起来像人格坏了。
+  p = p || persona || '先生';
   try{ if(typeof stage!=='undefined') stage='idle'; }catch(e){}
   try{ if(typeof hitKeywords!=='undefined') hitKeywords=[]; }catch(e){}
-  try{ archiveThread(p); }catch(e){}   // 先存进历史，随时能接上
+  try{ if(typeof CUR_TOPIC!=='undefined') CUR_TOPIC = null; }catch(e){}
+  try{ paintZhihuLinks('', ''); }catch(e){}
+  try{ archiveThread(p); }catch(e){}
   PH[p] = [];
   PH_SUM[p] = '';
-  const pane = document.getElementById(MS_IDS[p]);
-  if(pane) pane.innerHTML = '';
+  const pane = ensurePane(p);
+  pane.innerHTML = '';
   saveThreads();
 
-  // ★ 2026-11-28 修：原来只调 switchPane(p)，没把 persona 改过来。
-  //   于是 MS() 仍返回「旧人格」的面板 → aiSay 把开场写进一个隐藏面板，
-  //   用户看到的是一片空白，输入后也进了错的面板 —— 表现就是「打不了字」。
   persona = p;
   document.documentElement.dataset.persona = p;
   document.querySelectorAll('.persona').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
   switchPane(p);
   try{ paintThreadLabel(p); }catch(e){}
   enableInput(true);
-  // 引导语按人格重写：告诉他现在能做什么，而不是一句空话
-  const _intro = {
-    '先生': '<b>新的一段。</b><br>你可以直接把今天卡的哪件事丢给我——'
-          + '我不会先给你答案，会先问你一句：<b>你说的"卡住"，卡在哪一步？</b>'
-          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
-    '同伴': '<b>好，重开一段。</b><br>我这儿还有一堆没读懂的——'
-          + '要不你挑一篇收藏，咱俩一起啃？卡住的地方我先自曝，别怕丢人。'
-          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
-    '恋人': '<b>那我们重新开始。</b><br>不用急着说什么有用的话——'
-          + '你今天想读点什么，或者只是想说说话，都可以。'
-          + '<br><span style="font-size:12.5px;color:var(--dim)">输入框上方能直接引热榜或你的收藏。</span>',
-  }[p] || '<b>新对话</b>，想聊什么都可以。';
-  await aiSay(_intro, 400);
+  const _m = getPersonaMeta(p);
+  const _intro = `<b>${esc(_m.name)}（${esc(_m.badge)}）· 新对话</b><br>${_m.greeting}`
+    + '<br><span style="font-size:12px;color:var(--faint)">输入框上方可直接引用你的收藏与知乎热榜。</span>';
+  await aiSay(_intro, 280);
   saveThreads();
 }
-function addMsg(who, inner, metaText){
+function addMsg(who, inner, metaText, targetPersona){
+  const tp = targetPersona || persona || '先生';
   const m = el('div','msg '+who);
   if(who==='ai'){
     const av = el('div','avatar-img');
-    av.innerHTML = `<img src="${AI_AVATAR()}" alt="${persona}">`;
+    av.innerHTML = `<img src="${AI_AVATAR(tp)}" alt="${esc(getPersonaDisplayName(tp))}">`;
     m.appendChild(av);
   } else {
     const av = el('div','avatar');
@@ -3514,19 +3956,22 @@ function addMsg(who, inner, metaText){
     m.appendChild(av);
   }
   const body = el('div','msg-body');
-  const meta = el('div','meta', `${who==='ai' ? persona : '我'} · ${metaText||now()}`);
+  const meta = el('div','meta', `${who==='ai' ? esc(getPersonaDisplayName(tp)) : '我'} · ${metaText||now()}`);
   body.appendChild(meta);
   if(inner) body.appendChild(inner);
   m.appendChild(body);
-  MS().appendChild(m);
-  scrollMsgs();
+  ensurePane(tp).appendChild(m);
+  if(tp === persona) scrollMsgs();
   return body;
 }
 function userSay(t){
   addMsg('user', el('div','bubble',esc(t)));
-  // 记进「这个人格」的上下文（三条线程互不可见）
-  try{ (PH[persona] = PH[persona] || []).push({role:'user', content:String(t)});
-       saveThreads(); }catch(e){}
+  // 记进「这个人格」的上下文（9 条线程互不可见）
+  try{
+    (PH[persona] = PH[persona] || []).push({role:'user', content:String(t)});
+    saveThreads();
+    paintThreadLabel(persona);
+  }catch(e){}
 }
 // 气泡形态在「发送那一刻」就锁定，之后切人格不回溯改变（否则历史消息会集体变形）
 const PERSONA_SHAPE = {
@@ -3562,9 +4007,7 @@ async function aiSay(html, typingMs=850){
   //   一屏十几个，视觉噪音极大。删掉逐条按钮——改为顶栏一个总开关，
   //   开了就自动读，不开就不读，界面干净。
   scrollMsgs();
-  if(persona==='恋人' && ttsEnabled){
-    speak(html);
-  }
+  // 已移除旧版浏览器自动语音朗读，保持清爽安静体验
   // 记进当前人格的上下文（去标签，只留纯文本）
   try{
     const _tmp = document.createElement('div');
@@ -3715,6 +4158,9 @@ function treeSVG(){
     ${links}${nodes}</svg>`;
 }
 function renderTrees(){
+  if(litNodes.size === 0 && typeof _lastDomainProg !== 'undefined' && _lastDomainProg && _lastDomainProg.length){
+    try{ renderDomainProgress(); return; }catch(e){}
+  }
   document.getElementById('treeWrap').innerHTML = treeSVG();
   const m = document.getElementById('treeWrapM');
   if(m) m.innerHTML = treeSVG();
@@ -3979,21 +4425,24 @@ function renderMindMap(mm, mode){
   svg.setAttribute('width','100%');
   svg.style.cssText = 'display:block;overflow:visible';
 
-  // 根节点
+  // 根节点（解析实际色值，避免浅色皮肤下 SVG var() + filter 渲染成白底白字）
+  const _cs = getComputedStyle(document.documentElement);
+  const _c1 = (_cs.getPropertyValue('--p1') || '').trim() || '#0084ff';
+  const _c2 = (_cs.getPropertyValue('--p2') || '').trim() || '#0066db';
   const rootG = document.createElementNS(NS,'g');
   const rootW = Math.min(280, 90 + (mm.root||'').length*15);
   rootG.innerHTML = `
     <rect x="${cx-rootW/2}" y="${cy-36}" width="${rootW}" height="72" rx="20"
-      fill="url(#mmRootGrad)" filter="url(#mmGlow)"/>
-    <text x="${cx}" y="${cy+2}" text-anchor="middle" fill="#fff"
+      fill="url(#mmRootGrad)" stroke="${_c2}" stroke-width="1"/>
+    <text x="${cx}" y="${cy+2}" text-anchor="middle" fill="#ffffff"
       font-size="18.5" font-weight="800" font-family="inherit">${esc((mm.root||'').length>18?(mm.root||'').slice(0,18)+'…':(mm.root||''))}</text>
-    <text x="${cx}" y="${cy+26}" text-anchor="middle" fill="rgba(255,255,255,.55)"
+    <text x="${cx}" y="${cy+26}" text-anchor="middle" fill="rgba(255,255,255,.78)"
       font-size="10.5" font-family="inherit">知识结构 · ${kids.length} 个分支</text>`;
 
   const defs = document.createElementNS(NS,'defs');
   defs.innerHTML = `
     <linearGradient id="mmRootGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="var(--p1)"/><stop offset="100%" stop-color="var(--p2)"/>
+      <stop offset="0%" stop-color="${_c1}"/><stop offset="100%" stop-color="${_c2}"/>
     </linearGradient>
     <filter id="mmGlow" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur stdDeviation="6" result="b"/>
@@ -4182,7 +4631,7 @@ async function showRescue(bubble, gap, answer){
 const DEMO_CARDS = [
   {n:'01',title:'开场四幕',desc:'一堆收藏落下 → 塌缩成一个问题。它要说的是：你收藏的不是文章，是没解决的问题。',meta:'零等待',act:()=>{ closeDemoConsole(); showSplashAgain(); }},
   {n:'02',title:'三个人格',desc:'同一句话问三个人：先生拆你的前提、阿修陪你找茬、月见记得你卡在哪。三种逼你想清楚的方式，不是三个语气。',meta:'需一次判卷',act:()=>{ closeDemoConsole(); setPersona('先生'); }},
-  {n:'03',title:'沉浸流 9 屏',desc:'把收藏夹变成一面镜子：你收藏了什么、最不敢碰什么、兴趣漂移到哪。零模型调用，8 屏刷完。',meta:'零模型调用',act:()=>{ closeDemoConsole(); openImmersion(); }},
+  {n:'03',title:'沉浸式认知剖面',desc:'把收藏夹变成一面镜子：你收藏了什么、最不敢碰什么、兴趣漂移到哪。零模型调用，一刷到底。',meta:'零模型调用',act:()=>{ closeDemoConsole(); openImmersion(); }},
   {n:'04',title:'认知星图',desc:'你的技能长成一张网。琥珀色那个是枢纽——同一条结构在多个领域出现，说明你真的会迁移。',meta:'零模型调用',act:()=>{ closeDemoConsole(); openStarMap(); }},
   {n:'05',title:'顿悟碰撞',desc:'你以为不相干的两篇，撞在一起是同一件事。这是整个产品最像「镜子」的一瞬。',meta:'需一次生成',act:()=>{ closeDemoConsole(); showInsightChain(); }},
   {n:'06',title:'第五层迁移',desc:'读懂四层还不算完：换一个陌生领域，看你能不能把结构搬过去。搬得动，才是你的。',meta:'程序判卷',act:()=>{ closeDemoConsole(); startTransferChallenge(); }},
@@ -4214,7 +4663,7 @@ function showSplashAgain(){
   const s=document.getElementById('splash');
   if(!s) return;
   s.classList.remove('gone'); s.setAttribute('aria-hidden','false');
-  playSplash();
+  playSplash(true);
 }
 
 // ===== 演示导览：Frigade 式分步引导 =====
@@ -4225,7 +4674,7 @@ const TOUR_STEPS = [
   {sel:['#msgs-先生','#msgs'], title:'从知乎收藏夹开始',
    desc:'开场不问功能，先问你一句：收藏夹里那么多回答，真正读懂了几篇？这是整个产品的出发点。'},
   {sel:['#personas'], title:'三个人格 = 三种读知乎的方式',
-   desc:'先生拆你收藏回答里的前提、阿修（同伴）陪你共读找茬、月见（恋人）把知识点绑在你们之间。不是三种语气，是三种不同的教学机制。'},
+   desc:'先生拆你收藏回答里的前提、阿修（同伴）陪你共读找茬、月见（情境锚定）把抽象概念绑回真实生活处境。不是三种语气，是三种不同的教学机制。'},
   {sel:['#btnImmersion','.imm-entry'], title:'沉浸流：你的收藏夹剖面',
    desc:'点这里，把你的知乎收藏夹变成一部关于自己的纪录片——里面有你的收藏偏好指纹，刷完还能直接写回答发回知乎。'},
   {sel:['#smEntry','.mm-btn'], title:'认知星图：你收藏的回答怎么连成网',
@@ -4352,58 +4801,97 @@ function closeFavoritesArchaeology(){
   if(o){ o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
 }
 
-// ===== 开场认知生长动画 =====
-// 四幕把三套体验串成一条叙事；每幕都有明确视觉事件，不是静态 logo。
-// 用户可随时跳过——不能把演示时间耗在动画上。
-let _spSkip = false;
-function _spAct(n){
-  for(let i=1;i<=4;i++){
-    const a=document.getElementById('spAct'+i);
-    if(a) a.classList.toggle('on', i===n);
-  }
-  const bar=document.getElementById('spBar');
-  if(bar) bar.style.width = (n*25)+'%';
+// ===== 极简模式 / 评委解说模式（10 秒后温柔询问，随时可在评审入口重新开关） =====
+let _expTimer = null;
+function setExplainerMode(on){
+  document.body.classList.toggle('ui-simple', !on);
+  try{ sessionStorage.setItem('tx_explainer', on ? '1' : '0'); }catch(e){}
+  const btn = document.getElementById('btnExplainer');
+  if(btn) btn.textContent = on ? '💡 评委解说模式：开' : '💡 评委解说模式：关';
+  const pr = document.getElementById('explainerPrompt');
+  if(pr) pr.classList.remove('show');
+  try{ if(typeof window.__rerenderFeedDebate === 'function') window.__rerenderFeedDebate(); }catch(e){}
+  try{ if(window.SFX) window.SFX.click(); }catch(e){}
 }
-function skipSplash(){ _spSkip=true; }
-async function playSplash(){
-  const root=document.getElementById('splash');
-  if(!root) return;
-  _spSkip=false;
-  const skip=document.getElementById('spSkip');
-  if(skip) skip.onclick=skipSplash;
-  // 幕1：47 篇卡片堆落下（符号化 12 张，标题说 47）
-  // 幕1数字：用真实收藏数填。开场动画播得早，此时可能还没取到——
-  // 那就先显示中性文案，绝不写死一个和真实收藏夹矛盾的数字。
-  const l1=document.getElementById('spL1');
-  if(l1 && typeof _favCount!=='undefined' && _favCount!==47){
-    l1.textContent=`你收了 ${_favCount} 篇`;
-  }
-  const cards=document.getElementById('spCards');
-  if(cards && !cards.children.length){
-    for(let i=0;i<12;i++){
-      const c=document.createElement('i');
-      c.style.left=(i%4*22)+'px';
-      c.style.top=(Math.floor(i/4)*30)+'px';
-      c.style.setProperty('--rot', ((i%3)-1)*5+'deg');
-      c.style.animationDelay=(i*0.045)+'s';
-      cards.appendChild(c);
+function toggleExplainerMode(){
+  const isSimple = document.body.classList.contains('ui-simple');
+  setExplainerMode(isSimple);
+}
+function scheduleExplainerPrompt(){
+  if(_expTimer) return;
+  try{
+    if(sessionStorage.getItem('tx_explainer') === '1'){
+      setExplainerMode(true);
+      return;
     }
+    if(sessionStorage.getItem('tx_exp_asked') === '1') return;
+  }catch(e){}
+  _expTimer = setTimeout(()=>{
+    try{
+      if(!document.body.classList.contains('ui-simple')) return;
+      if(sessionStorage.getItem('tx_exp_asked') === '1') return;
+      const pr = document.getElementById('explainerPrompt');
+      if(!pr) return;
+      pr.classList.add('show');
+      const onBtn = document.getElementById('expPromptOn');
+      const offBtn = document.getElementById('expPromptOff');
+      const xBtn = document.getElementById('expPromptX');
+      const dismiss = ()=>{
+        pr.classList.remove('show');
+        try{ sessionStorage.setItem('tx_exp_asked','1'); }catch(_){}
+      };
+      if(onBtn) onBtn.onclick = ()=>{ dismiss(); setExplainerMode(true); };
+      if(offBtn) offBtn.onclick = ()=> dismiss();
+      if(xBtn) xBtn.onclick = ()=> dismiss();
+    }catch(e){}
+  }, 10000);
+}
+try{
+  if(sessionStorage.getItem('tx_explainer') === '1'){
+    document.body.classList.remove('ui-simple');
+    const _eb = document.getElementById('btnExplainer');
+    if(_eb) _eb.textContent = '💡 评委解说模式：开';
   }
-  // ★ 2.2s 讲完就进（原 4.0s）。评委停留时间极短，动画再美也不能拖。
-  const acts=[
-    [1,700],    // 收藏落下
-    [2,600],    // 塌缩成问题
-    [3,700],    // 三条路径裂变
-    [4,200],    // 落版
-  ];
-  for(const [n,dur] of acts){
-    if(_spSkip) break;
-    _spAct(n);
-    await sleep(dur);
+}catch(e){}
+
+// ===== 3 秒看懂产品的知乎旗舰开场页（非阻塞，一键直达三模式） =====
+let _spBound = false;
+function dismissSplash(targetMode){
+  const root = document.getElementById('splash');
+  if(root){ root.classList.add('gone'); root.setAttribute('aria-hidden','true'); }
+  try{ sessionStorage.setItem('tx_splash_seen','1'); }catch(e){}
+  try{ if(window.SFX) window.SFX.click(); }catch(e){}
+  scheduleExplainerPrompt();
+  if(targetMode && typeof window.__switchMode === 'function'){
+    setTimeout(()=>{ window.__switchMode(targetMode); }, 40);
   }
-  _spAct(4);
-  if(!_spSkip) await sleep(300);
-  root.classList.add('gone');
+}
+function skipSplash(){ dismissSplash(); }
+async function playSplash(force){
+  const root = document.getElementById('splash');
+  if(!root) return;
+  if(!_spBound){
+    _spBound = true;
+    const skip = document.getElementById('spSkip');
+    if(skip) skip.onclick = ()=> dismissSplash();
+    root.querySelectorAll('.sp-card[data-go]').forEach(btn=>{
+      btn.onclick = ()=> dismissSplash(btn.dataset.go);
+    });
+    root.addEventListener('click', (e)=>{
+      if(e.target === root) dismissSplash();
+    });
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape' && !root.classList.contains('gone')) dismissSplash();
+    });
+  }
+  if(!force && sessionStorage.getItem('tx_splash_seen') === '1'){
+    root.classList.add('gone');
+    root.setAttribute('aria-hidden','true');
+    scheduleExplainerPrompt();
+    return;
+  }
+  root.classList.remove('gone');
+  root.setAttribute('aria-hidden','false');
 }
 
 // ============ 系统状态（技术透明度）============
@@ -5343,24 +5831,35 @@ async function showInsightChain(refresh) {
 
   try {
     const d = await api('/api/insight/chain', {method:'POST', body: refresh ? {refresh:true} : {}});
-    if (!d.ok) throw new Error(d.error || '没找到');
+    if (!d || !d.ok || d.fallback || (!d.shared_structure && !d.a)) {
+      if (d && d.fallback && d.generic) {
+        try { kanshanWaiting(false); } catch(e) {}
+        body.innerHTML = `<div class="depth-card">
+          <div class="depth-layer">洞察链 · 暂未生成</div>
+          <div class="depth-insight">${esc(d.note || '这次没能从你的收藏里算出关系，稍后再试。')}<br><br>
+            <span style="color:var(--dim)">${esc(d.generic)}</span></div>
+        </div>`;
+        return null;
+      }
+      throw new Error((d && d.error) || '这次没找到足够扎实的跨文章共性，请重试');
+    }
 
     try { kanshanWaiting(false); } catch(e) {}
     flashInsight('两件事，原来是同一件', d.shared_structure || '', d.a || '', d.b || '');
     body.innerHTML = `<div class="depth-card">
       <div class="depth-layer">⟡ 你学过的两件事，其实是同一件事</div>
       <div class="chain-pair">
-        <span class="chain-t">${esc(d.a)}</span>
+        <span class="chain-t">${esc(d.a || '收藏 A')}</span>
         <span class="chain-x">×</span>
-        <span class="chain-t">${esc(d.b)}</span>
+        <span class="chain-t">${esc(d.b || '收藏 B')}</span>
       </div>
       ${(d.sources && (d.sources.a||d.sources.b)) ? `<div class="chain-trace">
         ${d.sources.a && d.sources.a.trace_url ? `<button class="ct-btn" data-u="${esc(d.sources.a.trace_url)}" title="${esc(d.sources.a.author||'')}">↗ 溯源 A · ${esc((d.sources.a.author||'知乎答主').slice(0,10))}</button>` : ''}
         ${d.sources.b && d.sources.b.trace_url ? `<button class="ct-btn" data-u="${esc(d.sources.b.trace_url)}" title="${esc(d.sources.b.author||'')}">↗ 溯源 B · ${esc((d.sources.b.author||'知乎答主').slice(0,10))}</button>` : ''}
       </div>` : ''}
-      <div class="chain-structure">${esc(d.shared_structure)}</div>
-      <div class="depth-insight" style="font-size:13px;color:var(--dim)">${esc(d.why_it_holds)}</div>
-      <div class="depth-oneline">${esc(d.upgrade)}</div>
+      <div class="chain-structure">${esc(d.shared_structure || d.shared_question || '')}</div>
+      ${d.why_it_holds ? `<div class="depth-insight" style="font-size:13px;color:var(--dim)">${esc(d.why_it_holds)}</div>` : ''}
+      ${d.upgrade ? `<div class="depth-oneline">${esc(d.upgrade)}</div>` : ''}
       ${d.next_question ? `<div class="depth-hook">${esc(d.next_question)}</div>` : ''}
     </div>`;
 
@@ -5621,6 +6120,7 @@ async function openCognitionCard(){
   const note=document.getElementById('cardNote');
   if(!ov||!art) return;
   ov.classList.add('show');
+  ov.setAttribute('aria-hidden','false');
   art.innerHTML='<div style="padding:30px;text-align:center;color:var(--dim);font-size:12px">正在汇总你的认知状态…</div>';
   note.textContent='';
   let km={},rv={},st={},imm={},tc={};
@@ -5633,7 +6133,8 @@ async function openCognitionCard(){
     ]);
   }catch(e){}
   const hubs=(km.hubs||[]).slice(0,3);
-  const hub1=hubs[0]||{skill:'等待第一颗枢纽技能',cross:0};
+  const hasHub = hubs.length > 0;
+  const hub1=hubs[0]||{skill:'尚未点亮枢纽技能',cross:0};
   const level=st.level ? ('Lv'+st.level) : 'Lv?';
   const xp=(st.xp||0);
   const retain=rv.avg_retrievability;
@@ -5649,8 +6150,8 @@ async function openCognitionCard(){
     <rect width="520" height="680" rx="20" fill="url(#cg)"/>
     <rect x="1" y="1" width="518" height="678" rx="19" fill="none" stroke="#6b5a44"/>
     <text x="38" y="62" fill="#c98a5e" font-size="12" letter-spacing="5" font-family="sans-serif">COGNITION CARD</text>
-    <text x="38" y="108" fill="#f4f0e6" font-size="34" font-weight="700" font-family="sans-serif">认知修炼系统</text>
-    <text x="38" y="140" fill="#b8ac96" font-size="13" font-family="sans-serif">从收藏，到真的懂</text>
+    <text x="38" y="108" fill="#f4f0e6" font-size="34" font-weight="700" font-family="sans-serif">知辩</text>
+    <text x="38" y="140" fill="#b8ac96" font-size="13" font-family="sans-serif">刷知乎真知 · 辩底层逻辑</text>
     <line x1="38" y1="166" x2="482" y2="166" stroke="#6b5a44"/>
     <text x="38" y="206" fill="#8c93a8" font-size="11" letter-spacing="2" font-family="sans-serif">当前等级</text>
     <text x="38" y="246" fill="#c98a5e" font-size="30" font-weight="700" font-family="sans-serif">${esc(level)}</text>
@@ -5667,7 +6168,7 @@ async function openCognitionCard(){
     <text x="54" y="590" fill="#c98a5e" font-size="10" letter-spacing="2" font-family="sans-serif">还挂着一个没想通的问题</text>
     <text x="54" y="612" fill="#f4f0e6" font-size="12" font-family="sans-serif">${esc(question)}…</text>
     <line x1="38" y1="640" x2="482" y2="640" stroke="#2a2f4a"/>
-    <text x="38" y="664" fill="#c98a5e" font-size="11" font-family="sans-serif">「我的枢纽是${esc(String(hub1.skill).slice(0,8))}，你的呢？」</text>
+    <text x="38" y="664" fill="#c98a5e" font-size="11" font-family="sans-serif">${hasHub ? '「我的枢纽是「' + esc(String(hub1.skill).slice(0,10)) + '」，你的呢？」' : '「收藏是起点，我正在点亮第一颗认知枢纽」'}</text>
     <text x="482" y="664" fill="#8b7e6a" font-size="9" text-anchor="end" font-family="sans-serif">知乎黑客松 S3</text>
   </svg>`;
   art.innerHTML=svg;
@@ -5712,7 +6213,7 @@ async function openCognitionCard(){
 }
 function closeCognitionCard(){
   const o=document.getElementById('cardOverlay');
-  if(o) o.classList.remove('show');
+  if(o){ o.classList.remove('show'); o.setAttribute('aria-hidden','true'); }
 }
 
 // ===== 认知星图：可交互知识图谱（借鉴 VGraph 范式，自写实现）=====
@@ -5746,24 +6247,50 @@ function buildStarMap() {
   (SM.hubs || []).forEach(h => hubCross[h.skill] = h.cross);
   smNodes = []; smEdges = [];
   // 中心 = 你
-  smNodes.push({id:'__me__', label:'你', type:'me', r:30});
+  smNodes.push({id:'__me__', label:'你', type:'me', r:30,
+                favTotal: SM.favorites_total || 0, skillTotal: SM.total_skills || 0});
   const skills = new Set();
   (SM.clusters || []).forEach(c => (c.skills || []).forEach(sk => skills.add(sk)));
-  // 枢纽技能优先，普通技能次之
-  [...skills].forEach((sk, i) => {
+  // 1) 已验证点亮的技能 + 领域
+  [...skills].forEach((sk) => {
     smNodes.push({id:'s:'+sk, label:sk, type: hubs.has(sk) ? 'hub' : 'skill',
-                  r: hubs.has(sk) ? 16 + (hubCross[sk]||0)*2 : 10,
+                  r: hubs.has(sk) ? 16 + (hubCross[sk]||0)*2 : 11,
                   cross: hubCross[sk]||0,
                   domains:(SM.clusters||[]).filter(c=>(c.skills||[]).includes(sk)).map(c=>c.tag)});
     smEdges.push({a:'__me__', b:'s:'+sk});
   });
-  // 领域节点 + 边
-  (SM.clusters || []).forEach((c, i) => {
+  const domainIds = new Set();
+  (SM.clusters || []).forEach((c) => {
     const id = 'd:'+c.tag;
-    smNodes.push({id, label:c.tag, type:'domain', r:8,
+    domainIds.add(id);
+    smNodes.push({id, label:c.tag, type:'domain', r:9,
                   articles:c.articles||[], skills:c.skills||[]});
     (c.skills||[]).forEach(sk => smEdges.push({a:'s:'+sk, b:id}));
   });
+  // 2) 灰/亮双态补全：把尚未点亮的真实收藏按话题铺出来，冷启动绝不再是一片空白
+  const fcs = SM.favorite_clusters || [];
+  if (fcs.length) {
+    const isCold = skills.size === 0;
+    const perDomain = isCold ? 2 : 1;
+    fcs.slice(0, isCold ? 6 : 4).forEach((fc) => {
+      const did = 'd:' + fc.tag;
+      if (!domainIds.has(did)) {
+        domainIds.add(did);
+        smNodes.push({id:did, label:`${fc.tag}(${fc.count})`, type:'domain', r:12,
+                      count:fc.count,
+                      articles:(fc.articles||[]).map(a=>a.title),
+                      skills:[]});
+        smEdges.push({a:'__me__', b:did, unlit:true});
+      }
+      (fc.articles || []).filter(a => !a.lit).slice(0, perDomain).forEach((art, idx) => {
+        const uid = 'u:' + fc.tag + ':' + idx;
+        const shortT = art.title.length > 10 ? art.title.slice(0, 10) + '…' : art.title;
+        smNodes.push({id:uid, label:shortT, fullTitle:art.title, type:'unlit', r:8,
+                      domain:fc.tag, days_ago:art.days_ago, excerpt:art.excerpt||''});
+        smEdges.push({a:did, b:uid, unlit:true});
+      });
+    });
+  }
   layoutAndDraw();
 }
 function layoutAndDraw(forceRecalc) {
@@ -5776,31 +6303,46 @@ function layoutAndDraw(forceRecalc) {
   const nodes = smNodes.map(n => ({...n}));
   if (smLayout === 'radial' || smLayout === 'force') {
     // VGraph 范式：环形与力导向的简化版（自写，不引库）
-    const skills = nodes.filter(n=>n.type!=='me'&&n.type!=='domain');
+    const skills = nodes.filter(n=>n.type==='hub'||n.type==='skill');
     const domains = nodes.filter(n=>n.type==='domain');
+    const unlits = nodes.filter(n=>n.type==='unlit');
+    const hasSkills = skills.length > 0;
     skills.forEach((n,i)=>{
       const a = (i/Math.max(1,skills.length))*Math.PI*2 - Math.PI/2;
-      const rr = smLayout==='radial' ? 200 : 175 + (i%3)*42;
+      const rr = smLayout==='radial' ? 185 : 165 + (i%3)*36;
       n.x = cx + Math.cos(a)*rr; n.y = cy + Math.sin(a)*rr;
     });
     domains.forEach((n,i)=>{
-      const a = (i/Math.max(1,domains.length))*Math.PI*2 - Math.PI/2 + .2;
-      n.x = cx + Math.cos(a)*430; n.y = cy + Math.sin(a)*310;
+      const a = (i/Math.max(1,domains.length))*Math.PI*2 - Math.PI/2 + (hasSkills ? .2 : 0);
+      const rx = hasSkills ? 360 : 210, ry = hasSkills ? 245 : 155;
+      n.x = cx + Math.cos(a)*rx; n.y = cy + Math.sin(a)*ry;
+    });
+    unlits.forEach((n,i)=>{
+      const a = (i/Math.max(1,unlits.length))*Math.PI*2 - Math.PI/2 + .12;
+      const rx = hasSkills ? 490 : 410, ry = hasSkills ? 305 : 275;
+      n.x = cx + Math.cos(a)*rx; n.y = cy + Math.sin(a)*ry;
     });
     const me = nodes.find(n=>n.type==='me'); if(me){me.x=cx;me.y=cy;}
   } else {
     // 分簇：按领域 angular 分组
     const groups = {};
-    nodes.filter(n=>n.type==='domain').forEach((n,i)=>{
-      groups[n.id] = {i, x: cx + Math.cos(i/Math.max(1,smNodes.length)*9)*390,
-                      y: cy + Math.sin(i/Math.max(1,smNodes.length)*9)*260};
+    const doms = nodes.filter(n=>n.type==='domain');
+    doms.forEach((n,i)=>{
+      const a = (i/Math.max(1,doms.length))*Math.PI*2 - Math.PI/2;
+      groups[n.id] = {i, x: cx + Math.cos(a)*330, y: cy + Math.sin(a)*220};
     });
-    nodes.forEach(n=>{
+    nodes.forEach((n,idx)=>{
       if(n.type==='domain' && groups[n.id]){n.x=groups[n.id].x;n.y=groups[n.id].y;}
-      else if(n.type==='skill'){
+      else if(n.type==='skill'||n.type==='hub'){
         const owner = (n.domains||[]).map(d=>groups['d:'+d]).filter(Boolean)[0];
-        n.x = (owner?owner.x:cx) + (Math.random()-.5)*90;
-        n.y = (owner?owner.y:cy) + (Math.random()-.5)*90;
+        const ang = idx * 1.9;
+        n.x = (owner?owner.x:cx) + Math.cos(ang)*85;
+        n.y = (owner?owner.y:cy) + Math.sin(ang)*75;
+      } else if(n.type==='unlit'){
+        const owner = groups['d:'+n.domain];
+        const ang = idx * 2.3;
+        n.x = (owner?owner.x:cx) + Math.cos(ang)*105;
+        n.y = (owner?owner.y:cy) + Math.sin(ang)*80;
       } else if(n.type==='me'){ n.x=cx; n.y=cy; }
     });
   }
@@ -5813,15 +6355,16 @@ function layoutAndDraw(forceRecalc) {
   const byId = {}; nodes.forEach(n=>byId[n.id]=n);
   const NS = 'http://www.w3.org/2000/svg';
   svg.innerHTML = '';
-  // 连线（贝塞尔，借鉴 VGraph 的边样式）
+  // 连线（贝塞尔，虚线代表未点亮收藏，实线代表已验证认知连接）
   smEdges.forEach(e=>{
     const a=byId[e.a], b=byId[e.b]; if(!a||!b) return;
     const p=document.createElementNS(NS,'path');
     const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
     p.setAttribute('d',`M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`);
-    p.setAttribute('stroke','var(--line-strong)');
-    p.setAttribute('stroke-width', e.a==='__me__' ? '2' : '1');
-    p.setAttribute('fill','none'); p.setAttribute('opacity','.75');
+    p.setAttribute('stroke', e.unlit ? 'var(--faint)' : 'var(--line-strong)');
+    p.setAttribute('stroke-width', e.a==='__me__' ? '2' : '1.2');
+    if (e.unlit) p.setAttribute('stroke-dasharray', '4 4');
+    p.setAttribute('fill','none'); p.setAttribute('opacity', e.unlit ? '.45' : '.8');
     svg.appendChild(p);
   });
   // 节点
@@ -5831,10 +6374,17 @@ function layoutAndDraw(forceRecalc) {
     g.setAttribute('transform',`translate(${n.x},${n.y})`);
     const c=document.createElementNS(NS,'circle');
     c.setAttribute('r',String(n.r));
-    // SVG 的 fill 不接受 CSS 渐变（var(--pgrad) 会渲染成黑色）——用实色变量
-    c.setAttribute('fill', n.type==='me' ? 'var(--p1)'
-      : n.type==='hub' ? 'var(--amber)' : n.type==='domain' ? 'var(--p2)' : 'var(--p1)');
-    c.setAttribute('opacity', n.type==='me' ? '1' : '.85');
+    if (n.type === 'unlit') {
+      c.setAttribute('fill', 'var(--panel-strong)');
+      c.setAttribute('stroke', 'var(--faint)');
+      c.setAttribute('stroke-width', '1.8');
+      c.setAttribute('stroke-dasharray', '3 3');
+      c.setAttribute('opacity', '.9');
+    } else {
+      c.setAttribute('fill', n.type==='me' ? 'var(--p1)'
+        : n.type==='hub' ? 'var(--amber)' : n.type==='domain' ? 'var(--p2)' : 'var(--green)');
+      c.setAttribute('opacity', n.type==='me' ? '1' : '.9');
+    }
     g.appendChild(c);
     const t=document.createElementNS(NS,'text');
     t.setAttribute('y',String(n.r+18));
@@ -5869,15 +6419,25 @@ function layoutAndDraw(forceRecalc) {
 function layoutAndDrawKeep(){ /* 拖动结束保留位置：下次重画会归位，符合"可玩"预期 */ }
 function showStarDetail(n) {
   const d = document.getElementById('smDetail');
-  let html = `<div class="sm-kind">${n.type==='hub'?'枢纽技能':n.type==='skill'?'技能':
-    n.type==='domain'?'领域':'你自己'}</div><h4>${esc(n.label)}</h4>`;
+  const kindMap = {hub:'枢纽技能', skill:'已点亮技能', domain:'收藏领域', unlit:'待点亮收藏（尚未验证）', me:'你自己'};
+  let html = `<div class="sm-kind">${kindMap[n.type] || '节点'}</div><h4>${esc(n.fullTitle || n.label)}</h4>`;
   if (n.type==='hub') html += `<p>它连接了 ${n.cross} 个领域：${esc((n.domains||[]).join('、'))}</p>
     <div class="sm-rel">这是你的认知枢纽——同一条结构在多个领域出现，说明你真的会迁移了。</div>`;
-  else if (n.type==='skill') html += `<p>出现在 ${esc((n.domains||[]).join('、'))}</p>`;
-  else if (n.type==='domain') html += `<p>技能：${esc((n.skills||[]).join('、'))}</p>
-    <p>文章：${esc((n.articles||[]).slice(0,2).join('、'))}</p>`;
-  else html += `<p>中心是你。所有技能都从你的阅读里长出来。</p>`;
+  else if (n.type==='skill') html += `<p>已验证掌握，归属领域：${esc((n.domains||[]).join('、'))}</p>`;
+  else if (n.type==='unlit') html += `<p>所属领域：<b>${esc(n.domain||'')}</b>${n.days_ago!=null ? ' · 已沉睡 '+n.days_ago+' 天' : ''}</p>
+    ${n.excerpt ? `<p style="opacity:.8">${esc(n.excerpt.slice(0,90))}…</p>` : ''}
+    <button class="gcard-btn" id="smGoRead" style="margin-top:10px;padding:8px 14px;font-size:12px">去读这篇，点亮节点 →</button>`;
+  else if (n.type==='domain') html += `${(n.skills||[]).length ? `<p>已点亮技能：${esc((n.skills||[]).join('、'))}</p>` : '<p>该领域收藏尚未点亮——点外圈虚线节点即可开读。</p>'}
+    <p>代表收藏：${esc((n.articles||[]).slice(0,3).join(' / '))}</p>`;
+  else html += `<p>已收录 <b>${n.favTotal||0}</b> 篇收藏，已验证点亮 <b>${n.skillTotal||0}</b> 项技能。虚线代表沉睡收藏，实线代表真正学会的资产。</p>`;
   d.innerHTML = html; d.classList.add('show');
+  const go = document.getElementById('smGoRead');
+  if (go && n.type==='unlit') {
+    go.onclick = ()=>{
+      closeStarMap();
+      try{ ctQuickPeek({title:n.fullTitle||n.label, excerpt:n.excerpt||'', days_ago:n.days_ago}, 'fav'); }catch(e){}
+    };
+  }
 }
 
 // ===== 沉浸阅读流：像刷短剧一样刷自己的认知剖面 =====
@@ -6552,10 +7112,10 @@ async function showKnowledgeMap(){
     <button class="km-exp-btn" id="kmExpJson">⬇ 导出 JSON</button>`;
   body.appendChild(exp);
   exp.querySelector('#kmExpMd').onclick = ()=>{
-    window.open('/api/export/knowledge?fmt=md', '_blank');
+    window.open(API + '/api/export/knowledge?fmt=md&cid=' + encodeURIComponent(clientId()), '_blank');
   };
   exp.querySelector('#kmExpJson').onclick = ()=>{
-    window.open('/api/export/knowledge?fmt=json', '_blank');
+    window.open(API + '/api/export/knowledge?fmt=json&cid=' + encodeURIComponent(clientId()), '_blank');
   };
 }
 
@@ -6765,7 +7325,7 @@ function bindMindmapEntry(){
 
 // ============ 新手引导 ============
 const GUIDE_STEPS = [
-  {t:'这里不生产答案', s:'认知修炼系统不是又一个 AI 问答——它把你收藏的文章拆成四层，验证你真的读到了第几层。'},
+  {t:'这里不生产答案', s:'知辩不是又一个 AI 问答——它把你的知乎阅读与收藏拆成四层，并通过圆桌辩论验证你真的看透了几层。'},
   {t:'三种人格，三种教法', s:'先生用问题逼你想清楚；阿修（同伴）和你一起拆文章；月见（恋人）把知识绑在你们之间。同一篇文，三种学法——这是学习动机问题，不是内容问题。'},
   {t:'三档验证 + 学过有据', s:'AI 讲完后考你三关：一句话反问 / 找出误区 / 用自己的话复述。答错会引用原文反驳，还给你推荐补救文章。'},
   {t:'学会 ≠ 永远记得', s:'每项技能都有记忆曲线。7 天后你还剩 80%、30 天后 55%——系统按遗忘规律提醒你复习，复习间隔会自动拉长。'},
@@ -6782,19 +7342,9 @@ function initSkins(){
 //   原来 6 步翻页 + 每条重复两遍 + 没有跳过 → 评委 19 秒还卡在这个浮层上，
 //   根本看不到产品。改成「一屏说清三件事 + 立即开始 + 随时跳过」。
 function showGuide(){
-  if(localStorage.getItem('tx_guided')) return;
-  $('#guideTitle').textContent = '把你的知乎收藏，变成真会的东西';
-  $('#guideSub').textContent = '不是又一个 AI 问答。它只做三件事：';
-  $('#guideRows').innerHTML = `
-    <div class="gcard-row"><b>① 讲骨架</b> — 三分钟讲清一篇收藏的结构，不灌水。</div>
-    <div class="gcard-row"><b>② 当面考你</b> — 讲完立刻三档验证。答不上来的地方，就是你没懂的地方。</div>
-    <div class="gcard-row"><b>③ 写回知乎</b> — 学会的变成可发布回答草稿，从「我看过」到「我说得清」。</div>
-    <div class="gcard-row" style="color:var(--dim);font-size:12px">
-      先生 / 阿修 / 月见 —— 三种教法，三个独立对话。</div>`;
-  $('#guidePrev').style.visibility = 'hidden';
-  $('#guideNext').textContent = '开始（用我的收藏）';
-  $('#guideSkip').style.display = 'inline-flex';
-  $('#guideOverlay').classList.add('show');
+  // 已由新版 3 秒产品概览开场页统一承载，不再二次弹旧引导窗打扰评委
+  try{ localStorage.setItem('tx_guided','1'); }catch(e){}
+  return;
 }
 function dismissGuide(){
   $('#guideOverlay').classList.remove('show');
@@ -6937,17 +7487,10 @@ function showCardOverlay(title, rows, isLevelUp=false, rareIdx=null, onClose=nul
 // ============ 人格 / 皮肤 ============
 // 人格切换印记：三种人格有各自专属的"出场动作"，不是换皮
 function flashPersonaMark(p){
+  // 由清爽的二级人格栏 + 顿悟微音效提示，不再弹旧版漂浮遮挡条
+  try{ if(window.SFX) window.SFX.click(); }catch(e){}
   const m=document.getElementById('personaMark');
-  if(!m) return;
-  const marks={
-    '先生':'<div class="pm-sir"></div><div class="pm-sir-txt">先把前提说清楚</div>',
-    '同伴':'<div class="pm-buddy">我当初也卡在这儿，我们一起拆</div>',
-    '恋人':'<div class="pm-lover">等你好久了。</div>',
-  };
-  m.innerHTML=marks[p]||'';
-  m.classList.remove('run');
-  void m.offsetWidth;   // 强制重排，保证连续切换也能重新播放
-  m.classList.add('run');
+  if(m){ m.innerHTML=''; m.classList.remove('run'); }
 }
 async function setPersona(p){
   // P2.4 埋点合并：人格切换动作进 /api/event 计数（/api/persona/stats 可查）
@@ -6977,57 +7520,12 @@ async function setPersona(p){
     const m=document.getElementById('personaMark');
     if(m){ const w=m.querySelector('.pm-lover'); if(w) w.textContent=_recall; }
   }
-  if(p==='恋人' && !loverGender && _paneEmpty){
-    // 恋人开场：不说「恋人模式」这种系统术语——乙游男主不会自称模式。
-    // 他像真的在等你，说一句只对「你」的话。
-    const b = await aiSay('等你好久了。<br>今晚，想和谁一起读书？<br><span style="font-size:12px;color:var(--dim)">（选一个，之后随时能切回先生或同伴）</span>',500);
-    const g = el('div','gender-pick');
-    g.innerHTML = `
-      <button class="gp" data-g="boy"><img src="assets/lover_boy.png"><div>月见 <span>· 男主 · 温柔夜色系</span></div></button>
-      <button class="gp" data-g="girl"><img src="assets/lover_girl.png"><div>晴天 <span>· 女主 · 奶油暖光系</span></div></button>`;
-    g.querySelectorAll('.gp').forEach(btn=>{
-      btn.onclick=async ()=>{
-        loverGender=btn.dataset.g;
-        g.querySelectorAll('.gp').forEach(x=>x.classList.add('picked'));
-        try{ saveState(); }catch(e){}
-        await showLover(loverGender);
-        // 选完就能直接开口（否则用户以为还要点什么）
-        try{
-          const hint = await aiSay('<span style="font-size:12.5px;color:var(--dim)">选中了。现在直接跟我说话就行——随便聊，或者把你在读的那篇丢给我。</span>',350);
-        }catch(e){}
-      };
-    });
-    b.appendChild(g);
-    enableInput(true);
-    return;
-  }
-  if(p==='恋人'){
-    if(_paneEmpty){ await showLover(loverGender); }
-    enableInput(true);
-    return;
-  }
   if(!_paneEmpty){
-    // 这条对话线已经有内容 → 直接回到现场，别再从头自我介绍
     enableInput(true);
     return;
   }
-  const charInfo = {
-    '先生': {img:'assets/teacher.webp', name:'先生', tag:'· 只问不答 · 你自己会想到的',
-             intro:'我在这儿。<br><span style="font-size:12.5px;color:var(--dim)">「你先说，我听着。说不通的地方，就是我们要一起找的地方。」</span><br><span style="font-size:11.5px;color:var(--faint)">我会做的，是把你收藏里的东西照回给你看。</span>'},
-    '同伴': {img:'assets/buddy.webp', name:'阿修', tag:'· 同桌 · 一起啃完这篇',
-             intro:'嘿，坐这儿！<br><span style="font-size:12.5px;color:var(--dim)">「这篇我也没全懂，咱俩一起啃，谁也不许先跑。」</span><br><span style="font-size:11.5px;color:var(--faint)">你那堆收藏，咱挑一篇先啃动。</span>'},
-  }[p];
-  const b2 = await aiSay(charInfo.intro, 550);
-  const card2 = el('div','lover-card chibi');
-  // 锁定发送时的人格色（否则切人格后历史卡片会跟着变色，看着像 bug）
-  const _pc = { '先生':'#7c8cff', '同伴':'#34d399', '恋人':'#f472b6' }[p] || '#7c8cff';
-  card2.style.setProperty('--card-accent', _pc);
-  card2.style.borderColor = `color-mix(in srgb, ${_pc} 38%, transparent)`;
-  card2.innerHTML = `<img src="${charInfo.img}" alt="${charInfo.name}">
-    <div class="lover-name" style="background:linear-gradient(90deg,${_pc},color-mix(in srgb,${_pc} 62%,#000))">${charInfo.name} <span>${charInfo.tag}</span></div>`;
-  b2.appendChild(card2);
-  // ★ 切换人格也要能直接开口 —— 之前只有「选文章」路径解锁输入框，
-  //   从人格入口进来的人永远面对一个 disabled 的输入框。
+  const _pm = getPersonaMeta(p);
+  await aiSay(_pm.greeting, 320);
   enableInput(true);
 }
 // ── 3 分钟评审路线 ───────────────────────────────────────────
@@ -7036,19 +7534,19 @@ async function setPersona(p){
 const ROUTE_STOPS = [
   {
     t: '看见自己',
-    d: '10 屏沉浸流，零模型调用。刷完你会知道：你收藏了什么、最不敢碰什么。',
+    d: '沉浸式认知剖面，零模型调用。刷完你会知道：你收藏了什么、最不敢碰什么。',
     why: '这一站回答「这产品凭什么懂我」。',
     act: () => { try { openImmersion(true); } catch(e){} },
   },
   {
-    t: '三种教法',
-    d: '同一句话分别问先生 / 阿修 / 月见 —— 不是三个语气，是三种逼你想清楚的方式。',
+    t: '多人格深读',
+    d: '9 种心理学、浅近文言与串子人格——不是套模板换语气，而是 9 种截然不同的思考切入方式。',
     why: '这一站回答「它和普通 AI 问答差在哪」。',
     act: async () => {
       try {
         await newThread('先生');
-        await aiSay('（演示：换成阿修看同一句话）', 200);
-        await setPersona('同伴');
+        await aiSay('（演示：切到反驳型人格陆铮看同一个问题）', 200);
+        await setPersona('反驳型');
       } catch(e){}
     },
   },
@@ -7059,6 +7557,10 @@ const ROUTE_STOPS = [
     act: () => { try { showPublish(); } catch(e){ try{ openPublish && openPublish(); }catch(e2){} } },
   },
 ];
+function closeRoute(){
+  const ov = document.getElementById('routeLayer');
+  if(ov){ ov.classList.remove('show'); ov.setAttribute('aria-hidden','true'); }
+}
 function openRoute(){
   const ov = document.getElementById('routeLayer');
   if(!ov) return;
@@ -7070,16 +7572,17 @@ function openRoute(){
     </div>`).join('');
   list.querySelectorAll('.rt-row').forEach(r => {
     r.onclick = async () => {
-      ov.classList.remove('show');
+      closeRoute();
       const st = ROUTE_STOPS[+r.dataset.i];
       try { window.track && window.track('route_stop_' + (+r.dataset.i + 1)); } catch(e){}
       try { await st.act(); } catch(e){}
     };
   });
   const c = document.getElementById('routeClose');
-  if(c) c.onclick = () => ov.classList.remove('show');
-  ov.onclick = (e) => { if(e.target === ov) ov.classList.remove('show'); };
+  if(c) c.onclick = closeRoute;
+  ov.onclick = (e) => { if(e.target === ov) closeRoute(); };
   ov.classList.add('show');
+  ov.setAttribute('aria-hidden','false');
 }
 
 // ── 认知画像条：把「你自己的数字」放在第一屏 ──────────────────
@@ -7088,9 +7591,9 @@ function openRoute(){
 async function refreshProfileStrip(allowSeed){
   const box = document.getElementById('profileStrip');
   if(!box) return;
-  let count = 0, days = 0, topic = '', sub = '', _isDemo = false;
+  let count = 0, days = 0, topic = '', sub = '', _isDemo = false, pc = null;
   try{
-    let pc = await api('/api/persona/context');
+    pc = await api('/api/persona/context');
     // ★ 2026-11-29：评委第一次打开时没有任何收藏 → 画像条被隐藏，
     //   而它恰好是「3 秒看懂这产品」最强的一块。空数据时用演示收藏填上，
     //   徽章会明确写"演示数据"，不会冒充真实。
@@ -7106,11 +7609,6 @@ async function refreshProfileStrip(allowSeed){
     if(pc && pc.has_favorites){
       count = pc.count || 0;
       _isDemo = (pc.source === 'demo');
-      // ★ 顶栏副标题联动：拿到真实收藏数就回写（静态兜底文案是 47 篇）
-      try{
-        const _bs = document.getElementById('brandSub');
-        if(_bs) _bs.textContent = `你收藏了 ${count} 篇，读懂了几层？`;
-      }catch(e){}
       if(pc.oldest && pc.oldest.days_ago) days = pc.oldest.days_ago;
       const tops = pc.top_topics || [];
       if(tops.length){
@@ -7122,26 +7620,119 @@ async function refreshProfileStrip(allowSeed){
   }catch(e){}
   if(!count){ box.style.display='none'; return; }
   box.style.display = '';
-  const item = (num, unit, lab, extra)=>`
-    <div class="ps-item">
-      <div class="ps-num">${num}${unit?`<small>${unit}</small>`:''}</div>
-      <div class="ps-lab">${lab}</div>
-      ${extra?`<div class="ps-sub">${esc(extra)}</div>`:''}
+  try{
+    const sb = document.getElementById('spFavBadge');
+    if(sb) sb.textContent = _isDemo
+      ? `演示收藏 ${count} 篇 · 8-Port 可吸收架构`
+      : `已同步你的 ${count} 篇知乎真实收藏 · 最久沉睡 ${days||'—'} 天`;
+  }catch(e){}
+  box.innerHTML = `
+    <div class="ps-ribbon-l">
+      <span>📚 <b class="ps-hl">${count} 篇</b>${_isDemo ? '演示收藏' : '真实收藏'}</span>
+      ${days ? `<span class="ps-sep">·</span><span>最久沉睡 <b>${days} 天</b></span>` : ''}
+      ${topic ? `<span class="ps-sep">·</span><span>主关注 <b>「${esc(topic)}」</b></span>` : ''}
+    </div>
+    <div class="ps-ribbon-r">
+      <button class="ps-pill" id="psImmBtn" type="button">▶ 30 秒认知剖面</button>
+      <button class="ps-pill ghost" id="psInsBtn" type="button">⟡ 跨篇洞察</button>
+      <button class="ps-pill ghost" id="psDeckBtn" type="button">${_heroCollapsed ? '📂 压箱底收藏 ▾' : '📂 收起收藏 ▴'}</button>
     </div>`;
-  box.innerHTML =
-      item(count, '篇', _isDemo ? '你的知乎收藏（演示数据）' : '你的知乎收藏', topic ? '最多的是「'+topic+'」' : '')
-    // ★ 2026-11-29 改准：真实收藏（CLI）不给已读状态，说"最久没读"是编的。
-    //   改成"收藏最久的那篇"——这是我们确实知道的事实（FavTime）。
-    + item(days || '—', days ? '天' : '', '收藏最久', days ? '放了这么久' : '')
-    + item(topic || '—', '', '你的主话题', sub || '')
-    // ★ 场景价值一句话：把三个数字连成一个判断，而不是三个孤立指标。
-    // ★ 只说自己能证明的：收藏数是真的，"读没读懂"我们判不了，不能替用户下结论。
-    // ★ 演示数据不能冒充"你自己挑的"——这是两回事。
-    + `<div class="ps-verdict">你在意的其实是「${esc(topic||'这一类问题')}」——`
-      + (_isDemo
-          ? `这 ${count} 篇是演示收藏；换成你自己的，它会说出你自己的结论。`
-          : `这 ${count} 篇是你自己挑的，值得被真正读懂一次。`)
-      + `</div>`;
+  const _pib = document.getElementById('psImmBtn');
+  if(_pib) _pib.onclick = ()=>{ try{ openImmersion(false); }catch(e){} };
+  const _ins = document.getElementById('psInsBtn');
+  if(_ins) _ins.onclick = ()=>{ try{ ctDoInsight(); }catch(e){} };
+  const _dk = document.getElementById('psDeckBtn');
+  if(_dk) _dk.onclick = ()=>{
+    _heroCollapsed = !_heroCollapsed;
+    renderHeroDeck();
+    _dk.textContent = _heroCollapsed ? '📂 压箱底收藏 ▾' : '📂 收起收藏 ▴';
+  };
+  // 同步渲染超薄单行收藏快捷带 + 右侧「真实领域进度条」
+  try{ if(pc) renderHeroDeck(pc); }catch(e){}
+  try{ if(pc) renderDomainProgress(pc); }catch(e){}
+}
+let _heroCollapsed = (typeof window !== 'undefined' && window.innerHeight <= 760);
+let _lastHeroPc = null;
+function renderHeroDeck(pc){
+  if(pc) _lastHeroPc = pc;
+  const data = pc || _lastHeroPc;
+  const deck = document.getElementById('heroDeck');
+  if(!deck || !data || !data.has_favorites) return;
+  const cards = (data.hero_cards || []).slice(0, 3);
+  if(!cards.length){ deck.style.display='none'; return; }
+  // 同步缎带按钮状态
+  const _dk = document.getElementById('psDeckBtn');
+  if(_dk) _dk.textContent = _heroCollapsed ? '📂 压箱底收藏 ▾' : '📂 收起收藏 ▴';
+  if(_heroCollapsed){ deck.style.display='none'; return; }
+  deck.style.display = '';
+  deck.innerHTML = `
+    <div class="hero-cards">
+      ${cards.map((c, i)=>{
+        const lk = (typeof window.__zhLinks === 'function') ? window.__zhLinks(c.title, c.url) : {zhihu: c.url||'#', comment: (c.url||'#')+'#comment'};
+        return `<div class="hc-card" data-hi="${i}">
+          <div class="hc-top">
+            <span class="hc-topic">${esc(c.topic || '知乎收藏')}</span>
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <a href="${esc(lk.zhihu)}" target="_blank" rel="noopener" style="font-size:10.5px;color:#0066db;text-decoration:none;font-weight:700">原文↗</a>
+              <span class="hc-age">${c.days_ago ? '沉睡 ' + c.days_ago + ' 天' : '待读懂'}</span>
+            </span>
+          </div>
+          <div class="hc-title" title="${esc(c.title)}">${esc(c.title)}</div>
+          <div class="hc-acts">
+            <button class="hc-btn hc-read" data-hi="${i}">💬 直接深读</button>
+            <button class="hc-btn ghost hc-db" data-hi="${i}" title="把这篇送进知友辩论场开打">⚔️ 去辩论</button>
+            <button class="hc-btn ghost hc-vd" data-hi="${i}" title="三种视角并排看">🎭 多视角</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  deck.querySelectorAll('.hc-vd').forEach(b=>{
+    b.onclick = ()=>{
+      const c = cards[+b.dataset.hi];
+      if(c && typeof qpVerdictOpen === 'function') qpVerdictOpen(c, 'fav');
+    };
+  });
+  deck.querySelectorAll('.hc-db').forEach(b=>{
+    b.onclick = ()=>{
+      const c = cards[+b.dataset.hi];
+      if(c && window.__switchMode){
+        window.__switchMode('debate', {
+          topic: c.title,
+          opponent_claim: `关于「${c.title}」，多数知友认为这只是短期风口、毫无长期价值，根本不值得投入精力。`,
+          context: c.excerpt || '',
+          url: c.url || '',
+          autoScan: true,
+        });
+      }
+    };
+  });
+  deck.querySelectorAll('.hc-read').forEach(b=>{
+    b.onclick = ()=>{
+      const c = cards[+b.dataset.hi];
+      _heroCollapsed = true; renderHeroDeck();
+      if(c && typeof qpStart === 'function') qpStart(persona || '先生', c, 'fav');
+    };
+  });
+}
+let _lastDomainProg = null;
+function renderDomainProgress(pc){
+  const list = (pc && pc.domain_progress) || _lastDomainProg;
+  if(!list || !list.length) return;
+  _lastDomainProg = list;
+  // 若还没点亮任何固定技能树节点，用真实的收藏领域点亮进度条替代灰蒙蒙的假费曼图
+  if(litNodes.size > 0) return;
+  const wrap = document.getElementById('treeWrap');
+  if(!wrap) return;
+  const maxN = Math.max(...list.map(x=>x.total), 1);
+  wrap.innerHTML = '<div class="dom-prog">' + list.map(x=>{
+    const pct = x.lit > 0 ? Math.max(12, Math.round(x.lit / Math.max(1, x.total) * 100)) : Math.max(8, Math.round(x.total / maxN * 28));
+    const litTxt = x.lit > 0 ? `已点亮 ${x.lit} / ${x.total} 篇` : `待点亮 · 收藏 ${x.total} 篇`;
+    return `<div class="dp-row" title="点击打开灰/亮双态认知星图">
+      <div class="dp-top"><b>${esc(x.tag)}</b><span>${litTxt}</span></div>
+      <div class="dp-bar"><i style="width:${pct}%;opacity:${x.lit>0?'1':'.35'}"></i></div>
+    </div>`;
+  }).join('') + '<div class="dp-foot">点击任意领域查看灰/亮双态星图</div></div>';
+  wrap.querySelectorAll('.dp-row').forEach(r=>{ r.onclick = ()=>{ try{ openStarMap(); }catch(e){} }; });
 }
 
 // ── 输入框上方的快捷引用（热榜 / 我的收藏按时间排序）────────────
@@ -7225,7 +7816,7 @@ async function ctOpenHot(catMode){
   _ctClose();
   if(btn) btn.classList.add('on');
   pop.dataset.mode = mode;
-  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
+  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，用 9 种人格开聊或直接去辩论</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
   try{
@@ -7263,7 +7854,7 @@ function ctRenderHot(){
   const list = buckets[cur] || [];
   const fitTxt = (cats[0] && _ctHotFit[cats[0]] > 0)
     ? ('你收藏里「'+cats[0]+'」最多，排第一 · ') : '';
-  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，先看三个人格怎么说</span></div>'
+  pop.innerHTML = '<div class="ct-pop-h"><b>今天的知乎热榜</b><span>点一条，用 9 种人格开聊或直接去辩论</span></div>'
     + '<div class="ct-cats">' + order.map(c=>
         '<button class="ct-cat'+(c===cur?' on':'')+'" data-c="'+c+'">'
         + (c==='综合'?'综合·全部':c) + '<i>'+((buckets[c]||[]).length)+'</i></button>').join('') + '</div>'
@@ -7291,12 +7882,18 @@ async function ctOpenFav(){
   _ctClose();
   if(btn) btn.classList.add('on');
   pop.dataset.mode = 'fav';
-  pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>点一篇，先看三个人格怎么说</span></div>'
+  pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b><span>点一篇，用 9 种人格深读或送进辩论场</span></div>'
     + '<div class="ct-empty">读取中…</div>';
   pop.classList.add('show');
   try{
     const d = await api('/api/zhihu/my-favorites');
-    const arr = (d.favorites || []).slice();
+    const seen = new Set();
+    const arr = (d.favorites || []).filter(it=>{
+      const t = String(it && it.title || '').trim().toLowerCase();
+      if(!t || seen.has(t)) return false;
+      seen.add(t);
+      return true;
+    });
     // 按时间排序：最近收藏的在前（没有天数的排后面）
     arr.sort((a,b)=>{
       const da = (typeof a.days_ago==='number') ? a.days_ago : 99999;
@@ -7309,8 +7906,9 @@ async function ctOpenFav(){
         + '<div class="ct-empty">还没有收藏——点顶栏「登录知乎」可以导入</div>';
       return;
     }
+    const modeTag = d.mode === 'real' ? '本人真实收藏' : (d.mode === 'oauth' ? '知乎授权收藏' : '演示收藏');
     pop.innerHTML = '<div class="ct-pop-h"><b>我的知乎收藏</b>'
-      + `<span>按收藏时间排序 · 共 ${arr.length} 篇</span></div>`
+      + `<span>${modeTag} · 去重后共 ${arr.length} 篇</span></div>`
       + items.map((it,i)=>`<button class="ct-item" data-i="${i}">${esc(it.title||'')}`
           + `<i>${it.days_ago!=null ? it.days_ago+' 天前收藏' : '收藏时间未知'}`
           + `${it.read_pct!=null ? ' · 已读 '+it.read_pct+'%' : ''}</i></button>`).join('');
@@ -7323,24 +7921,22 @@ async function ctOpenFav(){
       + '<div class="ct-empty">收藏夹暂时取不到，稍后再试</div>';
   }
 }
-// ── 人格速览层（需求A）───────────────────────────────────────
-// 选文后不直接开聊：先生/同伴/恋人各给一句 ≤35 字的速览，
-// 用户点谁，就以谁的人格带着这篇进现有 chat 链路。
-// 内容来源（不编造）：热榜 = /api/zhihu/brief（三 persona 并行）；
-// 收藏 = 摘要前 120 字按人格重写；无摘要 = 诚实写「只有标题」。
+// ── 9 人格全适配速览层（输入框上方：我的收藏 / 知乎热榜）──────────────
 let _qpTok = 0;
-const QP_PERSONAS = ['先生','同伴','恋人'];
-const QP_COLORS = {'先生':'#7c8cff','同伴':'#34d399','恋人':'#f472b6'};
+const QP_PERSONAS = ['先生','同伴','恋人','反驳型','依恋型','讨好型','高敏感','毒舌极简','串子','贴吧'];
+const QP_COLORS = {
+  '先生':'#0066db','同伴':'#059669','恋人':'#db2777',
+  '反驳型':'#dc2626','依恋型':'#ea580c','讨好型':'#d97706',
+  '高敏感':'#7c3aed','毒舌极简':'#0f172a','串子':'#f59e0b','贴吧':'#0284c7'
+};
 function _qpClamp(s, n){
   s = String(s||'').trim().replace(/\s+/g,'');
   const a = [...s];
   return a.length > n ? a.slice(0, n-1).join('') + '…' : s;
 }
-// 热榜：brief.what 优先；撞句降级 brief.why；再撞用人格专属前缀+标题（只基于标题，不编内容）
 function _qpHotLine(p, brief, used, title){
-  const fb = {'先生':'拆前提：'+_qpClamp(title,31),
-              '同伴':'我也没想通：'+_qpClamp(title,29),
-              '恋人':'戳心的是：'+_qpClamp(title,30)}[p];
+  const m = getPersonaMeta(p);
+  const fb = (m.name || p) + '视角：' + _qpClamp(title, 28);
   const cand = [];
   if(brief && brief.what) cand.push(_qpClamp(brief.what, 35));
   if(brief && brief.why) cand.push(_qpClamp(brief.why, 35));
@@ -7348,73 +7944,103 @@ function _qpHotLine(p, brief, used, title){
   for(const c of cand){ if(c && !used.has(c)) return c; }
   return fb;
 }
-// 收藏：摘要前 120 字重写——先生拆结构（首句）/同伴接自身（次句）/恋人情绪钩子（末句）
-function _qpFavLines(item){
+function _qpFavAngle(p, item){
   const ex = String(item.excerpt||'').trim();
-  if(!ex) return {
-    '先生':'只有标题——它隐含了什么前提？',
-    '同伴':'只有标题，我也没读过，一起猜猜？',
-    '恋人':'只有标题——你当初为何收藏它？'};
-  const core = [...ex].slice(0,120).join('');
-  const parts = core.split(/[。！？；!?;\n]/).map(s=>s.trim()).filter(Boolean);
-  const sents = parts.length ? parts : [core];
-  // 只有一句时再按逗号拆：先生拿前半（结构主张）、同伴拿后半（接自身）——
-  // 三句切入的是摘要里不同的肉，不是同一句换前缀
-  const cc = sents[0].split(/[，、,]/).map(s=>s.trim()).filter(Boolean);
-  const c1 = sents.length>1 ? sents[0] : (cc[0]||core);
-  const c2 = sents.length>1 ? sents[1] : (cc[1]||cc[0]||core);
-  // 恋人（情绪钩子）：优先末句 / 末句的收尾分句 / 整段，取第一个与前两句不同的
-  const lastSent = sents[sents.length-1];
-  const tail = lastSent.split(/[，、,]/).map(s=>s.trim()).filter(Boolean).pop() || lastSent;
-  const used = new Set([_qpClamp(c1,30), _qpClamp(c2,30)]);
-  let c3 = null;
-  for(const cand of [sents.length>2 ? lastSent : null, tail, core]){
-    if(cand && !used.has(_qpClamp(cand,30))){ c3 = cand; break; }
-  }
-  if(!c3) c3 = core;
-  return {
-    '先生':'拆结构：'+_qpClamp(c1,31),
-    '同伴':'我也想过：'+_qpClamp(c2,30),
-    '恋人':'戳心的是：'+_qpClamp(c3,30)};
+  const m = getPersonaMeta(p);
+  if(!ex) return `${m.name}（${m.badge}）：只看到标题——点这里直接开聊`;
+  const core = _qpClamp(ex, 46);
+  const prefix = {
+    '先生':'拆解前提：', '同伴':'一起深扒：', '恋人':'共情切入：',
+    '反驳型':'先挑软肋：', '依恋型':'求你讲讲：', '讨好型':'好有眼光：',
+    '高敏感':'看潜台词：', '毒舌极简':'一句话骨头：', '串子':'顺着反串：'
+  }[p] || '切入角度：';
+  return prefix + core;
 }
 async function ctQuickPeek(item, kind){
   const pop = _ctPop();
   const tok = ++_qpTok;
+  const curP = persona || '先生';
+  const curMeta = getPersonaMeta(curP);
+  const allIds = getAllPersonaIds();
   const hasEx = !!String(item.excerpt||'').trim();
   const src = kind === 'hot'
-    ? '知乎热榜' + (item.hot ? ' · 🔥 '+esc(item.hot) : '') + ' · 简介由 AI 生成'
+    ? '知乎热榜' + (item.hot ? ' · 🔥 '+esc(item.hot) : '')
     : '我的收藏' + (item.days_ago!=null ? ' · '+item.days_ago+' 天前收藏' : '')
-      + (hasEx ? ' · 摘要速览（不代表全文）' : ' · 只有标题，没有摘要');
-  pop.innerHTML = '<div class="ct-pop-h"><b>人格速览</b><span>点一个人格，带着这篇开聊</span></div>'
+      + (hasEx ? '' : ' · 仅标题');
+  const lk = (typeof window.__zhLinks === 'function')
+    ? window.__zhLinks(item.title, item.url)
+    : { zhihu: item.url || ('https://www.zhihu.com/search?type=content&q='+encodeURIComponent(item.title||'知乎')),
+        comment: (item.url ? item.url.split('#')[0]+'#comment' : ('https://www.zhihu.com/search?type=content&q='+encodeURIComponent(item.title||'知乎'))) };
+
+  pop.innerHTML = '<div class="ct-pop-h"><b>选择读法或送去辩论</b><span>已同步全部 10 位看山人格</span></div>'
     + '<div class="qp-title">《'+esc(item.title||'')+'》</div>'
     + '<div class="qp-src">'+src+'</div>'
-    + QP_PERSONAS.map(p=>'<button class="qp-row" data-p="'+p+'" disabled>'
-        + '<span class="qp-name" style="color:'+QP_COLORS[p]+'">'+(PNAME[p]||p)+'</span>'
-        + '<span class="qp-line">'+(kind==='hot'?'正在想怎么说…':'…')+'</span></button>').join('')
-    // ★ 玩法 C：三连读法挑战——同一篇依次过三种机制，过关双倍卡
-    + '<button class="qp-challenge" id="qpTriple">🗡️ 三连读法：先生问 + 阿修抠 + 月见锚，过关双倍卡</button>'
-    // ★ 玩法②：三师会审——同一段三种读法一屏并排，你裁决出你的学法（零模型）
-    + '<button class="qp-challenge qp-verdict" id="qpVerdict">⚖️ 三师会审：同一段，三种读法并排看</button>'
-    // ★ play5③：磨评论——想法 → 三条声线候选，复制去原文下贴（不代发）
-    + (kind === 'fav'
-        ? '<button class="qp-challenge qp-comment" id="qpComment">✍️ 磨评论：说个大概意思，磨成一条像样评论</button>'
-        : '')
-    // ★ play5④：观点场盘点——回答摘要/可溯源搜索盘成 2-3 个立场（三档诚实降级）
-    + '<button class="qp-challenge qp-discuss" id="qpDiscuss">🧭 看大家怎么看：盘一盘公开讨论的立场</button>'
-    // ★ play5②（Sprint2）：写成回答——这篇/这条话题直接搭四格框架，再写成能发的回答
-    + '<button class="qp-challenge qp-answer" id="qpAnswer">▦ 写成回答：四格框架搭好，再写成能发的回答</button>'
-    // ★ 玩法③：立场对撞——热榜话题上选边、和反方过两招、把立场写回知乎（只在热榜出现）
-    + (kind === 'hot'
-        ? '<button class="qp-challenge qp-stance" id="qpStance">⚔️ 立场对撞：选一边，和反方过两招，写回知乎</button>'
-        : '')
+    + '<div class="qp-zh-bar">'
+    +   '<a class="qp-zh-a" href="'+esc(lk.zhihu)+'" target="_blank" rel="noopener">📖 知乎原文 ↗</a>'
+    +   '<a class="qp-zh-a" href="'+esc(lk.comment)+'" target="_blank" rel="noopener">💬 知乎评论区 ↗</a>'
+    + '</div>'
+    + '<button class="qp-pri" id="qpPrimaryBtn" type="button">'
+    +   '<span>💬 用当前人格「'+esc(curMeta.name)+'」直接开聊'
+    +   '<small id="qpPrimaryLine">'+esc(_qpFavAngle(curP, item))+'</small></span>'
+    +   '<span style="font-size:15px">→</span>'
+    + '</button>'
+    + '<div class="qp-p9-label">🎭 或换一位看山人格开聊（共 '+allIds.length+' 种）：</div>'
+    + '<div class="qp-p9-grid">'
+    + allIds.map(pid=>{
+        const pm = getPersonaMeta(pid);
+        return '<button class="qp-p9-btn'+(pid===curP?' cur':'')+'" data-p="'+esc(pid)+'" type="button" title="'+esc(pm.badge)+' · '+esc(pm.role)+'">'
+          + '<img class="qp-p9-av" src="'+esc(pm.avatar || AI_AVATAR(pid))+'" alt="">'
+          + esc(pm.name) + (pid==='串子'?'(串子)':(pid==='贴吧'?'(贴吧)':'')) + '</button>';
+      }).join('')
+    + '</div>'
+    + '<div class="qp-act-grid">'
+    +   '<button class="qp-act-btn hot" id="qpRoundtable" type="button">🪑 拉去 10 人格圆桌辩论</button>'
+    +   '<button class="qp-act-btn hot" id="qpDebate" type="button">⚔️ 去辩论场 1v1 开打</button>'
+    +   '<button class="qp-act-btn" id="qpLike" type="button">👍 点赞收进辩论库</button>'
+    +   '<button class="qp-act-btn" id="qpAnswer" type="button">✍️ 帮我写知乎回答</button>'
+    +   '<button class="qp-act-btn" id="qpComment" type="button">💬 帮我磨一条评论</button>'
+    +   '<button class="qp-act-btn" id="qpDiscuss" type="button">🧭 看看大家怎么看</button>'
+    + '</div>'
     + '<div class="qp-foot"><button class="qp-back">‹ 返回列表</button>'
-    + '<span>'+(kind==='hot'?'三句话来自热榜简介接口':'三句话只基于收藏摘要')+'</span></div>';
+    + '<span>当前使用：'+esc(curMeta.name)+'（'+esc(curMeta.badge)+'）</span></div>';
   pop.classList.add('show');
+
+  const priBtn = pop.querySelector('#qpPrimaryBtn');
+  if(priBtn) priBtn.onclick = (e)=>{ e.stopPropagation(); qpStart(curP, item, kind); };
+  pop.querySelectorAll('.qp-p9-btn').forEach(b=>{
+    b.onclick = (e)=>{ e.stopPropagation(); qpStart(b.dataset.p, item, kind); };
+  });
   const back = pop.querySelector('.qp-back');
-  // 同样要 stopPropagation：返回会重画 pop，按钮脱离 DOM 会被误判成外部点击
   if(back) back.onclick = (e)=>{ e.stopPropagation(); _ctClose(); kind==='hot' ? ctOpenHot() : ctOpenFav(); };
-  const tri = pop.querySelector('#qpTriple');
-  if(tri) tri.onclick = (e)=>{ e.stopPropagation(); qpTripleStart(item, kind); };
+  const rtBtn = pop.querySelector('#qpRoundtable');
+  if(rtBtn) rtBtn.onclick = (e)=>{
+    e.stopPropagation(); _ctClose();
+    if(typeof window.__switchMode === 'function'){
+      window.__switchMode('roundtable', { topic: item.title || '', context: item.excerpt || '', url: item.url || '' });
+    }
+  };
+  const db = pop.querySelector('#qpDebate');
+  if(db) db.onclick = (e)=>{
+    e.stopPropagation(); _ctClose();
+    if(typeof window.__switchMode === 'function'){
+      window.__switchMode('debate', {
+        topic: item.title || '',
+        opponent_claim: `关于「${item.title || ''}」，很多人只看表面现象就下极端结论，认为这件事毫无讨论价值。`,
+        context: item.excerpt || '',
+        url: item.url || '',
+        autoScan: true,
+      });
+    }
+  };
+  const lkBtn = pop.querySelector('#qpLike');
+  if(lkBtn) lkBtn.onclick = async (e)=>{
+    e.stopPropagation();
+    if(typeof window.__likeArticle === 'function'){
+      await window.__likeArticle({ topic: item.title || '', excerpt: item.excerpt || '', url: item.url || '' });
+      lkBtn.textContent = '👍 已点赞进辩论库 ✓';
+      lkBtn.disabled = true;
+    }
+  };
   const vd = pop.querySelector('#qpVerdict');
   if(vd) vd.onclick = (e)=>{ e.stopPropagation(); qpVerdictOpen(item, kind); };
   const cm = pop.querySelector('#qpComment');
@@ -7426,41 +8052,26 @@ async function ctQuickPeek(item, kind){
     afOpen({title:item.title||'', excerpt:item.excerpt||'', url:item.url||''}); };
   const so = pop.querySelector('#qpStance');
   if(so) so.onclick = (e)=>{ e.stopPropagation(); qpStanceOpen(item, kind); };
-  const fill = (p, line)=>{
-    if(tok !== _qpTok) return;
-    const row = pop.querySelector('.qp-row[data-p="'+p+'"]');
-    if(!row) return;
-    row.querySelector('.qp-line').textContent = line;
-    row.disabled = false;
-    row.onclick = ()=> qpStart(p, item, kind);
-  };
-  if(kind === 'fav'){
-    const lines = _qpFavLines(item);
-    QP_PERSONAS.forEach(p=> fill(p, lines[p]));
-    return;
+
+  // 若为热榜，异步用当前人格取一条真实简介补到主按钮上（快且不发 9 次并发浪费额度）
+  if(kind === 'hot'){
+    api('/api/zhihu/brief', {method:'POST', body:{title:item.title, hot:item.hot||'', persona:curP}})
+      .then(br=>{
+        if(tok !== _qpTok || !br) return;
+        try{ window._qpBrief = {title:item.title, brief:br}; }catch(_){}
+        const ln = pop.querySelector('#qpPrimaryLine');
+        if(ln) ln.textContent = _qpHotLine(curP, br, new Set(), item.title);
+      }).catch(()=>{});
   }
-  // 热榜：三个人格并行要简介（同一接口，不同 persona 声线），互不相同由 _qpHotLine 保证
-  const briefs = await Promise.all(QP_PERSONAS.map(p=>
-    api('/api/zhihu/brief', {method:'POST', body:{title:item.title, hot:item.hot||'', persona:p}})
-      .catch(()=>null)));
-  if(tok !== _qpTok) return;
-  // ★ 玩法③：把刚拿到的热榜简介留给「立场对撞」当上下文（同一份真实内容，
-  //   不为选边再多花一次模型调用；这段简介只作攻防/草稿的素材）。
-  try{ window._qpBrief = {title:item.title, brief:briefs[0] || null}; }catch(e){}
-  const used = new Set();
-  QP_PERSONAS.forEach((p,i)=>{
-    const line = _qpHotLine(p, briefs[i], used, item.title);
-    used.add(line);
-    fill(p, line);
-  });
 }
 async function qpStart(p, item, kind){
   _ctClose();
   // 把选中的篇目带进现有链路：CUR_TOPIC 供立场地图等复用，第一句由 _ctQuote 发出
   try{
-    CUR_TOPIC = {title:item.title, content:(item.excerpt||item.title)};
+    CUR_TOPIC = {title:item.title, content:(item.excerpt||item.title), url:item.url||''};
     const mmName2 = document.getElementById('mmArtName');
     if(mmName2) mmName2.textContent = item.title;
+    paintZhihuLinks(item.title, item.url || '');
   }catch(e){}
   try{ if(persona !== p) await setPersona(p); }catch(e){}
   // ★ 玩法①：打捞目标开读 → 当前人格一句「开光开场」（只引用标题/天数，不编）。
@@ -7598,7 +8209,7 @@ async function qpVerdictOpen(item, kind){
       ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
     }
     ov.innerHTML = '<div class="vd-box">'
-      + '<div class="vd-h"><b>⚖️ 三师会审</b><span>《'+esc(item.title||'')+'》· 同一段话，三种读法——选最戳你的一种</span></div>'
+      + '<div class="vd-h"><b>⚖️ 多视角会审</b><span>《'+esc(item.title||'')+'》· 同一段话，三种读法——选最戳你的一种</span></div>'
       + '<div class="vd-grid">' + r.cells.map(c=>
           '<div class="vd-cell" data-p="'+c.persona+'" style="--vdc:'+(QP_COLORS[c.persona]||'#7c8cff')+'">'
           + '<div class="vd-name">'+(VD_NAMES[c.persona]||c.persona)+'</div>'
@@ -7647,6 +8258,11 @@ async function vdSubmit(item, raw){
       return;
     }
     const ov = document.getElementById('vdOverlay'); if(ov) ov.classList.remove('show');
+    if(window.SFX) window.SFX.aha();
+    if(window.DOPAMINE){
+      window.DOPAMINE.burst(window.innerWidth * 0.5, window.innerHeight * 0.36);
+      window.DOPAMINE.praise('认知锚点已点亮', `你的独立判断已刻入认知图谱——比只点收藏的人多走了最关键的一步！`, '多视角会审通过', '⚖️');
+    }
     const rw = r.reward || {};
     try{ await restoreFromServer(); }catch(e){}
     const rm = rw.read_methods || {};
@@ -7656,9 +8272,24 @@ async function vdSubmit(item, raw){
       + '<span style="font-size:12.5px;color:var(--dim)">你的读法倾向：先生 '+(rm['先生']||0)
       + ' · 阿修 '+(rm['同伴']||0)+' · 月见 '+(rm['恋人']||0)
       + '——只记你更吃哪套教法，不是排行榜。</span>', 600);
-    try{ foxTip(cb, '你裁决出了自己的<b>学法</b>——这句是你亲口的读法，给你画张金句卡。', 'cheer'); }catch(e){}
+    // 直接打通「验证 → 写回知乎」黄金闭环（不再埋在折叠侧栏）
+    try{
+      const nextRow = el('div','vd-next-row');
+      nextRow.innerHTML = '<button class="vd-next-btn" id="vdToDraft">✍️ 基于这句理解，搭四格写回知乎 →</button>'
+        + '<button class="vd-next-btn ghost" id="vdToQr">▦ 匹配知乎真实相关问题</button>'
+        + '<button class="vd-next-btn ghost" id="vdToQuote">🎴 生成金句卡</button>';
+      cb.appendChild(nextRow);
+      nextRow.querySelector('#vdToDraft').onclick = ()=>{
+        try{ afOpen({title:item.title||'', stance:reason, excerpt:item.excerpt||'', url:item.url||''}); }catch(e){}
+      };
+      nextRow.querySelector('#vdToQr').onclick = ()=>{
+        const qbtn = document.getElementById('btnQr'); if(qbtn) qbtn.click();
+      };
+      nextRow.querySelector('#vdToQuote').onclick = ()=>{
+        try{ ctDoQuote(); }catch(e){}
+      };
+    }catch(e){}
     try{ await ctRefreshGates(); }catch(e){}
-    setTimeout(()=>{ try{ ctDoQuote(); }catch(e){} }, 350);
     try{ enableInput(true); }catch(e){}
   }catch(e){
     if(st) st.textContent = '没发出去（网络打了个盹）——理由还留着，再点一次';
@@ -7671,7 +8302,8 @@ async function vdSubmit(item, raw){
 // 三人格并行各磨一条（/api/comment/polish，同一端点不同 persona 声线），
 // 声线特征：先生=追问前提 / 阿修=自曝同类 / 月见=接住戳点。busy 守卫 + try 包裹。
 let _cmBusy = false;
-const CM_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+let _cmVoices = null;
+const CM_NAMES = PNAME;
 function cmOpen(item, kind, seed){
   try{ _ctClose(); }catch(e){}
   let ov = document.getElementById('cmOverlay');
@@ -7680,24 +8312,42 @@ function cmOpen(item, kind, seed){
     document.body.appendChild(ov);
     ov.onclick = (e)=>{ if(e.target === ov) ov.classList.remove('show'); };
   }
-  const hasEx = !!String(item.excerpt||'').trim();
+  _cmVoices = getTrioPersonas(persona);
+  const allIds = getAllPersonaIds();
+  const exText = String(item.excerpt || item.title || '').trim();
+  const hasEx = !!exText;
   const url = item.url || '';
   ov.innerHTML = '<div class="cm-box">'
-    + '<div class="cm-h"><b>✍️ 磨评论</b><span>《'+esc(item.title||'')+'》· 说个大概意思，三条声线帮你磨</span></div>'
-    + (hasEx
-        ? '<div class="cm-src">持有摘要（不是全文）：'+esc(String(item.excerpt).slice(0,120))+'</div>'
-        : '<div class="cm-src cm-none">只有标题，没有摘要——不替你编正文。先读一层再来磨。</div>')
+    + '<div class="cm-h"><b>✍️ 磨评论（已适配 9 种人格）</b><span>《'+esc(item.title||'')+'》· 任选 3 种人格帮你磨成高赞评论</span></div>'
+    + (item.excerpt
+        ? '<div class="cm-src">参考原文摘要：'+esc(String(item.excerpt).slice(0,120))+'</div>'
+        : '<div class="cm-src">参考话题：《'+esc(item.title||'')+'》</div>')
     + (seed ? '<div class="cm-seed">回应立场：'+esc(seed)+'</div>' : '')
-    + '<textarea id="cmIdea" maxlength="120" rows="2" placeholder="你想回的大概意思（至少 4 字）——比如：这个说法在我身上不成立"'
+    + '<div class="af-read" style="margin:6px 0 8px"><span style="font-size:11px;color:var(--dim)">出招声线（点选 3 位）：</span>'
+    + allIds.map(p=>'<button class="af-rp cm-vp'+(_cmVoices.includes(p)?' on':'')+'" data-p="'+esc(p)+'">'+esc(getPersonaDisplayName(p))+(p==='串子'?'(串子)':'')+'</button>').join('')
+    + '</div>'
+    + '<textarea id="cmIdea" maxlength="120" rows="2" placeholder="你想回的大概意思（至少 4 字）——比如：这个说法忽略了现实成本"'
     + (hasEx ? '' : ' disabled') + '></textarea>'
     + '<div class="cm-acts"><span class="cm-st" id="cmSt"></span>'
-    + '<button class="cm-go" id="cmGo" disabled>磨出三条声线</button>'
+    + '<button class="cm-go" id="cmGo" disabled>用选中 3 位人格磨评论</button>'
     + '<button class="cm-cancel" id="cmCancel">关闭</button></div>'
     + '<div class="cm-grid" id="cmGrid"></div>'
-    + '<div class="cm-note">复制去原文下贴 · 产品没有代发权限，发不发由你'
+    + '<div class="cm-note">复制去知乎评论区贴 · 产品没有代发权限，发不发由你'
     + (url ? ' · <a class="cm-link" href="'+esc(url)+'" target="_blank" rel="noopener">打开原文 ↗</a>' : '')
     + '</div></div>';
   ov.classList.add('show');
+  ov.querySelectorAll('.cm-vp').forEach(b=>{
+    b.onclick = ()=>{
+      const pid = b.dataset.p;
+      if(_cmVoices.includes(pid)){
+        if(_cmVoices.length > 1) _cmVoices = _cmVoices.filter(x=>x!==pid);
+      }else{
+        if(_cmVoices.length >= 3) _cmVoices = _cmVoices.slice(1).concat([pid]);
+        else _cmVoices.push(pid);
+      }
+      ov.querySelectorAll('.cm-vp').forEach(x=>x.classList.toggle('on', _cmVoices.includes(x.dataset.p)));
+    };
+  });
   const ta = ov.querySelector('#cmIdea'), go = ov.querySelector('#cmGo');
   if(hasEx){
     ta.oninput = ()=>{ go.disabled = [...ta.value.trim()].length < 4; };
@@ -7711,20 +8361,22 @@ async function cmPolish(item, raw){
   const st = document.getElementById('cmSt');
   if(_cmBusy) return;
   if([...idea].length < 4){ if(st) st.textContent = '至少 4 字——说个大概意思'; return; }
+  const voices = (_cmVoices && _cmVoices.length) ? _cmVoices.slice(0,3) : getTrioPersonas(persona);
   _cmBusy = true;
   const go = document.getElementById('cmGo'); if(go) go.disabled = true;
-  if(st) st.textContent = '三个人格各自在磨…';
+  if(st) st.textContent = voices.map(getPersonaDisplayName).join(' / ') + ' 正在各自帮你磨…';
   const grid = document.getElementById('cmGrid');
   try{
-    const rs = await Promise.all(QP_PERSONAS.map(p=>
+    const ex = String(item.excerpt || item.title || '').trim();
+    const rs = await Promise.all(voices.map(p=>
       api('/api/comment/polish', {method:'POST',
-        body:{title:item.title||'', excerpt:item.excerpt||'', idea:idea, persona:p}}).catch(()=>null)));
+        body:{title:item.title||'', excerpt:ex, idea:idea, persona:p}}).catch(()=>null)));
     if(grid){
-      grid.innerHTML = QP_PERSONAS.map((p,i)=>{
+      grid.innerHTML = voices.map((p,i)=>{
         const r = rs[i];
         const cand = r && r.ok && (r.candidates||[])[0];
-        return '<div class="cm-cell" style="--cmc:'+(QP_COLORS[p]||'#7c8cff')+'">'
-          + '<div class="cm-name">'+(CM_NAMES[p]||p)+'<i>'+esc(r && r.ok ? (r.tone||'') : '')+'</i></div>'
+        return '<div class="cm-cell" style="--cmc:'+getPersonaColor(p)+'">'
+          + '<div class="cm-name">'+esc(getPersonaDisplayName(p))+'<i>'+esc(r && r.ok ? (r.tone||'') : '')+'</i></div>'
           + (cand
               ? '<div class="cm-text">'+esc(cand)+'</div>'
                 + '<div class="cm-cell-acts"><button class="cm-copy" data-i="'+i+'">复制</button><span class="cm-cst"></span></div>'
@@ -7763,7 +8415,7 @@ async function cmPolish(item, raw){
 // 来源标签（honest_note）由后端据实返回，前端原样渲染——绝不把搜索讨论标成评论。
 // 读法提示零模型（reading_tips 随盘点一次返回，切人格不重拉数据）。
 let _dpBusy = false;
-const DP_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+const DP_NAMES = PNAME;
 async function dpOpen(item, kind){
   if(_dpBusy) return;
   _dpBusy = true;
@@ -7814,10 +8466,10 @@ function dpRender(ov, item, r){
   }else{
     h += '<div class="dp-empty">没有可溯源的讨论就不硬凑立场。可以先读原文，或换个话题再盘。</div>';
   }
-  h += '<div class="dp-read"><span class="dp-read-name" id="dpReadName">'+(DP_NAMES[p0]||p0)+' 的读法</span>'
-    + '<span class="dp-read-tip" id="dpReadTip">'+esc(tips[p0]||'')+'</span>'
-    + '<span class="dp-read-sw">' + QP_PERSONAS.map(p=>
-        '<button class="dp-rp'+(p===p0?' on':'')+'" data-p="'+p+'">'+(DP_NAMES[p]||p)+'</button>').join('')
+  h += '<div class="dp-read"><span class="dp-read-name" id="dpReadName">'+esc(getPersonaDisplayName(p0))+' 的读法</span>'
+    + '<span class="dp-read-tip" id="dpReadTip">'+esc(tips[p0] || (window.DISCUSS_READING||{})[p0] || '')+'</span>'
+    + '<span class="dp-read-sw">' + getAllPersonaIds().map(p=>
+        '<button class="dp-rp'+(p===p0?' on':'')+'" data-p="'+esc(p)+'">'+esc(getPersonaDisplayName(p))+'</button>').join('')
     + '</span></div>'
     + '<div class="dp-acts"><button class="dp-close">关闭</button>'
     + '<span class="dp-foot">盘点不是实时评论数据 · 引文都可溯源</span></div></div>';
@@ -7828,8 +8480,8 @@ function dpRender(ov, item, r){
     b.onclick = ()=>{
       ov.querySelectorAll('.dp-rp').forEach(x=>x.classList.toggle('on', x===b));
       const nm = ov.querySelector('#dpReadName'), tp = ov.querySelector('#dpReadTip');
-      if(nm) nm.textContent = (DP_NAMES[b.dataset.p]||b.dataset.p)+' 的读法';
-      if(tp) tp.textContent = tips[b.dataset.p]||'';
+      if(nm) nm.textContent = getPersonaDisplayName(b.dataset.p)+' 的读法';
+      if(tp) tp.textContent = tips[b.dataset.p] || (window.DISCUSS_READING||{})[b.dataset.p] || '';
     };
   });
   ov.querySelectorAll('.dp-cm').forEach(b=>{
@@ -7858,7 +8510,7 @@ function dpRender(ov, item, r){
 // 后端 placeholders 优先、persona-text.js 兜底。例子格只提示「想一个你自己的场景」。
 // 入口：ctPub（只有话题时）/ 速览层 qpAnswer / 观点场「我站这边」/ 立场对撞收束 / pubFrame。
 let _afBusy = false, _af = null;
-const AF_NAMES = {'先生':'先生','同伴':'阿修','恋人':'月见'};
+const AF_NAMES = PNAME;
 async function afOpen(seed){
   if(_afBusy) return;
   seed = seed || {};
@@ -7941,8 +8593,8 @@ function afRender(seed){
     + '<div class="af-cell"><div class="af-cell-h">④ 一个具体例子<i>你自己的场景</i></div>'
     + '<textarea id="afExample" rows="2" maxlength="300" placeholder="'+esc(r.example_placeholder||'')+'"></textarea></div>'
     + '</div>'
-    + '<div class="af-read"><span style="font-size:11px;color:var(--dim)">占位追问随人格变：</span>'
-    + QP_PERSONAS.map(p=>'<button class="af-rp'+(p===_af.persona?' on':'')+'" data-p="'+p+'">'+(AF_NAMES[p]||p)+'</button>').join('')
+    + '<div class="af-read"><span style="font-size:11px;color:var(--dim)">换人格声线写回答（9 种）：</span>'
+    + getAllPersonaIds().map(p=>'<button class="af-rp'+(p===_af.persona?' on':'')+'" data-p="'+esc(p)+'">'+esc(getPersonaDisplayName(p))+'</button>').join('')
     + '</div>'
     + '<div class="af-hint" id="afVoice">'+esc((r.draft_voices||{})[_af.persona] || (window.ANSWER_DRAFT_VOICE||{})[_af.persona] || '')+'</div>'
     + '<div class="af-acts"><span class="af-st" id="afSt">'+esc(r.frame_note||'')+'</span>'
@@ -8073,8 +8725,8 @@ function aqOpen(){
   _aqPersona = persona;
   ov.innerHTML = '<div class="aq-box"><div class="aq-h"><b>❓ 问个好问题</b>'
     + '<span>把心里的疙瘩磨成一句能被认真回答的知乎问题——3 个候选 + 描述建议 + 话题标签</span></div>'
-    + '<div class="af-read" style="margin-top:0"><span style="font-size:11px;color:var(--dim)">提问开场随人格变：</span>'
-    + QP_PERSONAS.map(p=>'<button class="af-rp aq-rp'+(p===_aqPersona?' on':'')+'" data-p="'+p+'">'+(AF_NAMES[p]||p)+'</button>').join('')
+    + '<div class="af-read" style="margin-top:0"><span style="font-size:11px;color:var(--dim)">换人格声线提问（9 种）：</span>'
+    + getAllPersonaIds().map(p=>'<button class="af-rp aq-rp'+(p===_aqPersona?' on':'')+'" data-p="'+esc(p)+'">'+esc(getPersonaDisplayName(p))+'</button>').join('')
     + '</div>'
     + '<textarea id="aqIdea" rows="2" maxlength="120" placeholder="你的模糊想法（至少 6 字）——比如：感觉读书没用又不能不读"></textarea>'
     + '<div class="aq-acts"><span class="aq-st" id="aqSt"></span>'
@@ -8628,56 +9280,54 @@ async function soCommit(raw){
 //   ① 页面打开 ctRefreshGates 首次跑（老会话有数据 → 静默直接展开）
 //   ② freeChat 流里出现「认知锚点已记录/🎴」→ 即时 ctRefreshGates
 // 首次在线解锁才弹 foxTip（加载恢复不重复打扰）；展开幂等、try 包裹。
-let _ctAdvOpen = false, _ctGateInit = false, _ctAnchorLive = false, _ctManualOpen = false;
+let _ctAdvOpen = false, _ctGateInit = false, _ctAnchorLive = false, _ctManualOpen = false, _ctUnlockTipShown = false;
 function ctUnlockTip(){
   try{
+    if(_ctUnlockTipShown) return;
     const pane = document.getElementById('msgs-' + persona);
     const bodies = pane ? pane.querySelectorAll('.msg-body') : [];
     const last = bodies.length ? bodies[bodies.length - 1] : null;
-    if(last){
-      foxTip(last, '你点亮<b>第一个知识点</b>，更多招式解锁了。', 'cheer');
-      try{ scrollMsgs(); }catch(e){}
-    }
+    if(!last) return;
+    // 不把「点亮恭喜」贴在报错气泡上，也不重复贴两次
+    const txt = String(last.textContent || '');
+    if(txt.includes('没发出去') || txt.includes('没能从你的收藏') || txt.includes('第一个知识点')) return;
+    _ctUnlockTipShown = true;
+    foxTip(last, '你点亮<b>第一个知识点</b>，更多招式解锁了。', 'cheer');
+    try{ scrollMsgs(); }catch(e){}
   }catch(e){}
 }
 function ctApplyUnlock(n){
-  // 状态跟随数据（幂等）：有锚点 → 展开；空数据且没手动 peek → 收起。
+  // 保持首屏 1 行清爽核心芯片：仅由用户点击「+ 更多」切换展开，不自动强占两行高度
   try{
     const row = document.getElementById('ctRowAdv');
     const more = document.getElementById('ctMore');
     if(!row) return;
-    const open = n > 0 || _ctManualOpen;
-    if(open && !_ctAdvOpen){
-      _ctAdvOpen = true;
-      row.style.display = '';
-      if(more) more.style.display = 'none';
-    }else if(!open && _ctAdvOpen){
-      _ctAdvOpen = false;
-      row.style.display = 'none';
-      if(more) more.style.display = '';
+    const open = _ctManualOpen;
+    _ctAdvOpen = open;
+    row.style.display = open ? '' : 'none';
+    if(more){
+      more.style.display = '';
+      more.textContent = open ? '收起' : '+ 更多';
     }
     if(n > 0){
-      // 页面打开后的第一次 ctRefreshGates 静默（老会话/首访自动填数据恢复）；
-      // 之后在线看到第一个锚点才提示一次。
       if(_ctGateInit && !_ctAnchorLive) ctUnlockTip();
       _ctAnchorLive = true;
     }else{
-      _ctAnchorLive = false;  // 数据清空（reset）后再学出锚点，仍算「第一个」
+      _ctAnchorLive = false;
     }
     _ctGateInit = true;
   }catch(e){}
 }
 function ctMoreExpand(){
-  // 手动点「+ 更多」：先 peek 进阶组（置灰说明仍在），不算锚点解锁、不弹 foxTip
   try{
-    _ctManualOpen = true;
-    _ctAdvOpen = true;
+    _ctManualOpen = !_ctManualOpen;
+    _ctAdvOpen = _ctManualOpen;
     const row = document.getElementById('ctRowAdv');
     const more = document.getElementById('ctMore');
-    if(row) row.style.display = '';
-    if(more) more.style.display = 'none';
+    if(row) row.style.display = _ctManualOpen ? '' : 'none';
+    if(more) more.textContent = _ctManualOpen ? '收起' : '+ 更多';
     const hint = document.getElementById('ctHint');
-    if(hint) hint.textContent = '进阶招式会随你的修炼逐个点亮';
+    if(hint && _ctManualOpen) hint.textContent = '进阶招式会随你的修炼逐个点亮';
   }catch(e){}
 }
 
@@ -9196,9 +9846,9 @@ function qcDraw(){
   ctx.textBaseline = 'top'; ctx.textAlign = 'left';
   // 产品名
   ctx.fillStyle = p1; ctx.font = '600 30px Georgia,"Noto Serif SC",serif';
-  ctx.fillText('认知修炼系统', pad, 62);
+  ctx.fillText('知辩', pad, 62);
   ctx.fillStyle = sub; ctx.font = '22px sans-serif';
-  ctx.fillText('COGNITIVE CULTIVATION · 已验证锚点', pad, 104);
+  ctx.fillText('ZHIBIAN · 刷知乎真知 · 辩底层逻辑', pad, 104);
   // 已验证的认知主张（自动换行）
   ctx.fillStyle = ink; ctx.font = '700 50px Georgia,"Noto Serif SC",serif';
   const lines = qcWrap(ctx, String(it.claim||''), W - pad*2);
@@ -9271,10 +9921,10 @@ async function ctDoInsight(){
   try{
     let r = null;
     try{ r = await api('/api/insight/ready'); }catch(e){}
-    if(r && r.ready){
+    if(r && r.ready && !r.fallback && (r.shared_structure || r.a)){
       // 有缓存：POST chain 命中缓存秒回，走现有渲染链路
       const d = await showInsightChain();
-      ctInsightNote(d || r);
+      if(d) ctInsightNote(d);
       return;
     }
     if(ribbon) ribbon.textContent = 'INSIGHT · 今日认知';
@@ -9291,7 +9941,7 @@ async function ctDoInsight(){
       for(let i=0;i<40;i++){
         await sleep(2500);
         if(!ov.classList.contains('show')) return null;   // 用户关了面板就停
-        try{ const rr = await api('/api/insight/ready'); if(rr && rr.ready) return rr; }catch(e){}
+        try{ const rr = await api('/api/insight/ready'); if(rr && rr.ready && !rr.fallback && (rr.shared_structure || rr.a)) return rr; }catch(e){}
         const stg = document.getElementById('ctInsStage');
         if(stg && i === 6) stg.textContent = '还在比对骨架——这条比较难找…';
       }
@@ -9299,9 +9949,9 @@ async function ctDoInsight(){
     })();
     const d = await Promise.race([chainP, readyP]);
     if(!ov.classList.contains('show')) return;
-    if(d && (d.a || d.b || d.shared_structure)){
+    if(d && !d.fallback && (d.a || d.b || d.shared_structure)){
       const dd = await showInsightChain();   // 此刻已有缓存，秒回渲染
-      ctInsightNote(dd || d);
+      if(dd) ctInsightNote(dd);
     }else if(d && d.fallback){
       body.innerHTML = '<div class="depth-card"><div class="depth-layer">今日认知</div>'
         + '<div class="depth-insight">这次没能从你的收藏里算出关系（模型没响应）。<br><br>'
@@ -9437,25 +10087,18 @@ function renderLoginPaths(st){
       +'<p class="lg-desc">正在检查本机 Access Secret 配置…</p>';
   }
   a.innerHTML=ah; body.appendChild(a);
-  // B · 访客登录（OAuth）
-  // ★ 2026-12-05 诚实降级：APP_ID/APP_KEY 已下发，但知乎侧 redirect_uri 白名单
-  //   未生效（授权页返回 Invalid Redirect URI；官方 Skill 下载 404；
-  //   developer.zhihu.com 无 OAuth 应用管理入口，无法自助配置）。
-  //   与其让评委点进去撞墙，不如在入口处说清楚，并给出可用的替代路径。
+  // B · 知乎账号 OAuth 登录（应用 1227）
   const b=el('div','lg-path');
-  let bh='<div class="lg-head"><b>B · 访客登录（OAuth）</b>';
+  let bh='<div class="lg-head"><b>B · 知乎账号登录（OAuth）</b>';
   if(oa && oa.configured){
-    bh+='<span class="lg-tag wait">凭证已就绪 · 待知乎开通白名单</span></div>'
-      +'<p class="lg-desc">用你自己的知乎账号登录，读你自己的收藏。</p>'
-      +'<p class="lg-miss">应用 1217 已发布、回调地址已登记，但知乎侧 OAuth 白名单尚未生效，'
-      +'授权页会返回 <code>Invalid Redirect URI</code>。'
-      +'可先用上面的「本人账号」读真实收藏，或用下面的演示会话体验全部功能。</p>'
-      +'<div class="lg-row"><button class="imp-btn ghost" id="loginOAuth">仍要尝试登录</button></div>';
+    bh+='<span class="lg-tag ok">应用 1227 · 已就绪</span></div>'
+      +'<p class="lg-desc">用你自己的知乎账号一键授权登录，同步你的真实收藏与阅读偏好。</p>'
+      +'<div class="lg-row"><button class="imp-btn" id="loginOAuth">知乎账号一键授权登录</button></div>';
   }else if(oa){
     const miss=(oa.items||[]).filter(x=>!x.set)
       .map(x=>'· '+esc(x.name)+' —— '+esc(x.why)).join('<br>');
-    bh+='<span class="lg-tag wait">凭证到位即插即用</span></div>'
-      +'<p class="lg-desc">让评委/其他用户用他自己的号登录。等赛事发放 App ID/Key，当前缺：</p>'
+    bh+='<span class="lg-tag wait">凭证待配置</span></div>'
+      +'<p class="lg-desc">让其他用户用自己的知乎号登录，当前缺：</p>'
       +'<div class="lg-miss">'+(miss||'（缺项清单不可用）')+'</div>'
       +(oa.how_to?('<p class="lg-miss">'+esc(oa.how_to)+'</p>'):'')
       +'<div class="lg-row"><button class="imp-btn ghost" id="loginMock">先用演示会话体验</button></div>';
@@ -9522,18 +10165,25 @@ async function doLoginSync(){
 }
 async function doOAuthLogin(){
   const st=document.getElementById('loginSt');
+  const agBtn=document.getElementById('agOAuthBtn');
+  const agAl=document.getElementById('agAlert');
+  if(agAl){ agAl.classList.remove('show'); agAl.textContent=''; }
+  if(agBtn){ agBtn.disabled=true; agBtn.textContent='正在前往知乎授权页…'; }
   if(st){ st.className='imp-st'; st.textContent='正在取知乎授权页…'; }
   try{
     const r=await api('/api/zhihu/login');
     if(r && r.mode==='oauth' && r.url){ location.href=r.url; return; }
-    showLoginError({error:(r&&r.reason)||'OAuth 暂不可用',
-      hint:'APP_ID/APP_KEY 已配置。若授权页报 Invalid Redirect URI，'
-         +'说明知乎侧 OAuth 白名单未生效（应用 1217 已发布、回调地址已登记，'
-         +'但需赛事方在知乎侧开通）。请改用「本人账号」读真实收藏，或演示会话。'});
+    const msg = (r&&r.reason)||'OAuth 暂不可用，请确认 App ID 1227 与回调地址配置。';
+    showLoginError({error: msg, hint:'可先使用本人收藏账号或游客模式进入体验。'});
+    if(agAl){ agAl.textContent=msg; agAl.classList.add('show'); }
     if(st){ st.className='imp-st err'; st.textContent='无法发起授权'; }
   }catch(e){
-    showLoginError({error:'取授权页失败：'+(e.message||e), hint:'确认服务在运行后重试'});
+    const msg = '取授权页失败：'+(e.message||e);
+    showLoginError({error: msg, hint:'确认服务在运行后重试'});
+    if(agAl){ agAl.textContent=msg; agAl.classList.add('show'); }
     if(st){ st.className='imp-st err'; st.textContent='无法发起授权'; }
+  }finally{
+    if(agBtn){ agBtn.disabled=false; agBtn.textContent='知乎账号一键登录（OAuth）'; }
   }
 }
 async function doMockSession(){
@@ -9554,41 +10204,37 @@ async function doMockSession(){
 async function refreshDataSourceBadge(){
   const el_=document.getElementById('dataSrc');
   if(!el_) return;
-  let mode='mock', cnt=0, oauth=false, src='';
+  let mode='mock', cnt=0, oauth=false, src='', uname='';
   try{
     const st=await api('/api/zhihu/favorites-status');
     mode=st.mode||'mock'; cnt=st.count||0; oauth=!!st.oauth_ready; src=st.source||'';
+    uname=st.user_name || (st.user && st.user.name) || '';
+  }catch(e){}
+  try{
+    if(!uname) uname = localStorage.getItem('tx_oauth_user') || '';
   }catch(e){}
   const t=el_.querySelector('.dsrc-t');
-  // ★ 2026-11-29 修「UI 撒谎」：mode==='real' 同时涵盖了「OAuth 授权」和「手动导入」，
-  //   之前一律显示「知乎已授权」。评委点进去发现并没有授权 —— 信任当场崩。
-  //   三态分开：真授权 / 已导入 / 演示数据。
-  if(mode==='real' && cnt>0 && src==='cli_self_account'){
-    // 本人账号接入（Access Secret）——不是 OAuth，但确实是真数据
+  if(src==='oauth'){
+    el_.classList.add('real');
+    if(t) t.textContent=(uname||'知乎已授权')+(cnt>0 ? (' · '+cnt+' 篇') : '');
+    el_.title='已通过知乎 OAuth 登录（'+(uname||'知乎用户')+'）';
+  }else if(mode==='real' && cnt>0 && src==='cli_self_account'){
     el_.classList.add('real');
     if(t) t.textContent='本人账号 · '+cnt+' 篇';
-    el_.title='通过 Access Secret 直接读取你知乎账号的收藏（'+cnt+' 篇）。'
-             +'这不是访客授权，只对你自己这个账号有效。';
+    el_.title='通过 Access Secret 直接读取你知乎账号的收藏（'+cnt+' 篇）。';
   }else if(mode==='real' && cnt>0 && oauth){
     el_.classList.add('real');
-    if(t) t.textContent='知乎已授权 · '+cnt+' 篇';
+    if(t) t.textContent=(uname||'知乎已授权')+' · '+cnt+' 篇';
     el_.title='已通过知乎 OAuth 接入你的真实收藏夹（'+cnt+' 篇）';
   }else if(mode==='real' && cnt>0){
     el_.classList.add('real');
     if(t) t.textContent='已导入 · '+cnt+' 篇';
-    el_.title='这 '+cnt+' 篇是你手动导入的收藏（尚未走知乎 OAuth 授权）。'
-             +'授权后可直接读取你的知乎收藏夹。';
+    el_.title='这 '+cnt+' 篇是你手动导入的收藏。';
   }else{
-    // ★ zhihu_native_plan §2：未接入时徽标是「登录知乎」入口（不再只写「演示数据」）。
-    //   诚实不丢：title 与弹窗里都明说当前是演示数据，不冒充真实收藏。
     el_.classList.remove('real');
-    if(t) t.textContent='登录知乎';
-    el_.title='当前用演示收藏夹体验（未接入你的账号）。点击打开登录弹窗：'
-             +'本人账号 Access Secret 今天就能用；访客 OAuth '
-             +(oauth?'凭证已就绪（知乎侧白名单待开通）。':'等赛事发凭证，到位即插即用。');
+    if(t) t.textContent=uname ? ('知乎 · '+uname) : '登录知乎';
+    el_.title='点击打开登录与数据来源管理（支持知乎 OAuth、本人账号或手动导入）';
   }
-  // ★ zhihu_native_plan §2.2：点击 → 登录/数据来源弹窗（三路 A/B/C）。
-  //   取代旧行为「aiSay 讲能力 + 掉进导入面板」——评委想登录时给的是真登录入口。
   el_.onclick=()=>{ openLoginOverlay(); };
 }
 function renderSkinPop(){
@@ -9677,16 +10323,18 @@ function toggleVoice(){
 let loverGender = null;
 // ===== 板书面板（双通道：口播+要点同步浮现） =====
 function showBoard(){
+  if(document.body.classList.contains('mode-alt')) return;
   const b = document.getElementById('board') || (()=>{
     const d = el('div','board');
     d.id='board';
-    d.innerHTML = '<h4>板书 · 要点</h4>';
+    d.innerHTML = '<h4><span>板书 · 要点</span><button class="board-x" type="button" onclick="hideBoard()" title="关闭板书">×</button></h4>';
     document.body.appendChild(d);
     return d;
   })();
   b.querySelectorAll('.board-item').forEach(x=>x.remove());
   b.classList.add('show');
 }
+window.hideBoard = hideBoard;
 function addBoardItem(key, text){
   const b = document.getElementById('board');
   if(!b) return;
@@ -9709,15 +10357,9 @@ function doInterrupt(){
     aiSay('好，慢讲「简化」这一步：<br>原文说<b>「如果你不能向一个孩子解释清楚，说明你自己也没懂」</b>。<br>把术语换成孩子的话，就是逼你把理解「翻译」出来——翻译不出来的地方，就是你的知识边界。',900);
   });
 }
-function showLover(g){
-  const info = g==='boy'
-    ? {img:'assets/lover_boy.png', name:'月见', tag:'· 男主 · 温柔夜色系', intro:'「今晚的月色很好，刚好可以一起读点什么——读累了随时靠过来。」'}
-    : {img:'assets/lover_girl.png', name:'晴天', tag:'· 女主 · 奶油暖光系', intro:'「这篇我提前替你读了一半，待会儿把卡住你的地方讲给你听。」'};
-  aiSay(info.intro, 600).then(b=>{
-    const card = el('div','lover-card');
-    card.innerHTML = `<img src="${info.img}"><div class="lover-name">${info.name} <span>${info.tag}</span></div>`;
-    b.appendChild(card);
-  });
+function showLover(){
+  return aiSay('我是<b>月见</b>（情感锚定伴读）。很多收藏读不进去，不是因为太难，而是它戳中了你在意却没说出口的处境。<br>'
+    + '<span style="font-size:12.5px;color:var(--dim)">挑一篇压箱底的收藏，或者直接写下让你卡住的那句话，我们把它锚定到具体生活场景里拆透。</span>', 450);
 }
 function restartDemo(){
   localStorage.removeItem('tx_state');
@@ -9736,9 +10378,26 @@ function bindEnter(){
   }
 }
 async function main(){
+  // 顶栏「评审入口 ▾」下拉菜单与「选题推荐」快捷芯片绑定
+  (function bindJudgeMenuAndCore(){
+    const jm = document.getElementById('judgeMenu');
+    const jbtn = document.getElementById('judgeMenuBtn');
+    const jpop = document.getElementById('judgeMenuPop');
+    if(jm && jbtn){
+      jbtn.onclick = (e)=>{ e.stopPropagation(); jm.classList.toggle('open'); };
+      document.addEventListener('click', ()=>{ jm.classList.remove('open'); });
+      if(jpop) jpop.addEventListener('click', (e)=>{
+        if(e.target.closest('button')) jm.classList.remove('open');
+      });
+    }
+    const cqr = document.getElementById('ctQr');
+    if(cqr) cqr.onclick = ()=>{
+      const q = document.getElementById('btnQr'); if(q) q.click();
+    };
+  })();
   bindEnter();
   initSkins();
-  // 恢复持久化状态
+  // 恢复持久化状态 + 全部 9 个人格对话历史（必须在 hasHistory 检查之前，否则会重复播开场白！）
   const saved = loadState();
   if(saved){
     document.documentElement.dataset.skin = skin;
@@ -9757,19 +10416,37 @@ async function main(){
     $('#xpRemain').textContent=remain;
     renderLvDesc(remain);
   }
+  try{
+    if(loadThreads()){
+      getAllPersonaIds().forEach(k=>{ try{ if((PH[k]||[]).length) replayThread(k); }catch(e){} });
+    }
+    switchPane(persona);
+    paintThreadLabel(persona);
+  }catch(e){}
   // 侧栏 & 移动页初始化
   renderTrees();
-  ['先生','同伴','恋人'].forEach(p=>{
-    const b=el('button','persona'+(p==='先生'?' on':''),PNAME[p]||p);
-    b.dataset.p=p; b.onclick=()=>setPersona(p);
-    document.getElementById('personasM').appendChild(b);
+  (window.PERSONA_CATALOG || []).forEach(pc=>{
+    const b=el('button','persona'+(pc.id===persona?' on':''),pc.name);
+    b.dataset.p=pc.id; b.onclick=()=>setPersona(pc.id);
+    const pm = document.getElementById('personasM'); if(pm) pm.appendChild(b);
   });
   ['书斋','夜航','糖纸'].forEach(k=>{
     const d=el('span','skin-dot'+(k==='书斋'?' on':''));
     d.dataset.k=k; d.onclick=()=>setSkin(k);
     document.getElementById('skinsM').appendChild(d);
   });
-  document.getElementById('personas').querySelectorAll('.persona').forEach(b=>b.onclick=()=>setPersona(b.dataset.p));
+  // 绑定 8 大心理学/文言人格切换图鉴
+  const _ppBtn = document.getElementById('personaPickerBtn');
+  const _ppPop = document.getElementById('personaPickerPop');
+  if(_ppBtn && _ppPop){
+    renderPersonaPicker();
+    _ppBtn.onclick = (e)=>{ e.stopPropagation(); renderPersonaPicker(); _ppPop.classList.toggle('show'); };
+    document.addEventListener('click', (e)=>{
+      if(_ppPop.classList.contains('show') && !_ppPop.contains(e.target) && e.target !== _ppBtn){
+        _ppPop.classList.remove('show');
+      }
+    });
+  }
   document.querySelectorAll('.skin-dot').forEach(d=>d.onclick=()=>setSkin(d.dataset.k));
   // 移动 tab
   document.querySelectorAll('.mtab').forEach(t=>t.onclick=()=>{
@@ -9786,28 +10463,44 @@ async function main(){
     else if(page==='me'){document.getElementById('mpMe').style.display='flex';document.getElementById('mpTree').style.display='none';}
     else{document.getElementById('mpTree').style.display='none';document.getElementById('mpMe').style.display='none';}
   });
-
-  // 换一篇收藏（八卦向）
-  document.getElementById('nextArt').onclick = async ()=>{
-    try{
-      const d = await api('/api/next-article',{method:'POST'});
-      await aiSay(`这次换一篇：<b>《${esc(d.article.title)}》</b>`,600);
-      favCard(await aiSay('',50), d.article.title, d.article.meta);
-      // 这句原本承诺"先讲再问"，但紧接着 pickFavorite 又会问一次同样的话 ——
-      // 承诺重复等于噪音。改成只交接，不重复许诺。
-      await aiSay('那就这篇。',500);
-      // ★ 2026-11-29 修：原来这里直接 stageThree()，讲解从未发生，
-      //   用户看到的是「我先讲给你听」紧跟一个"第三问"——明显在骗人。
-      //   改为走 pickFavorite 的完整链路（先讲，再问）。
-      try{
-        await pickFavorite({title: d.article.title, excerpt:'', days_ago:null, read_pct:0});
-      }catch(e){
-        await aiSay('（这一篇没讲出来，换回原来的流程）',400);
-        stageThree();
-      }
-    }catch(e){
-      aiSay('（切换文章需要后端支持，当前演示单篇模式）',400);
+  // 宽屏复位：防止窗口从窄屏拉回桌面宽屏时，移动端技能树/我的面板内联样式卡死
+  window.addEventListener('resize', ()=>{
+    if(window.innerWidth > 740){
+      const mt = document.getElementById('mpTree'), mm = document.getElementById('mpMe');
+      if(mt){ mt.style.display=''; mt.classList.remove('on'); }
+      if(mm){ mm.style.display=''; mm.classList.remove('on'); }
+      const ib = document.querySelector('.input-bar'); if(ib) ib.style.display='';
+      try{ switchPane(persona); }catch(e){}
     }
+  });
+  // 全局 Escape 键：任何弹窗/浮层按 Esc 一键安全关闭并恢复 aria-hidden
+  document.addEventListener('keydown', (e)=>{
+    if(e.key !== 'Escape') return;
+    const jm0 = document.getElementById('judgeMenu'); if(jm0) jm0.classList.remove('open');
+    const pp0 = document.getElementById('personaPickerPop'); if(pp0) pp0.classList.remove('show');
+    try{ closeCognitionCard(); }catch(_){}
+    try{ closeRoute(); }catch(_){}
+    try{ if(typeof closeDemoConsole==='function') closeDemoConsole(); }catch(_){}
+    try{ if(typeof closeStarMap==='function') closeStarMap(); }catch(_){}
+    try{ if(typeof closeImmersion==='function') closeImmersion(); }catch(_){}
+    try{ if(typeof closeFavoritesArchaeology==='function') closeFavoritesArchaeology(); }catch(_){}
+    try{ if(typeof closeImportPanel==='function') closeImportPanel(); }catch(_){}
+    try{ if(typeof closeLoginPanel==='function') closeLoginPanel(); }catch(_){}
+    ['depthOverlay','mmOverlay','pubOverlay','sysOverlay','overlay','guideOverlay','tourLayer','vdOverlay','afOverlay','cmOverlay','qrOverlay','mcOverlay'].forEach(id=>{
+      const elx = document.getElementById(id);
+      if(elx && elx.classList.contains('show')){
+        elx.classList.remove('show');
+        if(elx.hasAttribute('aria-hidden')) elx.setAttribute('aria-hidden','true');
+      }
+    });
+  });
+
+  // 右侧栏主行动按钮：四格框架写回知乎（取代低质感的「八卦向」）
+  document.getElementById('nextArt').onclick = ()=>{
+    try{
+      const cur = (typeof CUR_TOPIC !== 'undefined' && CUR_TOPIC && CUR_TOPIC.title) ? CUR_TOPIC : {};
+      afOpen({title: cur.title || '', excerpt: cur.content || ''});
+    }catch(e){ try{ showPublish(); }catch(_){} }
   };
   // 绑定引导
   $('#guideNext').onclick = guideNext;
@@ -9816,9 +10509,111 @@ async function main(){
   const _gov = document.getElementById('guideOverlay');
   if(_gov) _gov.onclick = (e)=>{ if(e.target.classList.contains('overlay-bg')) dismissGuide(); };
   $('#guidePrev').onclick = guidePrev;
-  // Splash：认知生长动画（四幕，可跳过）
-  await playSplash();
-  showGuide();
+  // AuthGate → 登录后弹开场页(Splash) → 叉掉进入体验
+  function enterAfterLogin(via){
+    try{ sessionStorage.setItem('tx_auth_passed', '1'); }catch(e){}
+    const ag = document.getElementById('authGate');
+    if(ag){ ag.classList.add('gone'); ag.setAttribute('aria-hidden', 'true'); }
+    if(via === 'import'){
+      const sp = document.getElementById('splash');
+      if(sp){ sp.classList.add('gone'); sp.setAttribute('aria-hidden', 'true'); }
+      openImportPanel();
+      return;
+    }
+    try{ if(window.SFX) window.SFX.click(); }catch(e){}
+    playSplash(true);
+  }
+  function reopenAuthGate(){
+    try{
+      sessionStorage.removeItem('tx_auth_passed');
+      sessionStorage.removeItem('tx_splash_seen');
+      localStorage.removeItem('tx_oauth_user');
+      localStorage.removeItem('tx_oauth_sid');
+    }catch(e){}
+    closeLoginOverlay();
+    const sp = document.getElementById('splash');
+    if(sp){ sp.classList.add('gone'); sp.setAttribute('aria-hidden', 'true'); }
+    const ag = document.getElementById('authGate');
+    if(ag){ ag.classList.remove('gone'); ag.setAttribute('aria-hidden', 'false'); }
+  }
+  async function bootAuthAndSplash(){
+    const ag = document.getElementById('authGate');
+    const sp = document.getElementById('splash');
+    const al = document.getElementById('agAlert');
+    const bo = document.getElementById('agOAuthBtn');
+    const bs = document.getElementById('agSelfBtn');
+    const bg = document.getElementById('agGuestBtn');
+    const bi = document.getElementById('agImportLink');
+    if(bo) bo.onclick = doOAuthLogin;
+    if(bs) bs.onclick = ()=> enterAfterLogin('self');
+    if(bg) bg.onclick = ()=> enterAfterLogin('guest');
+    if(bi) bi.onclick = ()=> enterAfterLogin('import');
+
+    // 拉取本机接入数量写到 #agSelfSub（非阻塞）
+    api('/api/zhihu/login/status').then(st=>{
+      const cur = st && st.current;
+      const sa = st && st.self_account;
+      const sub = document.getElementById('agSelfSub');
+      if(sub && sa && sa.configured && cur && cur.count){
+        sub.textContent = cur.count + ' 篇真实收藏 · 即点即入';
+      }else if(sub && (!sa || !sa.configured)){
+        sub.textContent = '演示收藏兜底 · 即点即入';
+      }
+    }).catch(()=>{});
+
+    const params = new URLSearchParams(location.search);
+    const oa = params.get('oauth');
+    if(oa === 'success'){
+      const sid = params.get('sid') || '';
+      const user = params.get('user') || '知乎用户';
+      const cnt = params.get('cnt') || '0';
+      try{
+        sessionStorage.setItem('tx_auth_passed', '1');
+        localStorage.setItem('tx_oauth_user', user);
+        if(sid) localStorage.setItem('tx_oauth_sid', sid);
+        history.replaceState({}, '', location.pathname);
+      }catch(e){}
+      if(ag){ ag.classList.add('gone'); ag.setAttribute('aria-hidden', 'true'); }
+      try{ await refreshDataSourceBadge(); }catch(e){}
+      if(window.DOPAMINE){
+        window.DOPAMINE.praise('知乎登录成功', `欢迎 ${user}！${Number(cnt)>0 ? '已同步 '+cnt+' 篇收藏。' : '已连接你的知乎账号，快挑模式开体验！'}`, 'OAuth 已授权', '🎉');
+      }
+      playSplash(true);
+      return;
+    }
+    if(oa === 'error'){
+      const msg = params.get('msg') || '知乎授权未完成';
+      try{ history.replaceState({}, '', location.pathname); }catch(e){}
+      if(sp){ sp.classList.add('gone'); sp.setAttribute('aria-hidden', 'true'); }
+      if(ag){ ag.classList.remove('gone'); ag.setAttribute('aria-hidden', 'false'); }
+      if(al){
+        al.innerHTML = '<b>知乎登录未完成：</b>' + esc(msg)
+          + '<br>若知乎授权页提示回调地址不匹配，请核对赛事页「知乎登录回调地址」为 <code>https://1551525248-2d7keezzdp.ap-guangzhou.tencentscf.com/api/zhihu/oauth-callback</code>；你也可以直接点下方按钮快速体验。';
+        al.classList.add('show');
+      }
+      return;
+    }
+    let passed = false;
+    try{ passed = sessionStorage.getItem('tx_auth_passed') === '1'; }catch(e){}
+    if(passed){
+      if(ag){ ag.classList.add('gone'); ag.setAttribute('aria-hidden', 'true'); }
+      playSplash(false);
+    }else{
+      if(sp){ sp.classList.add('gone'); sp.setAttribute('aria-hidden', 'true'); }
+      if(ag){ ag.classList.remove('gone'); ag.setAttribute('aria-hidden', 'false'); }
+    }
+  }
+  window.__reopenAuthGate = reopenAuthGate;
+  // 同步品牌图标（支持在 brand-demo.html 选择 A1/A2/A3/A4 后全站即时试戴）
+  try{
+    const chosenIcon = localStorage.getItem('tx_zhibian_icon');
+    if(chosenIcon && chosenIcon.startsWith('assets/icons/')){
+      document.querySelectorAll('.zb-icon-img').forEach(im=>{ im.src = chosenIcon; });
+      const fav = document.getElementById('pageFav');
+      if(fav) fav.href = chosenIcon;
+    }
+  }catch(e){}
+  bootAuthAndSplash();
 
   // ★ 默认就能开口说话（2026-11-28 用户实测反馈）：
   //   此前输入框只在「选中文章 → 走到判卷环节」才解锁，
@@ -9843,39 +10638,8 @@ async function main(){
   }catch(e){}
   
   if(hasHistory){
-    // 有历史：跳过开场气泡，但渲染入口
-    const msgBox = MS();
-    if(!msgBox) return;
-    // 渲染首屏主入口
-    const cta = el('div','first-cta');
-    cta.innerHTML = `<button class="fc-btn" id="fcImm">
-        <span class="fc-ico">▶</span>
-        <span class="fc-t"><b>30 秒看完我的认知剖面</b>
-        <i>9 屏，刷完你就知道它和普通 AI 问答差在哪</i></span>
-        <span class="fc-go">→</span>
-      </button>`;
-    msgBox.appendChild(cta);
-    const cta2 = el('div', 'first-cta-sub');
-    cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
-      + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>'
-      // ★ 玩法①：打捞沉船副 CTA——ghost 数据到了才显示（ctRenderHeroSalvage）
-      + '<button class="fs-chip" id="fsSalvage" style="display:none"></button>';
-    msgBox.appendChild(cta2);
-    try{ ctHeroSalvage(); }catch(e){}
-    const _fs = document.getElementById('fsStar');
-    if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
-    const _ff = document.getElementById('fsFav');
-    if(_ff) _ff.onclick = async ()=>{ try{ const m={}; try{m=await api('/api/open?persona='+encodeURIComponent(persona));}catch(e){} startFavFlow(m); }catch(e){} };
-    const _fc = document.getElementById('fcImm');
-    if(_fc) _fc.onclick = ()=>{ try{ openImmersion(true); }catch(e){} };
-    // 渲染选项按钮
-    window.src = el('div','opts');
-    const src = window.src;
-    src.innerHTML = `<button class="opt" id="optFav"><span class="num">1</span><span><b>从我的收藏夹学</b><br><span style="font-size:11.5px;color:var(--dim)">那些收藏了但没读完的文章</span></span></button>
-      <button class="opt" id="optHot"><span class="num">2</span><span><b>从知乎热榜学</b><br><span style="font-size:11.5px;color:var(--dim)">今天的全网热议，正在发生</span></span></button>`;
-    msgBox.appendChild(src);
-    document.getElementById('optFav').onclick = async ()=>{ try{ const m={}; try{m=await api('/api/open?persona='+encodeURIComponent(persona));}catch(e){} startFavFlow(m); }catch(e){} };
-    document.getElementById('optHot').onclick = ()=>startHotFlow();
+    // 有历史对话时直接保留干净的对话流并滚到底部（快捷收藏与热榜入口已在上方缎带与输入框芯片就绪）
+    try{ scrollMsgs(); }catch(e){}
     return;
   }
 
@@ -9921,82 +10685,19 @@ async function main(){
     } catch(e) {}
   }
   const _srcTag = _real ? '' : '<span style="font-size:10px;color:var(--faint)">（演示数据）</span>';
-  // ★ 没有真实收藏时间就别编天数（导入的收藏只带标题/链接）
-  const body1 = _daysKnown
-    ? await aiSay(
-        `你的<b>知乎收藏夹</b>里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br>` +
-        `最早的一篇，是 <b style="color:var(--amber)">${_oldestDays} 天前</b>收的。<br><br>` +
-        '<span style="color:var(--dim)">你当时的想法是「这个有用，等有空再看」。<br>' +
-        `${_oldestDays} 天过去了，你学会了几篇？</span>`, 700)
-    : await aiSay(
-        `你的<b>知乎收藏夹</b>里躺着 <b class="hl-p">${_favCount} 篇</b>「以后再看」${_srcTag}。<br><br>` +
-        '<span style="color:var(--dim)">每一篇都是你当时觉得「这个有用，等有空再看」。<br>' +
-        '收藏的那一刻你其实想读懂它——后来读了几篇？</span>', 700);
-  // ★ 评委视角（2026-11-28）：原来这里 7 行产品介绍，挡住了一切动作。
-  //   评委不会读 7 行，他要的是「现在点哪个」。压成 2 行。
-  const body2 = await aiSay(
-    '我是你的<b class="hl-p">知乎认知修炼系统</b>。'
-    + '<span style="color:var(--dim)">三种教法，四层验证，最后写回知乎。</span>'
-    + '<span style=\"font-size:12px;color:var(--faint);margin-top:4px;display:block\">※ 三种教法陪你读懂收藏——先生追问、阿修（同伴）共读、月见（恋人）边读边懂你的情绪；落点始终在你收藏的内容上。</span>', 400);
-  // 产品定义气泡里的引导可点：直接开沉浸流
-  if(body2){
-    body2.style.cursor='pointer';
-    body2.onclick=async (e)=>{
-      if(e.target.closest('a,button')) return;
-      // ★ 冷启动关键：评委点引导时如果还没数据，先自动填演示数据再开体验。
-      //   原来只开沉浸流 → 用户看到 1 屏「请填数据」，期望落差巨大，
-      //   整个 9 屏冲击力就错过了。
-      const _isStar = e.target.textContent.includes('认知星图');
-      try{
-        const h = await api('/api/health');
-        if(h && !h.cards && !h.learned){
-          await api('/api/demo/seed',{method:'POST',body:{}});
-          if(typeof restoreFromServer==='function') await restoreFromServer();
-          aiSay('（先帮你填入两周演示数据，这样能直接看到完整效果）',400);
-        }
-      }catch(err){}
-      if(_isStar) openStarMap();
-      else openImmersion();
-    };
-  }
-  // 小狐狸向导：挂在产品定义那条气泡下面
-  if(isReturning){
-    foxTip(body2, '你的修炼进度<b>已经从服务器恢复了</b>——换个设备、刷新页面都不会丢。要不要继续上次没学完的？', 'study');
-  }else{
-    foxTip(body2, '第一次来？点下面<b>「从我的收藏夹学」</b>，随便挑一篇，我陪你走一遍就懂了。', 'wave');
-  }
-  // ★ 评委视角（2026-11-28）：把最值得看的体验放到第一屏。
-  //   此前 9 屏沉浸流、认知星图、收藏夹考古全藏在侧栏按钮后面，
-  //   评委不会主动去翻 —— 等于白做。这里给一个显眼的主入口。
-  const cta = el('div','first-cta');
-  cta.innerHTML = `<button class="fc-btn" id="fcImm">
-      <span class="fc-ico">▶</span>
-      <span class="fc-t"><b>30 秒看完我的认知剖面</b>
-      <i>9 屏，刷完你就知道它和普通 AI 问答差在哪</i></span>
-      <span class="fc-go">→</span>
-    </button>`;
-  body1.appendChild(cta);
-  // ★ 2026-11-28：压缩开场时把「认知星图」入口删掉了，但它是核心 wow 功能。
-  //   这里补一个次入口 chip：不抢主入口的位置，但一键可达。
-  const cta2 = el('div', 'first-cta-sub');
-  cta2.innerHTML = '<button class="fs-chip" id="fsStar">看我的认知星图 →</button>'
-    + '<button class="fs-chip" id="fsFav">先读一篇收藏 →</button>'
-    // ★ 玩法①：打捞沉船副 CTA——ghost 数据到了才显示（ctRenderHeroSalvage）
-    + '<button class="fs-chip" id="fsSalvage" style="display:none"></button>';
-  body1.appendChild(cta2);
-  try{ ctHeroSalvage(); }catch(e){}
-  const _fs = document.getElementById('fsStar');
-  if(_fs) _fs.onclick = ()=>{ try{ openStarMap(); }catch(e){} };
-  const _ff = document.getElementById('fsFav');
-  if(_ff) _ff.onclick = ()=>{ try{ startFavFlow(meta); }catch(e){} };
-  const _fc = document.getElementById('fcImm');
-  if(_fc) _fc.onclick = ()=>{ try{ openImmersion(true); }catch(e){} };
+  const _dayLine = _daysKnown
+    ? `最早一卷已静卧 <b style="color:var(--amber)">${_oldestDays} 日</b>矣。`
+    : '皆君昔日念及「异日再读」之良篇也。';
+  const body1 = await aiSay(
+    `善哉！观君知乎藏书凡 <b class="hl-p">${_favCount} 篇</b>${_srcTag}，${_dayLine}<br><br>` +
+    `吾乃 <b>先生（浅近文言宗师）</b>，善拆前提而不轻予断语。点上方 <b>「🎭 切换人格（8 种）」</b>，可随时换作 <b>反驳型陆铮、依恋型绵绵、讨好型林屿、高敏感苏瑾、极简纪沉</b> 等 8 种性格伴君共读。<br>` +
+    `<span style="color:var(--dim);font-size:12.5px">（白话：点下方任一入口挑篇文章，或直接发一句想聊的困惑，咱们开拆！）</span>`, 320);
 
-  // 学习来源选择（收藏夹 vs 真实知乎热榜）
+  // 清爽双入口（不再堆砌旧版大块 CTA 与重叠小狐狸气泡）
   window.src = el('div','opts');
   const src = window.src;
-  src.innerHTML = `<button class="opt" id="optFav"><span class="num">1</span><span><b>从我的收藏夹学</b><br><span style="font-size:11.5px;color:var(--dim)">那些收藏了但没读完的文章</span></span></button>
-    <button class="opt" id="optHot"><span class="num">2</span><span><b>从知乎热榜学</b><br><span style="font-size:11.5px;color:var(--dim)">今天的全网热议，正在发生</span></span></button>`;
+  src.innerHTML = `<button class="opt" id="optFav"><span class="num">1</span><span><b>从我的收藏夹选一篇深读</b><br><span style="font-size:11.5px;color:var(--dim)">把「以后再看」真正聊透、验证、写回知乎</span></span></button>
+    <button class="opt" id="optHot"><span class="num">2</span><span><b>从今日知乎热榜挑一题</b><br><span style="font-size:11.5px;color:var(--dim)">拆解全网热议话题的多方立场与底层逻辑</span></span></button>`;
   body1.appendChild(src);
   document.getElementById('optFav').onclick = ()=>startFavFlow(meta);
   document.getElementById('optHot').onclick = ()=>startHotFlow();
@@ -10496,6 +11197,7 @@ async function stageThree(){
 async function send(){
   const v=$('#inp').value.trim();
   if(!v) return;
+  try{ if(!_heroCollapsed){ _heroCollapsed = true; renderHeroDeck(); } }catch(e){}
   userSay(v);
   $('#inp').value='';
   enableInput(false);
@@ -10637,20 +11339,27 @@ async function send(){
 // 自由对话：用户随便说一句，人格真的回他。
 // 走 /api/chat（后端通用聊天，同一套人格 system prompt + 模型链）。
 async function freeChat(text){
+  const _chatP = persona || '先生';
   // P2.4 埋点合并：自由对话轮次也进 /api/event 计数（只记动作，不记内容），
   // /api/persona/stats 的 events 里可查。
   try{ window.track && window.track('free_chat_send'); }catch(e){}
   const thinking = await aiSay('', 300);
   const bub = thinking.querySelector('.bubble');
   // 首字实测 6~14s（免费链），必须有即时反馈，否则像卡死
-  const _think = {先生:'在想…', 同伴:'我看看…', 恋人:'嗯，我在听…'}[persona] || '在想…';
+  const _think = {
+    '先生':'斟酌文辞中…', '同伴':'我看看…', '恋人':'嗯，我在听…',
+    '反驳型':'正在找你逻辑漏洞…', '依恋型':'正在认真想怎么回你才不会惹你烦…',
+    '讨好型':'正在疯狂崇拜并组织语言…', '高敏感':'正在细品你字里的情绪转折…',
+    '毒舌极简':'剥离修辞中…', '串子':'正在构思一本正经的高级反串…', '贴吧':'磕把瓜子，正在给你翻译成人话…'
+  }[persona] || '在想…';
   bub.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'
                 + `<span style="font-size:12px;color:var(--dim);margin-left:8px">${_think}</span>`;
-  // 人格 system prompt：只放人格戏骨；反编造由两句铁律负责，赛道落点由后端 _TRACK_GUARD 负责。
   const _NL = String.fromCharCode(10);
   const _IRON = [
     '只能引用【上文】里他真说过、真收藏过的内容；拿不准就问，不要替他补记忆。',
-    '用中文口语说话，不要列点、不要写小标题；不要出现"根据数据""作为AI"这类系统腔。'
+    persona === '先生'
+      ? '严守浅近文言文风（人人读得懂，不列点、不写小标题、不出现"作为AI"系统腔）。'
+      : '严格保持你的心理学人格语料与口头禅，不要列点、不要写小标题；不要出现"根据数据""作为AI"这类系统腔。'
   ].join(_NL);
   const _sys = (window.PERSONA_SYS && window.PERSONA_SYS[persona])
     || '你是一个帮助用户读懂知乎收藏的伙伴。';
@@ -10682,7 +11391,7 @@ async function freeChat(text){
   }catch(e){}
 
   try{
-    const r = await fetch('/api/chat', {
+    const r = await fetch(API + '/api/chat', {
       method:'POST',
       headers:{'Content-Type':'application/json','X-Client-Id':clientId()},
       body: JSON.stringify({
@@ -10730,6 +11439,14 @@ async function freeChat(text){
     bub.textContent = '我没接住这句。换个说法？或者点下面的收藏夹，挑一篇我带你读。';
   }else{
     bub.textContent = reply;
+    // ★ 修复核心 Bug：把流式收到的完整 AI 回复存入当前人格对话历史并持久化，
+    //   否则刷新页面、切「＋ 新对话」归档或「对话记录」恢复时，AI 回复会全部丢失！
+    try{
+      (PH[_chatP] = PH[_chatP] || []).push({role:'assistant', content:reply.trim()});
+      if(PH[_chatP].length > 40) PH[_chatP] = PH[_chatP].slice(-40);
+      saveThreads();
+      if(_chatP === persona) paintThreadLabel(_chatP);
+    }catch(e){}
   }
   // ★ 玩法 A：锚点产生/验证通过 → 即时刷新 chips 门控 + 梯队解锁
   //   （页面打开时 ctRefreshGates 已刷过一次，这里是「锚点产生时」的即时刷新）
@@ -10888,6 +11605,8 @@ try{
   const _lc=document.getElementById('loginClose'); if(_lc) _lc.onclick=closeLoginOverlay;
   const _lo=document.getElementById('loginOverlay');
   if(_lo) _lo.onclick=(e)=>{ if(e.target===_lo) closeLoginOverlay(); };
+  const _lgOut=document.getElementById('logoutGateBtn');
+  if(_lgOut) _lgOut.onclick=()=>{ if(typeof window.__reopenAuthGate==='function') window.__reopenAuthGate(); };
   document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeLoginOverlay(); });
 }catch(e){}
 
@@ -11089,19 +11808,13 @@ try{
   });
 }catch(e){}
 
-// 启动：先把「当前人格」的面板切正确，再画标签。
-// ★ 必须切：persona 可能从 localStorage 恢复成同伴/恋人，
-//   而 HTML 默认显示的是先生面板 —— 不切的话消息会写进看不见的面板。
-try{ switchPane(persona); }catch(e){}
-// ★ 恢复上次的三条对话（用户要求：下次能接着话题聊）
-try{
-  if(loadThreads()){
-    ['先生','同伴','恋人'].forEach(k=>{ try{ replayThread(k); }catch(e){} });
-  }
-}catch(e){}
+// 对话历史与面板已在 main() 顶部同步恢复；此处刷新数据徽标并开启定时轮询
 try{ paintThreadLabel(persona); }catch(e){}
 try{ refreshDataSourceBadge(); }catch(e){}
 setInterval(()=>{ try{ refreshDataSourceBadge(); }catch(e){} }, 30000);
 </script>
+<script src="sfx-dopamine.js?v=20261206q"></script>
+<script src="feed-debate.js?v=20261206q"></script>
+<script src="roundtable.js?v=20261206q"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -193,7 +193,8 @@ class _SessionProxy:
     #   刷新/重启后立场地图上「你站这里」不能丢，故并入即时落盘字段。
     _EAGER = {"xp", "level", "cards", "memory_cards", "knowledge_map",
               "long_memory", "tree_lit", "real_favorites", "real_user",
-              "fav_source", "fav_from_user", "stance_map"}
+              "fav_source", "fav_from_user", "stance_map", "verdict",
+              "feed_algo", "debate_arena"}
 
     def __setitem__(self, k, v):
         self._d()[k] = v
@@ -431,7 +432,7 @@ async def _bind_client_session(request, call_next):
     ★ 2026-11-29 二修：原来用 IP+UA 派生 cid，导致同一台机器的所有 Playwright context
     都派生出同一个 auto_xxx，共享会话历史（串号红线）。改用真随机 UUID。
     """
-    cid = request.headers.get("x-client-id") or request.cookies.get("tx_cid")
+    cid = request.headers.get("x-client-id") or request.cookies.get("tx_cid") or request.query_params.get("cid")
     if not cid:
         # 不再用 IP+UA（会碰撞），改用真随机 UUID
         cid = "auto_" + _uuid.uuid4().hex[:16]
@@ -2232,46 +2233,70 @@ async def system_status():
 
     free_ok = not bs.get("free_circuit_open", False)
     calls = max(1, bs.get("calls", 1))
-    # ★ 2026-12-02 评委复核：实测搜索是否可用（120s 缓存），不再硬编码 ok:True
+    # ★ 零额度探测全网搜索与直答状态（优先用官方 /api/v1/quota，不消耗 10 次/天的搜索额度）
     global _SEARCH_PROBE
     import time as _tmod
-    if _SEARCH_PROBE.get("at", 0) == 0 or _tmod.time() - _SEARCH_PROBE.get("at", 0) > 120:
+    if _SEARCH_PROBE.get("at", 0) == 0 or _tmod.time() - _SEARCH_PROBE.get("at", 0) > 300:
         try:
-            from models import web_search, last_search_meta
-            _sr = await web_search("知乎 测试", 2)
-            _meta = last_search_meta()
-            _src = _meta.get("source", "未知")
-            _SEARCH_PROBE = {"at": _tmod.time(), "ok": True,
-                             "detail": f"来源={_src} · 实测返回 {len(_sr)} 条"}
+            from models import query_zhihu_quota
+            _q = await query_zhihu_quota()
+            _gs = _q.get("global_search") if isinstance(_q, dict) else None
+            if _gs is not None:
+                _rem = int(_gs.get("RemainingQuota", 0))
+                _tot = int(_gs.get("TotalQuota", 0))
+                _SEARCH_PROBE = {
+                    "at": _tmod.time(),
+                    "ok": _rem > 0,
+                    "detail": (f"知乎开放平台·全网搜索（今日余 {_rem}/{_tot}）"
+                               if _rem > 0 else f"官方全网搜索今日额度已用完（0/{_tot}）"),
+                }
+            else:
+                from models import web_search, last_search_meta
+                _sr = await web_search("知乎 测试", 2)
+                _meta = last_search_meta()
+                _src = _meta.get("source", "未知")
+                _SEARCH_PROBE = {"at": _tmod.time(), "ok": True,
+                                 "detail": f"来源={_src} · 实测返回 {len(_sr)} 条"}
         except Exception as _e:
             _SEARCH_PROBE = {"at": _tmod.time(), "ok": False,
                              "detail": f"搜索不可用：{str(_e)[:70]}"}
+    import ports as _ports
+    _port_caps = _ports.registry.capabilities()
     return {
         "capabilities": [
             {"name": "知乎热榜", "ok": True, "detail": "api.zhihu.com 实时抓取 + 5分钟缓存"},
+            {"name": "知乎站内搜索", "ok": True, "detail": "zhihu-cli search（5000次/天 · 真实答主与原文摘录溯源）"},
             {"name": "全网搜索", "ok": _SEARCH_PROBE.get("ok", False),
              "detail": _SEARCH_PROBE.get("detail", "尚未探测")},
-            {"name": "AI 推理", "ok": free_ok,
-             "detail": f"免费层 {bs.get('free',0)} 次 · 看山 {bs.get('kanshan',0)} 次 · 付费 {bs.get('paid',0)} 次"},
-            {"name": "知乎 OAuth", "ok": oauth_ready,
-             "detail": "已配置" if oauth_ready else "等赛事发放 App ID/Key（mock 会话可用）"},
+            {"name": "AI 推理", "ok": free_ok or bs.get("zhida", 0) > 0 or bs.get("cloud_zhida", False),
+             "detail": (f"知乎直答 {bs.get('zhida',0)} 次 · 免费层 {bs.get('free',0)} 次 · 看山 {bs.get('kanshan',0)} 次"
+                        if (bs.get("zhida", 0) > 0 or bs.get("cloud_zhida", False))
+                        else f"免费层 {bs.get('free',0)} 次 · 看山 {bs.get('kanshan',0)} 次 · 付费 {bs.get('paid',0)} 次")},
+            {"name": "8-Port 可吸收架构", "ok": True,
+             "detail": f"{len(_port_caps)} 个解耦端口（含 CognitiveFeed / DebateCoach / RoundtablePort）"},
+            {"name": "10 大看山认知透镜", "ok": True,
+             "detail": "domain/persona_catalog.py + domain/roundtable.py 零框架耦合"},
             {"name": "真实收藏", "ok": len(real_favs) > 0,
              "detail": f"{len(real_favs)} 篇已授权" if real_favs else "当前为演示数据"},
+            {"name": "知乎 OAuth", "ok": oauth_ready,
+             "detail": "已配置" if oauth_ready else "已接通 Access Secret 本人直连，OAuth 留作开放访客兼容"},
             {"name": "数据持久化", "ok": ss.get("enabled", False),
              "detail": f"{ss.get('users',0)} 个用户 · {ss.get('db_kb',0)}KB"},
         ],
+        "ports": _ports.describe(),
         "ai_cost": {
             "total_calls": bs.get("calls", 0),
             # ★ 2026-12-02 评委复核：原 hits/calls 分子分母不同量纲，缓存越好越超100%（180%）。
             #   改同窗口口径：命中 /（命中+真实调用），恒在 0~100%。
             "cache_hit_rate": round(
                 bs.get("cache_hits", 0) / max(1, bs.get("cache_hits", 0) + calls) * 100, 1),
-            "free_rate": round(bs.get("free", 0) / calls * 100, 1),
+            "free_rate": round((bs.get("free", 0) + bs.get("zhida", 0)) / calls * 100, 1),
+            "zhida_calls": bs.get("zhida", 0),
             "paid_calls": bs.get("paid", 0),
             "tokens_used": bs.get("tokens_est", 0),
             "fallback_used": bs.get("fallback_used", 0),
             "paid_quota": bs.get("paid_quota"),
-            "note": "免费层优先 + 1小时缓存，初赛零成本运行",
+            "note": "云端知乎直答 + 1小时缓存（本地免费链优先），初赛零第三方模型成本",
         },
         "resilience": {
             "free_chain": budget.FREE_CHAIN,
@@ -2590,11 +2615,46 @@ async def knowledge_map():
             skill_tags.setdefault(s_, []).append(tag)
     hubs = sorted(skill_tags.items(), key=lambda kv: -len(kv[1]))[:3]
 
+    # 灰/亮双态星图：把尚未点亮的真实收藏按真实话题聚合，彻底消灭冷启动「空星图」
+    _favs = SESSION.get("real_favorites") or []
+    if not _favs:
+        try:
+            await _auto_sync_once()
+            _favs = SESSION.get("real_favorites") or []
+        except Exception:
+            _favs = []
+    _fav_dedup = _dedupe_favorites(_favs)
+    _lit_titles = {(c.get("article") or "").strip().lower() for c in km}
+    _lit_titles |= {(x.get("topic") or x.get("article") or "").strip().lower()
+                    for x in (SESSION.get("learned") or [])}
+    _fclusters: Dict[str, Dict] = {}
+    try:
+        import topics as _topics
+        for f in _fav_dedup:
+            _t = (f.get("title") or "").strip()
+            if not _t:
+                continue
+            _tag = _topics.classify(_t) or "其他"
+            fc = _fclusters.setdefault(_tag, {"tag": _tag, "count": 0, "articles": []})
+            fc["count"] += 1
+            if len(fc["articles"]) < 3:
+                fc["articles"].append({
+                    "title": _t,
+                    "days_ago": f.get("days_ago"),
+                    "excerpt": (f.get("excerpt") or "")[:120],
+                    "lit": _t.lower() in _lit_titles,
+                })
+    except Exception:
+        pass
+    fav_clusters = sorted(_fclusters.values(), key=lambda x: -x["count"])[:6]
+
     return {
         "total_skills": len(set(i.get("skill") for i in km if i.get("skill"))),
         "total_articles": len(cards),
         "clusters": sorted(clusters.values(), key=lambda c: -len(c["skills"])),
         "hubs": [{"skill": s_, "domains": tags, "cross": len(tags)} for s_, tags in hubs],
+        "favorite_clusters": fav_clusters,
+        "favorites_total": len(_fav_dedup),
         "raw": km[-20:],
         "memory": spaced.stats(SESSION.get("memory_cards") or []),
     }
@@ -2982,8 +3042,10 @@ async def insight_chain_ep(body: Dict = None):
                 ("|".join((f.get("title") or "") for f in favs[:8])).encode()
             ).hexdigest()[:10]
             _fc = SESSION.get("chain_cache") or {}
-            if _fk in _fc:
-                return _with_sources({"ok": True, **_fc[_fk], "cached": True})
+            _cached_fav = _fc.get(_fk)
+            if (_cached_fav and not _cached_fav.get("fallback")
+                    and _cached_fav.get("shared_structure")):
+                return _with_sources({"ok": True, **_cached_fav, "cached": True})
             d = await engine_favorites_chain(favs, backend=(body.get("backend") or "auto"))
             if not d:
                 # ★ 2026-11-29：默认后端偶尔整轮返回空，但免费后端能出结果。
@@ -4351,7 +4413,11 @@ async def verdict_choose(body: Dict = None):
 
 _STANCE_SIDES = ("pro", "con", "neutral")
 _STANCE_ROUNDS = 2
-_STANCE_PERSONA_NAME = {"先生": "先生", "同伴": "阿修", "恋人": "月见"}
+_STANCE_PERSONA_NAME = {
+    "先生": "先生", "同伴": "阿修", "恋人": "月见",
+    "反驳型": "陆铮", "依恋型": "绵绵", "讨好型": "林屿",
+    "高敏感": "苏瑾", "毒舌极简": "纪沉", "串子": "齐乐", "贴吧": "老哥",
+}
 
 
 # 架构 Sprint-2（ARCH-2）：立场文案/收束/降级纯函数原样搬至 domain/persona.py。
@@ -4549,12 +4615,28 @@ async def stance_map(topic: str = ""):
 #   · 不生成攻击/抬杠/谩骂 —— prompt 明令 + 侮辱词表兜底
 # 回写判据 _publish_gate 原样未动（本批不接写回答，Sprint2 才复用）。
 
-_CM_MODE = {"先生": "question", "同伴": "solidarity", "恋人": "respectful"}
-_CM_TONE = {"先生": "追问式", "同伴": "温和补一句", "恋人": "接住+引申"}
-# 三人格声线特征词（验收口径 §4.3：三组各命中至少一个）
-_CM_WORDS = {"先生": ("前提", "成立", "反例"),
-             "同伴": ("我也", "咱", "笨办法", "不一定对"),
-             "恋人": ("戳到", "谢谢", "让我想起")}
+_CM_MODE = {
+    "先生": "question", "同伴": "solidarity", "恋人": "respectful",
+    "反驳型": "question", "依恋型": "respectful", "讨好型": "respectful",
+    "高敏感": "respectful", "毒舌极简": "question", "串子": "solidarity", "贴吧": "solidarity",
+}
+_CM_TONE = {
+    "先生": "浅近文言 · 拆前提", "同伴": "伙伴共鸣 · 举反例", "恋人": "温润共情 · 接住引申",
+    "反驳型": "犀利挑刺 · 查漏洞", "依恋型": "追问求证 · 以退为进", "讨好型": "先捧后拆 · 高情商",
+    "高敏感": "细腻洞察 · 读潜台词", "毒舌极简": "三行拆骨 · 直切结构", "串子": "高级反串 · 幽默归谬", "贴吧": "贴吧老哥 · 直球拆台",
+}
+_CM_WORDS = {
+    "先生": ("前提", "成立", "试问", "然则", "反例"),
+    "同伴": ("我也", "咱", "笨办法", "不一定对"),
+    "恋人": ("戳到", "谢谢", "让我想起"),
+    "反驳型": ("话不能这么说", "前提", "样本", "漏洞"),
+    "依恋型": ("实话", "理解", "对不对"),
+    "讨好型": ("不好意思", "请教", "视角"),
+    "高敏感": ("细节", "潜台词", "察觉"),
+    "毒舌极简": ("假设", "激励", "边界"),
+    "串子": ("太对了", "照您", "逻辑"),
+    "贴吧": ("乐", "典", "有一说一", "纯路人"),
+}
 _CM_INSULT = ("骂", "傻逼", "垃圾", "废物", "去死", "脑残", "滚蛋", "贱", "狗屎")
 
 
@@ -4684,9 +4766,16 @@ async def comment_polish(body: Dict):
 
 # ④观点场盘点：三人格「读法提示」（零模型纯文案，验收口径 §5.7 特征词）
 _DP_READING = {
-    "先生": "这些立场吵的不是结论，是各自默认的前提。你看哪两条，其实同源？",
+    "先生": "诸说纷争，非争结论，实争各自暗设之前提也。试观其中，哪二说看似相左而实同源？",
     "同伴": "别急着站队。哪条依据你能当场复述，哪条只是说得响？",
-    "恋人": "哪一条戳到的人最多，可能不是因为它对，是因为它说中了大家的怕。你在怕哪个？",
+    "恋人": "哪一条戳到的人最多，可能不是因为它对，是因为它说中了大家的在意。",
+    "反驳型": "话不能这么说——把这几方最绝对的词全挑出来，哪一方一拿反例检验就先塌房？",
+    "依恋型": "大家吵得好激烈呀……你能先用一句大白话告诉我，你最认同哪一边、为什么吗？",
+    "讨好型": "每一方都有自己的苦衷，不过我最想听你的判断——你一眼看穿了哪边的关键漏洞？",
+    "高敏感": "别只看字面立场，细看这几派的用词温度：谁在真的讲理，谁在掩饰焦虑？",
+    "毒舌极简": "删掉全部情绪立场，只看这几派背后的利益激励，答案其实早就写死了。",
+    "串子": "吃瓜时间到！这几方里哪一派的逻辑最适合顺着它再夸两句，让它自己当场绷不住？",
+    "贴吧": "乐，磕着瓜子看一圈：把那些花里胡哨的大词全撕掉，哪一方说的最接近普通人的真账本？",
 }
 
 
@@ -4948,7 +5037,7 @@ async def ask_polish(body: Dict):
     idea = idea[:120]
     core = _aq_core(idea)
     p = str((body or {}).get("persona") or SESSION.get("persona") or "先生").strip()
-    if p not in ("先生", "同伴", "恋人"):
+    if p not in _STANCE_PERSONA_NAME:
         p = "先生"
 
     # 相似问题查重：只列真实命中（问题型 URL + 与想法相关），查不到/查不了都诚实说
@@ -5034,12 +5123,26 @@ async def ask_polish(body: Dict):
 # 三人格差异在「立场/反方」两格的占位追问（§3.4，零模型纯文案）：
 # 先生=前提/可被反驳；阿修=我也/别喊口号；月见=戳/在意。
 _AF_PLACE = {
-    "先生": {"stance": "把你的结论压成一句可被反驳的话",
-             "counter": "反方最站得住的一句是什么？前提会不会变？"},
+    "先生": {"stance": "将君之断语凝为一句可受诘问之论",
+             "counter": "反方最立得住之一言为何？前提若变，其说犹存乎？"},
     "同伴": {"stance": "你最信的是哪一点，别喊口号",
              "counter": "我也纠结过的那个点是……"},
     "恋人": {"stance": "这件事戳到你的，其实是什么",
              "counter": "反对你的人，他们最在意的是什么？"},
+    "反驳型": {"stance": "写一句不怕全网杠精挑刺的硬核结论",
+              "counter": "如果杠精来反驳你，他最可能从哪一处硬伤开刀？"},
+    "依恋型": {"stance": "用一句我也能秒懂的话写下你的核心观点吧",
+              "counter": "有没有一种相反的声音让你心里也有点犹豫？"},
+    "讨好型": {"stance": "把你最绝的那个切入点大胆写出来！",
+              "counter": "先客气地承认反方有道理的一点，再优雅反杀～"},
+    "高敏感": {"stance": "写下你察觉到的、别人忽略的那个关键细节",
+              "counter": "反对的声音背后，藏着怎样的顾虑与焦虑？"},
+    "毒舌极简": {"stance": "删掉修辞，用一句可证伪的判断写清核心机制",
+               "counter": "最强的反例和失效边界在哪里？"},
+    "串子": {"stance": "写一句一本正经又带点幽默反讽的立场金句",
+            "counter": "顺着反方的奇葩前提推两步，会推出什么笑点？"},
+    "贴吧": {"stance": "别整大词，用一句接地气的大实话把立场亮出来",
+            "counter": "反方最爱拿来糊弄人的套话是什么？一句拆穿它！"},
 }
 _AF_EXAMPLE_PH = "想一个你自己的场景：什么时候、你在哪、发生了什么——我不替你编经历"
 _AF_SUPPORT_GENERIC = (
@@ -5409,22 +5512,32 @@ async def zhihu_my_comments(url: str = "", limit: int = 20, offset: int = 0, ord
     return await me_comments_view({"url": u, "limit": limit, "offset": offset, "order": order})
 
 
+@app.get("/api/personas/catalog")
+async def personas_catalog():
+    """返回 8 大心理学/浅近文言人格目录（零模型、即时加载）。"""
+    from domain import persona_catalog as _pc
+    return {
+        "ok": True,
+        "personas": _pc.list_personas(),
+        "default_debate_trio": list(_pc.DEFAULT_DEBATE_TRIO),
+        "current": SESSION.get("persona") or "先生",
+    }
+
+
 @app.post("/api/persona")
 async def set_persona(body: Dict):
-    p = body.get("persona", "先生")
-    if p not in ("先生", "同伴", "恋人"):
+    from domain import persona_catalog as _pc
+    p_raw = body.get("persona", "先生")
+    if not _pc.is_valid_persona(p_raw):
         raise HTTPException(400, "unknown persona")
+    cfg = _pc.get_persona(p_raw)
+    p = cfg["id"]
     prev = SESSION.get("persona", "先生")
     SESSION["persona"] = p
-    # 保留对话历史，让新人格知道前面聊过什么
     hist = SESSION.get("history") or []
     if prev != p and hist:
-        hist.append({"role": "ai", "content": f"（{prev} 刚刚和你聊过上面这些，现在换成「{p}」继续）"})
+        hist.append({"role": "ai", "content": f"（{prev} 刚刚和你聊过上面这些，现在换成「{cfg['name']}」继续）"})
         SESSION["history"] = hist[-20:]
-    # ★ 恋人的专属行为：切回来时，把「你上次卡在哪」以私话形式带出来。
-    #   这不是三种语气之一，是三种人格里只有恋人会做的事——
-    #   它把知识点绑在"我们之间发生过的事"上。
-    #   先生会拆前提、同伴会说"我也卡过"，只有恋人会说"你上次卡的那儿，我还记得"。
     recall = ""
     if p == "恋人":
         lm = SESSION.get("long_memory") or {}
@@ -5437,9 +5550,11 @@ async def set_persona(body: Dict):
             recall = f"你喜欢{pref}，我记得。"
         elif name:
             recall = f"{name}，你回来了。"
-    return {"ok": True, "persona": p,
-            "history_len": len(SESSION.get("history") or []),
-            "recall": recall}
+    return {"ok": True, "persona": p, "persona_info": {
+        "id": cfg["id"], "name": cfg["name"], "badge": cfg["badge"],
+        "short_tag": cfg["short_tag"], "role": cfg["role"], "greeting": cfg["greeting"],
+        "sys": cfg["sys"],
+    }, "history_len": len(SESSION.get("history") or []), "recall": recall}
 
 
 import time as _time
@@ -5459,14 +5574,9 @@ async def zhihu_brief(body: Dict):
     import json as _json
     # ★ 三个人格 = 三种看待这件事的方式（同一件事，三种切入）
     _persona = (body.get("persona") or "先生").strip()
-    _VOICE = {
-        "先生": "你是一位只问不答的学者。你的 what 要指向「这条真正的前提是什么」，"
-                "why 要指出「普通人容易在这里想错的地方」，不要安抚。",
-        "同伴": "你是和对方一起刷知乎的同桌。你的 what 用「这事的焦点其实是…」的口吻，"
-                "why 要说「我自己也没想明白的是…」，带点自己的困惑，不要居高临下。",
-        "恋人": "你是温柔但清醒的读书伴侣。你的 what 要落到「这件事和人真正在意的东西是什么」，"
-                "why 要说「这为什么会让人心里不舒服」，关心感受，但不煽情。",
-    }.get(_persona, "")
+    from domain import persona_catalog as _pc
+    _pcfg = _pc.get_persona(_persona)
+    _VOICE = f"请严格用「{_pcfg['name']}（{_pcfg['badge']}）」的口吻与语言特征回答：{_pcfg['debate_voice']}"
     prompt = (
         "下面是知乎热榜的一条问题标题。请用中文回答，只输出 JSON，不要解释。"
         + (chr(10) + "语气要求：" + _VOICE if _VOICE else "")
@@ -5630,7 +5740,12 @@ async def zhihu_login():
     """登录入口：OAuth 已配置走授权页；否则返回演示会话"""
     if zhihu_auth.oauth_configured():
         try:
-            return {"mode": "oauth", "url": zhihu_auth.build_authorize_url("demo")}
+            sid = zhihu_auth.new_session(mock=False)
+            return {
+                "mode": "oauth",
+                "url": zhihu_auth.build_authorize_url(sid),
+                "app_id": zhihu_auth.ZHIHU_OAUTH_APP_ID,
+            }
         except Exception as e:
             return {"mode": "mock", "reason": str(e)}
     return {"mode": "mock", "reason": "等待赛事页面发放 App ID/Key"}
@@ -5643,15 +5758,24 @@ async def zhihu_mock_session():
 
 
 @app.get("/api/zhihu/oauth-callback")
-async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", state: str = ""):
-    """OAuth 回调：换 token → 拉真实收藏 → 建会话（收藏即插即用）"""
+async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", state: str = "", format: str = ""):
+    """OAuth 回调：换 token → 拉真实收藏 → 建会话并 302 跳回前端（支持 ?format=json 调试）"""
+    from urllib.parse import quote
     auth_code = authorization_code or code
     if not auth_code:
-        return {"ok": False, "error": "missing code"}
+        if format == "json":
+            return {"ok": False, "error": "missing code"}
+        return RedirectResponse(
+            url=f"{zhihu_auth.FRONTEND_URL}?oauth=error&msg={quote('知乎回调未返回授权码（missing authorization_code）')}",
+            status_code=302,
+        )
     try:
         token_data = await zhihu_auth.exchange_code(auth_code)
         oauth_token = token_data.get("access_token", "")
-        profile = await zhihu_auth.get_profile(oauth_token)
+        try:
+            profile = await zhihu_auth.get_profile(oauth_token)
+        except Exception:
+            profile = {"name": "知乎用户"}
 
         favorites = []
         fav_error = ""
@@ -5661,26 +5785,38 @@ async def zhihu_oauth_callback(authorization_code: str = "", code: str = "", sta
             fav_error = str(_fe)[:120]
 
         # 建立会话：后续 /api/zhihu/my-favorites?sid=xxx 就能拿到真实收藏
-        sid = state or zhihu_auth.new_session()
+        sid = state or zhihu_auth.new_session(mock=False)
         zhihu_auth.save_session(sid, profile, favorites, mock=False)
 
-        # 把真实收藏注入产品流程（第一篇自动成为当前文章候选）
+        SESSION["real_user"] = profile
+        SESSION["fav_source"] = "oauth"
         if favorites:
             SESSION["real_favorites"] = favorites
             SESSION["fav_from_user"] = True   # 用户真实导入，seed 不得覆盖
-            SESSION["real_user"] = profile
 
-        return {
-            "ok": True,
-            "sid": sid,
-            "profile": profile,
-            "favorites": favorites[:20],
-            "count": len(favorites),
-            "fav_error": fav_error,
-            "mock": False,
-        }
+        uname = (profile or {}).get("name") or "知乎用户"
+        if format == "json":
+            return {
+                "ok": True,
+                "sid": sid,
+                "profile": profile,
+                "favorites": favorites[:20],
+                "count": len(favorites),
+                "fav_error": fav_error,
+                "mock": False,
+            }
+        return RedirectResponse(
+            url=f"{zhihu_auth.FRONTEND_URL}?oauth=success&sid={quote(sid)}&user={quote(uname)}&cnt={len(favorites)}",
+            status_code=302,
+        )
     except Exception as e:
-        return {"ok": False, "error": str(e)[:200]}
+        err_msg = str(e)[:120]
+        if format == "json":
+            return {"ok": False, "error": err_msg}
+        return RedirectResponse(
+            url=f"{zhihu_auth.FRONTEND_URL}?oauth=error&msg={quote(err_msg)}",
+            status_code=302,
+        )
 
 
 def _fav_chain_key(favs):
@@ -5702,24 +5838,12 @@ async def _prewarm_chain():
             return {"ok": False, "reason": "not_enough"}
         key = _fav_chain_key(favs)
         cache = SESSION.get("chain_cache") or {}
-        if key in cache:
+        if key in cache and not cache[key].get("fallback") and cache[key].get("shared_structure"):
             return {"ok": True, "cached": True}
-        d = await engine_favorites_chain(favs, backend="free")
-        if not d:
-            # ★ 2026-11-29：模型失败时不留空白，给一条**明确标注**的通用观察。
-            #   绝不能装作这是从用户收藏里算出来的 —— 那正是今晚在清的那类谎。
-            cache[key] = {
-                "found": False,
-                "fallback": True,
-                "a": "", "b": "",
-                "shared_question": "",
-                "shared_structure": "",
-                "note": "这次没能从你的收藏里算出来（模型没响应）。"
-                        "下面这条是通用观察，不是你的数据。",
-                "generic": "收藏的动作很轻，读懂的成本很重——"
-                           "所以你收得越多，越容易把「拥有」当成「学会」。",
-            }
-            SESSION["chain_cache"] = dict(list(cache.items())[-5:])
+        d = await engine_favorites_chain(favs, backend="auto")
+        if not d or not d.get("shared_structure"):
+            # ★ 不再把失败兜底写进 chain_cache：否则前端 /api/insight/ready 会误判 ready=True
+            #   并把缺少 why_it_holds / upgrade 的半成品渲染出字面 "undefined"。
             return {"ok": False, "reason": "model_empty", "fallback": True}
         cache[key] = d
         SESSION["chain_cache"] = dict(list(cache.items())[-5:])
@@ -5758,7 +5882,8 @@ async def insight_ready():
     favs = SESSION.get("real_favorites") or []
     key = _fav_chain_key(favs)
     cache = SESSION.get("chain_cache") or {}
-    if key in cache:
+    if (key in cache and not cache[key].get("fallback")
+            and cache[key].get("shared_structure")):
         return {"ok": True, "ready": True, **_with_sources_light(cache[key])}
     return {"ok": True, "ready": False, "count": len(favs)}
 
@@ -6101,13 +6226,19 @@ async def zhihu_login_status():
     except Exception as e:
         out["oauth"] = {"configured": False, "missing": [], "items": [],
                         "how_to": "", "impact": "", "error": str(e)[:120]}
-    real = SESSION.get("real_favorites") or []
+    real = _dedupe_favorites(SESSION.get("real_favorites") or [])
     out["current"] = {
         "mode": "real" if real else "mock",
         "count": len(real),
         "source": SESSION.get("fav_source") or ("import" if real else "demo"),
     }
     return out
+
+
+_GLOBAL_FAVS_CACHE = {"ts": 0.0, "items": []}
+_GLOBAL_FAVS_TTL = 600.0  # 10 分钟进程级共享缓存，防多评委并发刷爆 zhihu-cli 子进程
+_GLOBAL_FAVS_LOCK = None
+_GLOBAL_PREWARM_TS = 0.0
 
 
 async def _auto_sync_once():
@@ -6124,8 +6255,10 @@ async def _auto_sync_once():
     正是本产品的承诺（用户核心投诉点），有 secret 就该接：
     secret 在 → 接真实收藏；secret 不在（部署环境无凭据）→ 演示数据，
     这才是产品行为。串史 bug 的真根因是 clientId/UUID 派生，与自动同步无关。
+    ★ 2026-12-06 路演压测加固：进程级 Singleflight + 10 分钟缓存，
+    20 并发新会话共用单次 CLI 拉取，且 _prewarm_chain 限频防 LLM 风暴。
     """
-    
+    global _GLOBAL_FAVS_LOCK, _GLOBAL_PREWARM_TS
     if not os.environ.get("ZHIHU_ACCESS_SECRET"):
         return
     key = "auto_sync_ok"
@@ -6148,26 +6281,53 @@ async def _auto_sync_once():
                 SESSION[key] = True
                 return
             # 无摘要 → 不置成功标记，继续往下补拉
+
+        # ★ 快路径：进程级缓存命中，0ms 注入会话（不启子进程）
+        now = _time_mod.time()
+        cached_items = _GLOBAL_FAVS_CACHE.get("items") or []
+        if cached_items and (now - _GLOBAL_FAVS_CACHE.get("ts", 0.0) < _GLOBAL_FAVS_TTL):
+            SESSION["real_favorites"] = [dict(it) for it in cached_items]
+            SESSION["fav_source"] = "cli_self_account"
+            SESSION["fav_from_user"] = True
+            SESSION[key] = True
+            return
+
         # ★ 2026-11-30：成功标记改为「确实拉到带摘要的条目」之后才置位；
         #   最多重试 3 次，防止网络坏时每次请求都打 CLI。
         _tries = int(SESSION.get("auto_sync_tries", 0))
         got_ok = False
         if os.environ.get("ZHIHU_ACCESS_SECRET"):
-            try:
-                import zhihu_cli as _zc
-                r = await asyncio.to_thread(_zc.recent_favorites, 40)
-                if r.get("ok") and (r.get("items") or []):
-                    SESSION["real_favorites"] = r["items"]
-                    SESSION["fav_source"] = "cli_self_account"
-                    SESSION["fav_from_user"] = True
+            if _GLOBAL_FAVS_LOCK is None:
+                _GLOBAL_FAVS_LOCK = asyncio.Lock()
+            async with _GLOBAL_FAVS_LOCK:
+                now2 = _time_mod.time()
+                cached2 = _GLOBAL_FAVS_CACHE.get("items") or []
+                if cached2 and (now2 - _GLOBAL_FAVS_CACHE.get("ts", 0.0) < _GLOBAL_FAVS_TTL):
+                    items_use = [dict(it) for it in cached2]
                     got_ok = True
-                    # 真实收藏已就位，顺带后台预热洞察链（首屏轮询用）
+                else:
+                    items_use = []
+                    try:
+                        import zhihu_cli as _zc
+                        r = await asyncio.to_thread(_zc.recent_favorites, 40)
+                        if r.get("ok") and (r.get("items") or []):
+                            items_use = list(r["items"])
+                            _GLOBAL_FAVS_CACHE["items"] = [dict(it) for it in items_use]
+                            _GLOBAL_FAVS_CACHE["ts"] = _time_mod.time()
+                            got_ok = True
+                    except Exception:
+                        pass
+            if got_ok and items_use:
+                SESSION["real_favorites"] = items_use
+                SESSION["fav_source"] = "cli_self_account"
+                SESSION["fav_from_user"] = True
+                # 真实收藏已就位，限频 5 分钟触发一次后台预热洞察链，防止并发风暴
+                if _time_mod.time() - _GLOBAL_PREWARM_TS > 300.0:
+                    _GLOBAL_PREWARM_TS = _time_mod.time()
                     try:
                         asyncio.create_task(_prewarm_chain())
                     except Exception:
                         pass
-            except Exception:
-                pass
         _has_ex = any((f.get("excerpt") or "").strip()
                       for f in (SESSION.get("real_favorites") or []))
         if (got_ok and _has_ex) or _tries >= 2:
@@ -6184,7 +6344,7 @@ async def zhihu_favorites_status():
         await _auto_sync_once()
     except Exception:
         pass
-    real = SESSION.get("real_favorites") or []
+    real = _dedupe_favorites(SESSION.get("real_favorites") or [])
 
     def _brief(f):
         """只给列表渲染需要的最小字段，原样给真实文本，不做任何加工。"""
@@ -6196,56 +6356,83 @@ async def zhihu_favorites_status():
             "days_ago": f.get("days_ago"),
         }
 
+    ru = SESSION.get("real_user") or {}
     return {
         "oauth_ready": zhihu_auth.oauth_configured(),
-        "mode": "real" if real else "mock",
+        "mode": "real" if (real or SESSION.get("fav_source") == "oauth") else "mock",
         "count": len(real),
         "items": [_brief(f) for f in real],
         "source": SESSION.get("fav_source") or ("import" if real else "demo"),
-        "user": SESSION.get("real_user"),
+        "user": ru or None,
+        "user_name": ru.get("name") or "",
     }
+
+
+def _dedupe_favorites(items: List[Dict]) -> List[Dict]:
+    """按归一化标题去重收藏列表（保留首条/较新一条，消除同篇重复展示）。"""
+    seen = set()
+    out: List[Dict] = []
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        title = str(it.get("title") or "").strip()
+        key = title.lower()
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        out.append(it)
+    return out
 
 
 @app.get("/api/zhihu/my-favorites")
 async def zhihu_my_favorites(sid: str = ""):
-    """当前会话的收藏夹列表（真实导入 > OAuth 会话 > 演示数据）
+    """当前会话的收藏夹列表（真实导入/自动同步 > OAuth 会话 > 演示数据）
 
     ★ 2026-11-28 修：原来只查 zhihu_auth 的 OAuth 会话，
       完全没看 SESSION["real_favorites"] —— 于是用户导入了 18 篇真实收藏，
       顶栏徽章显示 18 篇，开场白却还报演示数据的篇数与天数。
       一个接口说真话、另一个说假话，是比没有数据更糟的体验。
     """
-    # 1) 手动导入的真实收藏（最高优先级）
+    # 0) 若配置了 Access Secret 且尚未同步进当前会话，先同步一次，避免底栏「我的收藏」回落假数据
+    if not SESSION.get("real_favorites"):
+        try:
+            await _auto_sync_once()
+        except Exception:
+            pass
+    # 1) 手动导入 / 自动同步的真实收藏（最高优先级）
     _real = SESSION.get("real_favorites") or []
     if _real:
         return {"mode": "real", "user": SESSION.get("real_user"),
-                "favorites": list(_real)}
+                "favorites": _dedupe_favorites(_real)}
     # 2) OAuth 会话
     s = zhihu_auth.get_session(sid)
     if s:
         return {"mode": "mock" if s.get("mock") else "oauth",
-                "user": s.get("user"), "favorites": s.get("favorites", [])}
+                "user": s.get("user"), "favorites": _dedupe_favorites(s.get("favorites", []))}
     # 3) 无会话：返回演示数据（只读）
     return {"mode": "mock", "user": zhihu_auth.MOCK_USER,
-            "favorites": zhihu_auth.MOCK_FAVORITES}
+            "favorites": _dedupe_favorites(zhihu_auth.MOCK_FAVORITES)}
 
 
 
 @app.get("/api/persona/context")
 async def persona_context():
-    """给三个人格提供"他收藏夹里到底有什么"的紧凑上下文（零模型调用）。
-
-    为什么需要：人格对话如果只会说空话，和通用 chatbot 没区别。
-    真正值钱的是——先生能指着你 4188 天前收藏的那篇反问，
-    同伴能说"我这儿也没看懂你收藏的那篇"。
-    """
-    favs = SESSION.get("real_favorites") or []
-    if not favs:
+    """给三个人格与首屏工作台提供真实收藏画像、代表沉睡收藏卡与领域进度（零模型调用）。"""
+    # ★ 根治「顶栏 40 篇、首屏画像条 5 篇演示」的竞态打架：若尚未同步真实收藏，先同步一次
+    if not SESSION.get("real_favorites") or SESSION.get("fav_source") == "demo":
+        try:
+            await _auto_sync_once()
+        except Exception:
+            pass
+    raw_favs = SESSION.get("real_favorites") or []
+    if not raw_favs:
         return {"ok": False, "has_favorites": False, "count": 0}
+    favs = _dedupe_favorites(raw_favs)
 
     # ★ 话题分类 → 同一个 server/topics.py（单一事实来源）
     import topics as _topics
-    _cnt, top_topics = _topics.profile(favs, top_n=4)
+    _cnt, top_topics = _topics.profile(favs, top_n=5)
 
     def _classify(title: str) -> str:
         return _topics.classify(title)
@@ -6265,13 +6452,68 @@ async def persona_context():
         if len(picks) >= 5:
             break
 
+    # ★ 首屏「压箱底收藏行动卡」3 篇：优先挑有摘要 + 沉睡天数久 + 话题分散的代表篇目
+    def _hero_score(f):
+        has_ex = 1 if len(str(f.get("excerpt") or "").strip()) >= 20 else 0
+        days = int(f.get("days_ago") or 0)
+        return (has_ex, days)
+
+    ranked = sorted(favs, key=_hero_score, reverse=True)
+    hero_cards, hero_topics = [], set()
+    for f in ranked:
+        tp = _classify(f.get("title") or "") or "综合"
+        if tp in hero_topics and len(ranked) > 6:
+            continue
+        hero_topics.add(tp)
+        hero_cards.append({
+            "title": (f.get("title") or "").strip()[:60],
+            "days_ago": f.get("days_ago"),
+            "excerpt": str(f.get("excerpt") or "").strip()[:140],
+            "url": f.get("url") or "",
+            "topic": tp,
+        })
+        if len(hero_cards) >= 3:
+            break
+    if len(hero_cards) < 3:
+        used_t = {c["title"] for c in hero_cards}
+        for f in ranked:
+            t = (f.get("title") or "").strip()[:60]
+            if not t or t in used_t:
+                continue
+            used_t.add(t)
+            hero_cards.append({
+                "title": t,
+                "days_ago": f.get("days_ago"),
+                "excerpt": str(f.get("excerpt") or "").strip()[:140],
+                "url": f.get("url") or "",
+                "topic": _classify(t) or "综合",
+            })
+            if len(hero_cards) >= 3:
+                break
+
+    # ★ 右侧栏真实「领域掌握进度条」（替代硬编码假费曼节点）
+    _learned = SESSION.get("learned") or []
+    _lit_by_topic: Dict[str, set] = {}
+    for x in _learned:
+        _lt = (x.get("topic") or x.get("article") or "").strip()
+        if not _lt:
+            continue
+        _tp = _classify(_lt) or "综合"
+        _lit_by_topic.setdefault(_tp, set()).add(_lt.lower())
+    domain_progress = [
+        {"tag": t, "total": int(n), "lit": min(int(n), len(_lit_by_topic.get(t, set())))}
+        for t, n in top_topics[:5]
+    ]
+
     return {
         "ok": True,
-        "source": (SESSION.get("fav_source") or ("import" if SESSION.get("real_favorites") else "demo")),
         "has_favorites": True,
         "source": (SESSION.get("fav_source") or ("import" if SESSION.get("real_favorites") else "demo")),
         "count": len(favs),
+        "raw_count": len(raw_favs),
         "top_topics": [{"tag": t, "n": n} for t, n in top_topics],
+        "hero_cards": hero_cards,
+        "domain_progress": domain_progress,
         "oldest": ({
             "title": (oldest.get("title") or "")[:70],
             "days_ago": oldest.get("days_ago"),
@@ -6466,6 +6708,22 @@ async def budget_paid(body: Dict):
     enable = body.get("enable", True)
     budget.allow_paid_for(task, enable)
     return {"ok": True, "paid_tasks": sorted(budget.PAID_TASKS)}
+
+
+# ============ 认知沉迷推荐流 & 知友辩论场 & 10人格看山圆桌（独立 APIRouter 模块） ============
+# 所有核心领域引擎位于 domain/{feed_algo, debate, roundtable, persona_catalog}.py（零框架耦合），
+# HTTP 路由抽离至 routers/arena_router.py，能力契约注册于 ports.py（8-Port 可被知乎直接吸收架构）。
+from routers.arena_router import create_arena_router as _create_arena_router
+
+app.include_router(_create_arena_router(
+    session_getter=lambda: SESSION,
+    cache_store=_CACHE,
+    budget_mod=budget,
+    zhihu_auth_mod=zhihu_auth,
+    dedupe_favorites=_dedupe_favorites,
+    auto_sync_once=_auto_sync_once,
+    zhihu_hot=zhihu_hot,
+))
 
 
 # 静态前端（若存在 web/）

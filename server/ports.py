@@ -200,6 +200,78 @@ class WriteBackPort(Protocol):
 
 
 # ─────────────────────────────────────────────────────────────
+# ⑥ 认知沉迷推荐流 CognitiveFeedPort（Bandit + ZPD + 反同温层）
+# ─────────────────────────────────────────────────────────────
+@runtime_checkable
+class CognitiveFeedPort(Protocol):
+    """抖音级认知沉迷推荐能力（Contextual Bandit + ZPD 深度调度 + 30% 反同温层探索）。
+
+    知乎接入后：只需将候选文章池 adapter 替换为知乎推荐流 / 收藏夹流 / 热榜流，
+    domain.feed_algo 纯数学排序与在线权重更新逻辑一行不改。
+    """
+
+    async def batch_cards(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """0ms 瞬滑预载：批量返回排序后的瞬时/已缓存认知卡与实时 Bandit 快照。"""
+        ...
+
+    async def enrich_card(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """后台静默 AI 精炼单张卡片并写入服务端缓存。"""
+        ...
+
+    async def next_card(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """基于实时 Bandit 状态抽取下一张认知反转卡与可解释推荐轨迹。"""
+        ...
+
+    async def feedback(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """接收即时互动反馈（爽到了/去辩论/深挖/划走），在线更新权重与心流深度。"""
+        ...
+
+
+# ─────────────────────────────────────────────────────────────
+# ⑦ 知友辩论军师 DebateCoachPort（逻辑 CT 扫描 + 三模式弹药 + 无限轮续打）
+# ─────────────────────────────────────────────────────────────
+@runtime_checkable
+class DebateCoachPort(Protocol):
+    """知友辩论军师能力（默认客观公正 / 10 大认知透镜 / 串子整活 + 无限轮连续实战与真人陪辩）。
+
+    知乎接入后：模型侧经 budget.call / 知乎官方直答一处替换，
+    domain.debate 纯领域提示词与评分逻辑一行不改。
+    """
+
+    async def scan(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """扫描对手观点中的隐含前提与逻辑漏洞，生成 3 路高赞反击方案。"""
+        ...
+
+    async def spar(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """实战过招：返回对手回击、4 维战力雷达分、破防值与下一轮追击弹药。"""
+        ...
+
+
+# ─────────────────────────────────────────────────────────────
+# ⑧ 10 人格看山圆桌大辩论 RoundtablePort（用户导演式多视角思想碰撞）
+# ─────────────────────────────────────────────────────────────
+@runtime_checkable
+class RoundtablePort(Protocol):
+    """10 大看山认知透镜圆桌大辩论能力（头顶实时想法气泡 + 点名起立发言 + 真人插话引爆全场）。
+
+    知乎接入后：只需替换房间状态与多人长连接 adapter，即可从「单人导演 10 位 AI 透镜」
+    无缝演进为「真人知友落座空席 × AI 认知透镜同桌激辩」社区圆桌，domain.roundtable 一行不改。
+    """
+
+    async def init_table(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """0ms 初始化 10 位看山人格的初始想法气泡。"""
+        ...
+
+    async def speak(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """被点中人格起立完整发言，并一次性刷新其余 9 位人格的即时反应想法气泡。"""
+        ...
+
+    async def user_interject(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
+        """真人主持人插话，触发全场 10 位看山人格同步刷新回应气泡。"""
+        ...
+
+
+# ─────────────────────────────────────────────────────────────
 # PortRegistry：把现有模块的既有函数按能力口径登记进来
 # （只登记、不改被登记方；字符串引用 + 懒解析）
 # ─────────────────────────────────────────────────────────────
@@ -292,15 +364,17 @@ registry.register(
 
 # ③ 人格对话：对话域不含知乎逻辑；收藏注入是唯一的「内容 API」接缝。
 registry.register(
-    "persona_chat", PersonaChatPort, "人格对话",
+    "persona_chat", PersonaChatPort, "多人格共读对话",
     methods={
         "chat": ["main:chat",
+                 "domain.persona_catalog:list_personas",
+                 "domain.persona_catalog:get_persona",
                  "engine:ask_light", "engine:ask_mid", "engine:ask_heavy",
                  "reffav:inject",          # 系统提示喂入真实收藏（切换点）
                  "main:persona_context"],  # 收藏夹紧凑上下文（零模型）
     },
-    adapter="（Sprint-2 抽域；模型侧 budget.call 一处替换）",
-    note="人格机制/声线/护栏红线：只换喂入内容，不动对话域。",
+    adapter="domain/persona_catalog.py（10 大看山形象认知透镜纯领域库；模型侧 budget.call 一处替换）",
+    note="人格机制/心理学语料/浅近文言声线/护栏红线：只换喂入内容，不动对话域。",
 )
 
 # ④ 复习调度：FSRS 纯函数已在 spaced.py（天然可吸收），端点在 main。
@@ -329,7 +403,54 @@ registry.register(
     note="官方开放写 API 后替换为真实 post；判据 gate 与 UI 草稿卡不动。",
 )
 
+# ⑥ 认知沉迷推荐流：纯函数 Bandit + ZPD 算法独立在 domain/feed_algo.py，零外部耦合。
+registry.register(
+    "cognitive_feed", CognitiveFeedPort, "极速认知推荐流",
+    methods={
+        "batch_cards": ["domain.feed_algo:rank_candidates",
+                        "domain.debate:build_instant_feed_card",
+                        "routers.arena_router:create_arena_router"],
+        "enrich_card": ["domain.debate:build_feed_card_prompt",
+                        "domain.debate:parse_feed_card"],
+        "next_card": ["domain.feed_algo:rank_candidates",
+                      "domain.debate:build_feed_card_prompt"],
+        "feedback": ["domain.feed_algo:record_feedback",
+                     "domain.feed_algo:build_algo_snapshot"],
+    },
+    adapter="routers/arena_router.py + adapters/data_source_adapter.py + budget.call",
+    note="UCB1 在线 Bandit + 0ms 预载队列 + 30% 反同温层探索，纯领域数学函数一行不改。",
+)
+
+# ⑦ 知友辩论军师：纯领域 CT 扫描 / 三模式弹药 / 过招评分独立在 domain/debate.py。
+registry.register(
+    "debate_coach", DebateCoachPort, "知友辩论军师",
+    methods={
+        "scan": ["domain.debate:build_scan_prompt",
+                 "domain.debate:parse_scan_result"],
+        "spar": ["domain.debate:build_spar_prompt",
+                 "domain.debate:parse_spar_result"],
+        "followup": ["domain.debate:build_followup_prompt",
+                     "domain.debate:parse_followup_result"],
+    },
+    adapter="routers/arena_router.py + domain/persona_catalog.py + budget.call",
+    note="默认客观公正 + 可选 10 大认知透镜 / 串子整活，支持 AI 连续实战与知乎评论区真人外挂陪辩。",
+)
+
+# ⑧ 10 人格看山圆桌大辩论：纯领域思维碰撞引擎独立在 domain/roundtable.py。
+registry.register(
+    "roundtable", RoundtablePort, "10 人格看山圆桌大辩论",
+    methods={
+        "init_table": ["domain.roundtable:build_instant_thoughts"],
+        "speak": ["domain.roundtable:build_roundtable_speak_prompt",
+                  "domain.roundtable:parse_roundtable_speak"],
+        "user_interject": ["domain.roundtable:build_user_interject_prompt",
+                           "domain.roundtable:parse_user_interject"],
+    },
+    adapter="routers/arena_router.py + domain/persona_catalog.py + budget.call",
+    note="二期仅需替换房间同步 adapter，即可支持真实知友落座空席与 10 位看山透镜同桌辩论。",
+)
+
 
 def describe() -> Dict[str, Any]:
-    """模块级便捷入口：列出 5 个能力与登记函数名（验证脚本用）。"""
+    """模块级便捷入口：列出全部能力接口与登记函数名（验证脚本用）。"""
     return registry.describe()
