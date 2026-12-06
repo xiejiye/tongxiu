@@ -20,7 +20,7 @@
 
   let currentMode = 'workbench'; // 'feed' | 'debate' | 'roundtable' | 'workbench'
   let feedFilter = 'all';        // 'all' | 'fresh' | 'favorites'
-  let feedAlgoOpen = false;      // 极简模式默认收起算法驾驶舱，点击或开解说模式即展开
+  let feedCommentsOpen = false;  // 多方争议透视默认收起（像评论区一样按需展开）
   let feedCard = null;
   let feedSnap = null;
   let feedTasteTop = [];
@@ -113,109 +113,119 @@
       body.mode-alt #board{display:none!important}
       .app.mode-alt .header{justify-content:flex-start}
 
-      /* ===== 模式 1：🔥 刷知乎像刷抖音 ===== */
-      .tk-shell{max-width:1180px;margin:0 auto}
-      .tk-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-      .tk-filters{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-      .tk-ftab{border:1px solid #dbe4f0;background:#fff;color:#475569;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s}
+      /* ===== 模式 1：🔥 刷知乎（杂志级清爽精读排版 + 折叠争议抽屉 + 快捷键浮栏） ===== */
+      .tk-shell{max-width:960px;margin:0 auto}
+      .tk-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+      .tk-filters{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .tk-ftab{border:1px solid #dbe4f0;background:#fff;color:#475569;border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s}
       .tk-ftab:hover{border-color:#0084ff;color:#0066db}
-      .tk-ftab.on{background:#0066db;color:#fff;border-color:#0066db;box-shadow:0 3px 10px rgba(0,102,219,.2)}
-      .tk-algo-tog{border:1px solid #d5e3f6;background:#fff;color:#0066db;border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
-      .tk-algo-tog:hover{background:#eaf3ff}
+      .tk-ftab.on{background:#0066db;color:#fff;border-color:#0066db;box-shadow:0 4px 12px rgba(0,102,219,.22)}
+      .tk-kb-tip{font-size:12px;color:#64748b;display:inline-flex;align-items:center;gap:6px}
+      .tk-kb-tip kbd{background:#fff;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11px;font-weight:700;color:#334155;font-family:ui-monospace,monospace}
 
-      .tk-layout{display:grid;grid-template-columns:minmax(0,740px) 74px;justify-content:center;gap:14px;align-items:start}
-      .tk-layout.with-algo{grid-template-columns:minmax(0,1.38fr) 68px minmax(248px,.72fr);justify-content:stretch}
-      @media(max-width:920px){
-        .tk-layout.with-algo{grid-template-columns:minmax(0,1fr) 68px}
-        .tk-layout.with-algo .algo-panel{grid-column:1 / -1}
-      }
-      @media(max-width:680px){
-        .tk-layout,.tk-layout.with-algo{grid-template-columns:1fr}
+      .tk-layout{display:grid;grid-template-columns:minmax(0,790px) 84px;justify-content:center;gap:18px;align-items:start}
+      @media(max-width:720px){
+        .tk-layout{grid-template-columns:1fr;gap:12px}
+        .tk-kb-tip{display:none}
       }
 
-      .feed-card{background:#fff;border:1px solid #d9e5f5;border-radius:18px;overflow:hidden;
-        box-shadow:0 16px 40px rgba(0,102,219,.09);position:relative;transition:transform .22s ease,opacity .18s ease;
-        animation:tkSlideUp .26s cubic-bezier(.16,1,.3,1)}
-      @keyframes tkSlideUp{from{opacity:0;transform:translateY(22px) scale(.985)}to{opacity:1;transform:none}}
-      .feed-card.flip-out{transform:translateY(-26px) scale(.97);opacity:.1}
-      .feed-ai-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#dcfce7;color:#15803d;margin-left:auto}
+      .feed-card{background:#fff;border:1px solid #dce6f4;border-top:4px solid #0066db;border-radius:20px;overflow:hidden;
+        box-shadow:0 16px 42px rgba(15,23,42,.07);position:relative;transition:transform .22s ease,opacity .18s ease;
+        animation:tkSlideUp .24s cubic-bezier(.16,1,.3,1)}
+      @keyframes tkSlideUp{from{opacity:0;transform:translateY(18px) scale(.99)}to{opacity:1;transform:none}}
+      .feed-card.flip-out{transform:translateY(-24px) scale(.97);opacity:.1}
+      .feed-ai-badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:#ecfdf5;color:#047857;margin-left:auto}
       .feed-ai-badge.syncing{background:#eff6ff;color:#0066db}
       .db-pchip img{width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0}
       .feed-card.scanning::after{content:"";position:absolute;inset:0;pointer-events:none;
-        background:linear-gradient(180deg,transparent 0%,rgba(0,132,255,.15) 50%,transparent 100%);
+        background:linear-gradient(180deg,transparent 0%,rgba(0,132,255,.12) 50%,transparent 100%);
         animation:fdScan .9s ease-in-out infinite}
       @keyframes fdScan{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}
 
-      .feed-hero{position:relative;height:74px;background:#eef5ff;overflow:hidden}
-      .feed-hero img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.1)}
-      .feed-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,.04) 0%,rgba(255,255,255,.28) 50%,rgba(255,255,255,.97) 100%)}
-      .feed-hero-top{position:absolute;top:8px;left:16px;right:16px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-      .fd-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;backdrop-filter:blur(8px)}
-      .fd-pill.fresh{background:rgba(16,185,129,.92);color:#fff}
-      .fd-pill.hot{background:rgba(234,88,12,.92);color:#fff}
-      .fd-pill.fav{background:rgba(0,102,219,.92);color:#fff}
-      .fd-pill.topic{background:rgba(255,255,255,.94);color:#0f172a;border:1px solid rgba(15,23,42,.08)}
-      .fd-algo-chip{position:absolute;bottom:5px;left:16px;z-index:2;font-size:10.5px;font-weight:600;
-        color:#0066db;background:rgba(240,247,255,.96);border:1px solid rgba(0,132,255,.22);padding:2px 9px;border-radius:999px}
-
-      .feed-body{padding:10px 18px 14px}
-      .feed-hook{font-size:19px;font-weight:800;color:#0f172a;line-height:1.3;margin-bottom:5px;letter-spacing:-.2px}
-      .feed-origin{font-size:11.5px;color:#64748b;margin-bottom:8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-      .zh-link-pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;
+      .feed-head{padding:16px 26px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+      .feed-meta-pills{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+      .fd-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700}
+      .fd-pill.fresh{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+      .fd-pill.hot{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
+      .fd-pill.fav{background:#eff6ff;color:#0066db;border:1px solid #bfdbfe}
+      .fd-pill.topic{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+      .feed-ext-links{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
+      .zh-link-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;
         color:#0066db;background:#eef6ff;border:1px solid #cce3ff;text-decoration:none;transition:all .15s}
       .zh-link-pill:hover{background:#0066db;color:#fff;border-color:#0066db}
-      .zh-link-pill.cmt{color:#7c3aed;background:#f5f3ff;border-color:#ddd6fe}
-      .zh-link-pill.cmt:hover{background:#7c3aed;color:#fff;border-color:#7c3aed}
+      .zh-link-pill.cmt{color:#6d28d9;background:#f5f3ff;border-color:#ddd6fe}
+      .zh-link-pill.cmt:hover{background:#6d28d9;color:#fff;border-color:#6d28d9}
 
-      .fd-summary{background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #475569;border-radius:9px;padding:8px 12px;margin-bottom:8px}
-      .fd-tag{font-size:11px;font-weight:800;margin-bottom:2px;display:flex;align-items:center;gap:5px}
-      .fd-summary .fd-tag{color:#334155}
-      .fd-summary p{font-size:13px;color:#1e293b;line-height:1.58}
+      .feed-body{padding:14px 26px 22px}
+      .feed-hook{font-size:23px;font-weight:800;color:#0f172a;line-height:1.36;margin-bottom:6px;letter-spacing:-.25px}
+      .feed-origin{font-size:13px;color:#64748b;margin-bottom:16px;line-height:1.5}
 
-      .fd-ai-box{background:linear-gradient(135deg,#f0f7ff 0%,#ffffff 100%);border:1px solid #bfdbfe;border-left:4px solid #0084ff;
-        border-radius:10px;padding:9px 13px;margin-bottom:8px}
-      .fd-ai-box .fd-tag{color:#0066db}
-      .fd-ai-myth{font-size:12px;color:#64748b;text-decoration:line-through;text-decoration-color:rgba(244,63,94,.55);margin-bottom:4px}
-      .fd-ai-flip{font-size:14px;font-weight:700;color:#0f172a;line-height:1.58;margin-bottom:6px}
-      .fd-ai-one{display:inline-block;font-size:11.5px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;padding:2px 9px;border-radius:7px}
+      /* 视觉主角：📖 原文核心精读（大字号、舒展行距、核心要点一目了然） */
+      .fd-summary{background:#f8fafd;border:1px solid #dce6f5;border-left:4px solid #0066db;border-radius:14px;padding:16px 20px;margin-bottom:14px}
+      .fd-tag{font-size:13px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .fd-summary .fd-tag{color:#0f172a}
+      .fd-summary-lead{font-size:16px;color:#1e293b;line-height:1.82;margin-bottom:12px;font-weight:500}
+      .fd-kpoints{list-style:none;margin:0;padding:10px 0 0;border-top:1px dashed #d8e3f2;display:flex;flex-direction:column;gap:8px}
+      .fd-kpoints li{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:#334155;line-height:1.68}
+      .fd-kp-num{width:21px;height:21px;border-radius:50%;background:#0066db;color:#fff;font-size:11.5px;font-weight:800;
+        display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+      .fd-src-badge{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700}
+      .fd-author-pill{background:#e2e8f0;color:#1e293b;font-size:11.5px;padding:2px 9px;border-radius:999px;font-weight:700}
 
-      /* 内嵌评论区（看完文章直接看观点，点任意一条即进辩论场开辩！） */
-      .fd-cmts{background:#fafbfd;border:1px solid #e5ebf4;border-radius:11px;padding:9px 12px;margin-bottom:6px}
-      .fd-cmts-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:11.5px;font-weight:800;color:#0f172a}
-      .fd-cmts-h span{font-size:10.5px;font-weight:600;color:#64748b}
-      .fd-cmt-list{display:flex;flex-direction:column;gap:5px}
-      .fd-cmt{background:#fff;border:1px solid #e7edf5;border-radius:8px;padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      /* 次级高光：⚡ AI 锐评（简洁精炼，不抢原文风头） */
+      .fd-ai-box{background:linear-gradient(135deg,#f0f7ff 0%,#ffffff 100%);border:1px solid #cfe2ff;
+        border-radius:14px;padding:14px 18px;margin-bottom:14px}
+      .fd-ai-box .fd-tag{color:#0066db;margin-bottom:7px}
+      .fd-ai-flip{font-size:15px;font-weight:700;color:#0f172a;line-height:1.68;margin-bottom:9px}
+      .fd-ai-one{display:inline-block;font-size:13px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;padding:4px 12px;border-radius:9px}
+
+      /* 评论区风格折叠抽屉：默认收起，点一下或按 C 展开多方争议 */
+      .fd-cmt-drawer{border:1px solid #e2e8f2;border-radius:14px;background:#fafbfd;overflow:hidden;margin-bottom:12px}
+      .fd-cmt-tog{width:100%;border:none;background:transparent;padding:11px 16px;cursor:pointer;font-family:inherit;
+        display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;transition:background .15s}
+      .fd-cmt-tog:hover{background:#f0f6ff}
+      .fd-cmt-tog-l{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#0f172a}
+      .fd-cmt-cnt{font-size:12px;font-weight:700;color:#0066db;background:#eaf3ff;padding:2px 9px;border-radius:999px}
+      .fd-cmt-tog-r{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#475569}
+      .fd-cmt-tog-r kbd{background:#fff;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11px;font-family:ui-monospace,monospace}
+      .fd-cmt-panel{padding:4px 16px 14px;border-top:1px dashed #e2e8f2;display:flex;flex-direction:column;gap:8px}
+      .fd-cmt{background:#fff;border:1px solid #e5ebf4;border-radius:11px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
       .fd-cmt-b{min-width:0;flex:1}
-      .fd-cmt-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#64748b;margin-bottom:2px;flex-wrap:wrap}
+      .fd-cmt-meta{display:flex;align-items:center;gap:7px;font-size:12px;color:#64748b;margin-bottom:4px;flex-wrap:wrap}
       .fd-cmt-meta b{color:#0f172a}
-      .fd-cmt-st{padding:1px 6px;border-radius:999px;background:#fff7ed;color:#c2410c;font-weight:700;font-size:10px}
-      .fd-cmt-txt{font-size:12px;color:#334155;line-height:1.48}
-      .fd-cmt-go{flex-shrink:0;border:1px solid #fdba74;background:#fff7ed;color:#c2410c;border-radius:8px;padding:5px 9px;
-        font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
+      .fd-cmt-st{padding:2px 8px;border-radius:999px;background:#fff7ed;color:#c2410c;font-weight:700;font-size:11px}
+      .fd-cmt-txt{font-size:14px;color:#334155;line-height:1.6}
+      .fd-cmt-acts{display:flex;gap:6px;flex-shrink:0;align-items:center}
+      .fd-cmt-go{border:1px solid #fdba74;background:#fff7ed;color:#c2410c;border-radius:9px;padding:6px 11px;
+        font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
       .fd-cmt-go:hover{background:#ea580c;color:#fff;border-color:#ea580c}
-      .fd-src-badge{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700}
-      .fd-author-pill{background:#f1f5f9;color:#334155;font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:700}
-      .fd-cmt-acts{display:flex;gap:5px;flex-shrink:0;align-items:center}
-      .fd-cmt-rt{border:1px solid #93c5fd;background:#eff6ff;color:#0066db;border-radius:8px;padding:5px 8px;
-        font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
+      .fd-cmt-rt{border:1px solid #93c5fd;background:#eff6ff;color:#0066db;border-radius:9px;padding:6px 10px;
+        font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
       .fd-cmt-rt:hover{background:#0066db;color:#fff;border-color:#0066db}
 
-      .fd-next-bar{margin-top:6px;padding:6px 11px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;
-        display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#475569;gap:8px}
+      .fd-next-bar{padding:9px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;
+        display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:#475569;gap:10px;flex-wrap:wrap}
       .fd-next-bar b{color:#0f172a}
+      .fd-next-key{color:#0066db;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+      .fd-next-key kbd{background:#fff;border:1px solid #bfdbfe;border-bottom-width:2px;border-radius:5px;padding:1px 7px;font-size:11px;font-family:ui-monospace,monospace;color:#0066db}
 
-      /* 抖音式右侧竖排交互浮栏（680px 以上始终贴在文章卡片右侧，绝不掉到底下） */
-      .tk-rail{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:10px;position:sticky;top:12px}
-      @media(max-width:680px){.tk-rail{flex-direction:row;justify-content:center;position:static;padding-top:4px;flex-wrap:wrap}}
-      .tk-rbtn{width:64px;border:none;background:transparent;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;color:#334155;font-size:11px;font-weight:700;padding:0;transition:transform .14s}
+      /* 右侧竖排互动浮栏（每个图标下方直接标出快捷键角标） */
+      .tk-rail{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:8px;position:sticky;top:14px}
+      @media(max-width:720px){.tk-rail{flex-direction:row;justify-content:space-around;position:static;padding-top:4px;flex-wrap:wrap;gap:8px}}
+      .tk-rbtn{width:76px;border:none;background:transparent;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;color:#334155;font-size:12px;font-weight:700;padding:0;transition:transform .14s}
       .tk-rbtn:hover{transform:translateY(-2px);color:#0066db}
       .tk-rbtn:active{transform:scale(.94)}
-      .tk-rico{width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid #dbe4f0;display:flex;align-items:center;justify-content:center;
-        font-size:19px;box-shadow:0 6px 16px rgba(15,23,42,.08);transition:all .18s}
-      .tk-rbtn.aha .tk-rico{background:linear-gradient(135deg,#0084ff,#0066db);color:#fff;border-color:#0066db;box-shadow:0 8px 22px rgba(0,102,219,.3)}
+      .tk-rico{width:48px;height:48px;border-radius:50%;background:#fff;border:1.5px solid #dbe4f0;display:flex;align-items:center;justify-content:center;
+        font-size:20px;box-shadow:0 6px 16px rgba(15,23,42,.08);transition:all .18s}
+      .tk-rbtn.aha .tk-rico{background:linear-gradient(135deg,#0084ff,#0066db);color:#fff;border-color:#0066db;box-shadow:0 8px 20px rgba(0,102,219,.28)}
       .tk-rbtn.liked .tk-rico{background:#0066db;color:#fff;border-color:#0066db}
+      .tk-rbtn.cmt-on .tk-rico{background:#eff6ff;color:#0066db;border-color:#0084ff}
       .tk-rbtn.debate .tk-rico{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74}
       .tk-rbtn.next .tk-rico{background:#0f172a;color:#fff;border-color:#0f172a}
+      .tk-rkey{font-size:10.5px;font-weight:800;font-family:ui-monospace,SFMono-Regular,monospace;color:#64748b;
+        background:#fff;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;padding:0 6px;line-height:17px;margin-top:1px}
+      .tk-rbtn:hover .tk-rkey{border-color:#0084ff;color:#0066db;background:#f0f7ff}
+      @media(max-width:720px){.tk-rkey{display:none}}
 
       /* 右侧实时算法驾驶舱（按需展开，不干扰清爽阅读） */
       .algo-panel{background:#fff;border:1px solid #e3e9f2;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(15,23,42,.06)}
@@ -470,86 +480,89 @@
   function renderFeedStage(card, snap, nextPrev) {
     const stage = document.getElementById('feedStage');
     if (!stage) return;
-    const showAlgo = feedAlgoOpen || !document.body.classList.contains('ui-simple');
-    const combo = (snap && snap.combo) || (feedSnap && feedSnap.combo) || 0;
 
     const topBar = `<div class="tk-topbar">
       <div class="tk-filters">
-        <button class="tk-ftab ${feedFilter === 'all' ? 'on' : ''}" data-ff="all" type="button">✨ 智能推荐（新文+收藏）</button>
-        <button class="tk-ftab ${feedFilter === 'fresh' ? 'on' : ''}" data-ff="fresh" type="button">🆕 只刷知乎新文章</button>
-        <button class="tk-ftab ${feedFilter === 'favorites' ? 'on' : ''}" data-ff="favorites" type="button">📚 唤醒我的收藏</button>
+        <button class="tk-ftab ${feedFilter === 'all' ? 'on' : ''}" data-ff="all" type="button">✨ 精选推荐</button>
+        <button class="tk-ftab ${feedFilter === 'fresh' ? 'on' : ''}" data-ff="fresh" type="button">🆕 知乎新文</button>
+        <button class="tk-ftab ${feedFilter === 'favorites' ? 'on' : ''}" data-ff="favorites" type="button">📚 我的收藏</button>
       </div>
-      <button class="tk-algo-tog" id="tkAlgoTog" type="button">
-        🔥 连击 ${combo} · ${showAlgo ? '收起算法 ▾' : '查看推荐算法 ▸'}
-      </button>
+      <div class="tk-kb-tip">快捷键：<kbd>Space</kbd> 下一篇 · <kbd>F</kbd> 爽到了 · <kbd>L</kbd> 点赞 · <kbd>C</kbd> 争议</div>
     </div>`;
 
     if (!card) {
-      stage.innerHTML = `<div class="tk-shell">${topBar}<div class="tk-layout ${showAlgo ? 'with-algo' : ''}">
-        <div class="feed-card scanning"><div class="feed-body" style="padding:46px 24px;text-align:center">
-          <div style="font-size:18px;font-weight:800;color:#0f172a;margin-bottom:6px">⚡ 正在按你的口味挑下一篇知乎好文…</div>
-          <div style="font-size:13px;color:#64748b">结合你的收藏与点赞偏好，为你生成原文速览、AI 锐评与多方争议透视</div>
+      stage.innerHTML = `<div class="tk-shell">${topBar}<div class="tk-layout">
+        <div class="feed-card scanning"><div class="feed-body" style="padding:54px 28px;text-align:center">
+          <div style="font-size:19px;font-weight:800;color:#0f172a;margin-bottom:8px">⚡ 正在为你挑下一篇知乎好文…</div>
+          <div style="font-size:14px;color:#64748b">正在整理原文核心精读与重点摘要</div>
         </div></div>
         <div></div>
-        ${showAlgo ? renderAlgoPanel(snap) : ''}
       </div></div>`;
       bindFeedChrome();
       return;
     }
 
-    const tr = card.algo_trace || {};
-    const bannerImg = (tr.strategy || '').includes('跨域') ? 'assets/hero_aha_bridge.jpg' : 'assets/hero_feed_prism.jpg';
     const sk = card.source_kind || 'favorite';
     const srcPillCls = sk === 'fresh' ? 'fresh' : (sk === 'hot' ? 'hot' : 'fav');
-    const srcText = sk === 'fresh' ? '🆕 知乎口味新文' : (sk === 'hot' ? '🔥 知乎实时热榜' : (card.days_ago ? `📚 沉睡 ${card.days_ago} 天收藏` : '📚 你的收藏'));
+    const srcText = sk === 'fresh' ? '🆕 知乎新文' : (sk === 'hot' ? '🔥 知乎热榜' : (card.days_ago ? `📚 沉睡 ${card.days_ago} 天收藏` : '📚 我的收藏'));
     const links = zhLinks(card.title, card.zhihu_url || card.url);
     const liked = isLikedTitle(card.title);
-    const summaryTxt = card.article_summary || card.excerpt || `原文围绕《${card.title}》剖析了常见认知误判与背后机制，可点右上角直达知乎原文精读。`;
+    const summaryTxt = card.article_summary || card.excerpt || `原文围绕《${card.title}》剖析了核心事实与底层因果，可点右上角直达知乎原文精读。`;
+    const keyPoints = Array.isArray(card.key_points) && card.key_points.length ? card.key_points.slice(0, 3) : [];
     const comments = Array.isArray(card.comments) ? card.comments : [];
 
     stage.innerHTML = `<div class="tk-shell">${topBar}
-      <div class="tk-layout ${showAlgo ? 'with-algo' : ''}">
+      <div class="tk-layout">
         <div>
           <div class="feed-card" id="fdCard">
-            <div class="feed-hero">
-              <img src="${bannerImg}" alt="">
-              <div class="feed-hero-top">
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  <span class="fd-pill ${srcPillCls}">${esc(srcText)}</span>
-                  <span class="fd-pill topic">${esc(card.topic || '知乎精选')}</span>
-                  <span class="fd-pill topic">${esc(card.target_layer_name || 'L2 机制层')}</span>
-                </div>
+            <div class="feed-head">
+              <div class="feed-meta-pills">
+                <span class="fd-pill ${srcPillCls}">${esc(srcText)}</span>
+                <span class="fd-pill topic">${esc(card.topic || '知乎精选')}</span>
               </div>
-              <div class="fd-algo-chip">🎯 ${esc(tr.reason || '按你的口味实时推荐')}</div>
+              <div class="feed-ext-links">
+                <a class="zh-link-pill" href="${esc(links.zhihu)}" target="_blank" rel="noopener">📖 知乎原文 ↗</a>
+                <a class="zh-link-pill cmt" href="${esc(links.comment)}" target="_blank" rel="noopener">💬 评论区 ↗</a>
+              </div>
             </div>
             <div class="feed-body">
-              <div class="feed-hook">${esc(card.hook_title || card.title)}</div>
-              <div class="feed-origin">
-                <span>《${esc(card.title)}》</span>
-                <a class="zh-link-pill" href="${esc(links.zhihu)}" target="_blank" rel="noopener">📖 知乎原文 ↗</a>
-                <a class="zh-link-pill cmt" href="${esc(links.comment)}" target="_blank" rel="noopener">💬 知乎评论区 ↗</a>
-              </div>
+              <h2 class="feed-hook">${esc(card.hook_title || card.title)}</h2>
+              <div class="feed-origin">原题：《${esc(card.title)}》</div>
+
               <div class="fd-summary">
                 <div class="fd-tag">
                   <span>📖 原文在讲什么</span>
-                  ${card.has_real_excerpt ? '<span class="fd-src-badge">✓ 知乎可溯源原文摘录</span>' : ''}
+                  ${card.has_real_excerpt ? '<span class="fd-src-badge">✓ 知乎原文溯源</span>' : ''}
                   ${card.author ? `<span class="fd-author-pill">@${esc(card.author)}</span>` : ''}
+                  ${card.instant ? '<span class="feed-ai-badge syncing">精读提炼中…</span>' : '<span class="feed-ai-badge">✓ 已精读</span>'}
                 </div>
-                <p>${esc(summaryTxt)}</p>
+                <p class="fd-summary-lead">${esc(summaryTxt)}</p>
+                ${keyPoints.length ? `<ul class="fd-kpoints">
+                  ${keyPoints.map((pt, idx) => `<li><span class="fd-kp-num">${idx + 1}</span><span>${esc(pt)}</span></li>`).join('')}
+                </ul>` : ''}
               </div>
+
               <div class="fd-ai-box">
-                <div class="fd-tag">⚡ AI 锐评 · 看穿底层逻辑 ${card.instant ? '<span class="feed-ai-badge syncing">✨ 深度精炼中…</span>' : '<span class="feed-ai-badge">✓ AI 已精炼</span>'}</div>
-                <div class="fd-ai-myth">多数人以为：${esc(card.old_myth)}</div>
+                <div class="fd-tag">⚡ AI 锐评 · 看穿底层逻辑</div>
                 <div class="fd-ai-flip">${esc(card.aha_flip)}</div>
                 <span class="fd-ai-one">✦ 一句话记住：${esc(card.one_liner)}</span>
               </div>
+
               ${comments.length ? `
-              <div class="fd-cmts">
-                <div class="fd-cmts-h">
-                  <b>💬 多方争议透视</b>
-                  <span>AI 拆解核心分歧（真实评论请点右上角 ↗）· 任选一条开辩</span>
-                </div>
-                <div class="fd-cmt-list">
+              <div class="fd-cmt-drawer">
+                <button class="fd-cmt-tog" id="fdCmtToggle" type="button" aria-expanded="${feedCommentsOpen ? 'true' : 'false'}">
+                  <span class="fd-cmt-tog-l">
+                    <span>💬 多方争议透视</span>
+                    <span class="fd-cmt-cnt">${comments.length} 条观点</span>
+                  </span>
+                  <span class="fd-cmt-tog-r">
+                    <span>${feedCommentsOpen ? '收起' : '展开看分歧 / 开辩'}</span>
+                    <kbd>C</kbd>
+                    <span>${feedCommentsOpen ? '▴' : '▾'}</span>
+                  </span>
+                </button>
+                ${feedCommentsOpen ? `
+                <div class="fd-cmt-panel">
                   ${comments.map((cm, ci) => `
                     <div class="fd-cmt">
                       <div class="fd-cmt-b">
@@ -564,40 +577,49 @@
                         <button class="fd-cmt-rt" data-ci="${ci}" type="button">🪑 圆桌辩</button>
                       </div>
                     </div>`).join('')}
-                </div>
+                </div>` : ''}
               </div>` : ''}
+
               ${nextPrev ? `<div class="fd-next-bar">
-                <span>下一篇已预载（0ms 秒切）：<b>《${esc(nextPrev.title)}》</b></span>
-                <span style="color:#0066db;font-weight:700">${esc(nextPrev.topic)} · 按 ↓ 秒换</span>
+                <span>下一篇：<b>《${esc(nextPrev.title)}》</b></span>
+                <span class="fd-next-key">按 <kbd>Space</kbd> 秒切</span>
               </div>` : ''}
             </div>
           </div>
         </div>
 
         <div class="tk-rail" aria-label="快捷互动">
-          <button class="tk-rbtn aha" id="fdAha" type="button" title="爽到了！0ms 切下一篇同口味好文">
-            <span class="tk-rico">🔥</span><span>爽到了</span>
+          <button class="tk-rbtn aha" id="fdAha" type="button" title="爽到了（快捷键 F）">
+            <span class="tk-rico">🔥</span><span>爽到了</span><kbd class="tk-rkey">F</kbd>
           </button>
-          <button class="tk-rbtn ${liked ? 'liked' : ''}" id="fdLikeBtn" type="button" title="点赞标记，既喂口味也进辩论库">
-            <span class="tk-rico">👍</span><span>${liked ? '已点赞' : '点赞'}</span>
+          <button class="tk-rbtn ${liked ? 'liked' : ''}" id="fdLikeBtn" type="button" title="点赞并存入辩论库（快捷键 L）">
+            <span class="tk-rico">👍</span><span>${liked ? '已点赞' : '点赞'}</span><kbd class="tk-rkey">L</kbd>
           </button>
-          <button class="tk-rbtn debate" id="fdDebate" type="button" title="带这篇文章去 1v1 辩论场对线">
-            <span class="tk-rico">⚔️</span><span>去辩论</span>
+          <button class="tk-rbtn ${feedCommentsOpen ? 'cmt-on' : ''}" id="fdCmtRailBtn" type="button" title="展开/收起多方争议透视（快捷键 C）">
+            <span class="tk-rico">💬</span><span>${feedCommentsOpen ? '收起争议' : '看争议'}</span><kbd class="tk-rkey">C</kbd>
           </button>
-          <button class="tk-rbtn" id="fdRoundtable" type="button" title="把这篇扔进 10 人格看山圆桌大辩论！">
-            <span class="tk-rico">🪑</span><span>圆桌辩</span>
+          <button class="tk-rbtn debate" id="fdDebate" type="button" title="进入 1v1 辩论场（快捷键 D）">
+            <span class="tk-rico">⚔️</span><span>去辩论</span><kbd class="tk-rkey">D</kbd>
           </button>
-          <button class="tk-rbtn next" id="fdSkip" type="button" title="0ms 换下一篇（方向键 ↓）">
-            <span class="tk-rico">↓</span><span>下一篇</span>
+          <button class="tk-rbtn" id="fdRoundtable" type="button" title="拉进 10+N 人格圆桌（快捷键 R）">
+            <span class="tk-rico">🪑</span><span>圆桌辩</span><kbd class="tk-rkey">R</kbd>
+          </button>
+          <button class="tk-rbtn next" id="fdSkip" type="button" title="下一篇（快捷键 Space 或 ↓）">
+            <span class="tk-rico">↓</span><span>下一篇</span><kbd class="tk-rkey">Space</kbd>
           </button>
         </div>
-
-        ${showAlgo ? `<div id="fdAlgoSlot">${renderAlgoPanel(snap)}</div>` : ''}
       </div>
     </div>`;
 
     bindFeedChrome();
     const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
+    const toggleComments = () => {
+      feedCommentsOpen = !feedCommentsOpen;
+      if (window.SFX) window.SFX.click();
+      renderFeedStage(feedCard, feedSnap, feedNextPrev);
+    };
+    bind('fdCmtToggle', toggleComments);
+    bind('fdCmtRailBtn', toggleComments);
     bind('fdAha', (ev) => handleFeedAction('aha', ev));
     bind('fdSkip', (ev) => handleFeedAction('skip', ev));
     bind('fdLikeBtn', (ev) => handleLikeArticle({
@@ -696,9 +718,13 @@
     debateSources.likes = next;
     try {
       await callApi('/api/likes/add', { method: 'POST', body: { title: item.title, url: links.zhihu, excerpt: item.excerpt, topic_tag: item.topic_tag } });
+      callApi('/api/feed/feedback', {
+        method: 'POST',
+        body: { title: item.title, topic: item.topic_tag || '综合', action: 'like', dwell_ms: Date.now() - feedShownAt, algo_state: feedAlgoState }
+      }).then(fb => { if (fb && fb.algo_state) saveAlgoState(fb.algo_state); if (fb && fb.snapshot) feedSnap = fb.snapshot; }).catch(() => {});
     } catch (e) {}
     if (window.DOPAMINE) {
-      window.DOPAMINE.praise('已点赞！同时存入辩论库', `算法已记住你喜欢《${item.title.slice(0, 20)}》这类文章，也可在「⚔️ 辩论场 → 👍 点赞文章」里随时开辩。`, '👍 口味+1', '👍');
+      window.DOPAMINE.praise('已点赞并收入辩论库', `《${item.title.slice(0, 22)}》已保存，后续随时可去辩论场开辩。`, '👍 已点赞', '👍');
     }
     if (currentMode === 'feed' && feedCard) renderFeedStage(feedCard, feedSnap, feedNextPrev);
     if (currentMode === 'debate') renderDebateStage();
@@ -779,6 +805,7 @@
       const nextCard = q.shift();
       const peek = q[0] || null;
       feedCard = nextCard;
+      feedCommentsOpen = false;
       feedSnap = prevSnap || feedSnap;
       feedNextPrev = peek ? { title: peek.title.slice(0, 30), topic: peek.topic || '知乎精选' } : null;
       feedShownAt = Date.now();
@@ -816,6 +843,7 @@
       });
       if (r && r.ok && r.card) {
         feedCard = r.card;
+        feedCommentsOpen = false;
         if (r.algo_state) saveAlgoState(r.algo_state);
         if (Array.isArray(r.taste_top)) feedTasteTop = r.taste_top;
         feedSnap = r.algo_snapshot || feedSnap;
@@ -891,6 +919,7 @@
       });
       if (r && r.ok && r.card) {
         feedCard = r.card;
+        feedCommentsOpen = false;
         if (r.algo_state) saveAlgoState(r.algo_state);
         feedSnap = r.snapshot || feedSnap;
         if (window.SFX) window.SFX.aha();
@@ -934,7 +963,7 @@
         <img class="db-hero-bg" src="assets/hero_debate_arena.jpg" alt="">
         <div class="db-hero-in">
           <h2>⚔️ 知友辩论场</h2>
-          <p>贴入对手观点或选一条文章/评论，先挑你要的回答风格（<b>客观公正 / 10 人格玩法 / 串子整活</b>），支持 AI 连续陪练、知乎评论区无限轮续打，或一键送去「🪑 圆桌辩论」。</p>
+          <p>贴入对手观点，一键拆穿逻辑漏洞，支持客观公正、10+N 人格与串子整活三风格陪辩。</p>
         </div>
       </div>
 
@@ -1506,13 +1535,29 @@
     }
     document.addEventListener('keydown', (e) => {
       if (currentMode !== 'feed') return;
-      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
-      if (e.key === 'ArrowDown' || e.key === ' ') {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+      // 打开任意弹窗时屏蔽刷流快捷键
+      if (document.querySelector('.um-mask.show,.cp-mask.show,.auth-gate:not(.gone),.splash:not(.gone)')) return;
+      const k = (e.key || '').toLowerCase();
+      if (e.code === 'Space' || e.key === ' ' || e.key === 'ArrowDown') {
         e.preventDefault();
         const b = document.getElementById('fdSkip'); if (b) b.click();
-      } else if (e.key === 'ArrowUp') {
+      } else if (k === 'f' || e.key === 'ArrowUp') {
         e.preventDefault();
         const b = document.getElementById('fdAha'); if (b) b.click();
+      } else if (k === 'l') {
+        e.preventDefault();
+        const b = document.getElementById('fdLikeBtn'); if (b) b.click();
+      } else if (k === 'c') {
+        e.preventDefault();
+        const b = document.getElementById('fdCmtToggle') || document.getElementById('fdCmtRailBtn'); if (b) b.click();
+      } else if (k === 'd') {
+        e.preventDefault();
+        const b = document.getElementById('fdDebate'); if (b) b.click();
+      } else if (k === 'r') {
+        e.preventDefault();
+        const b = document.getElementById('fdRoundtable'); if (b) b.click();
       }
     });
     // 页面刚打开立刻在后台静默预热收藏池 + 全部 3 组刷知乎队列（让用户无论点哪个筛选都是 0ms 秒出！）

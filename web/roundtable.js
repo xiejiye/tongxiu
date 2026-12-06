@@ -281,9 +281,9 @@
       spotHtml = `<div class="rt-spot-empty">
         <img class="rt-spot-ks" src="assets/icons/kanshan_guide.webp" alt="看山导播">
         <div class="rt-spot-empty-b">
-          <h4>🪑 看山导播已就位，10 位人格围桌待命！</h4>
-          <p>点击周围<b>任意人格头顶的「💭 想法气泡」</b>请 TA 起立发言；说完瞬间引爆全场 9 位全新反击想法！</p>
-          <button class="rt-rand-btn" id="rtRandStart" type="button">🎲 让看山随机点一位开炮</button>
+          <h4>🪑 看山导播已就位</h4>
+          <p>点任意人格头顶的「💭 想法气泡」请 TA 发言，说完自动触发全场回应。</p>
+          <button class="rt-rand-btn" id="rtRandStart" type="button">🎲 随机点一位先开炮</button>
         </div>
       </div>`;
     }
@@ -311,7 +311,7 @@
 
       <div class="rt-grid">
         <div class="rt-stage">
-          <div class="rt-lens-bar">🔬 理性拆解透镜 · 拆前提 / 第一性原理 / 逻辑压测 / 潜台词 / 同伴落地</div>
+          <div class="rt-lens-bar">🔬 理性拆解</div>
           <div class="rt-row top">
             ${TOP_SEATS.map(pid => renderSeat(pid, true)).join('')}
           </div>
@@ -338,7 +338,7 @@
           <div class="rt-row bot">
             ${BOT_SEATS.map(pid => renderSeat(pid, false)).join('')}
           </div>
-          <div class="rt-lens-bar hot">⚡ 大众破壁透镜 · 贴吧去魅 / 高级归谬 / 费曼追问 / 情绪降维 / 温润共情</div>
+          <div class="rt-lens-bar hot">⚡ 大众破壁</div>
           ${(() => {
             const gs = getCustomList();
             if (!gs.length) return '';

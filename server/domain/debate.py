@@ -458,49 +458,95 @@ def parse_followup_result(
 
 
 def build_feed_card_prompt(title: str, topic: str, excerpt: str, layer: int) -> str:
-    """为「刷认知流」生成包含「📖 原文速览 + ❌ 旧直觉 + ⚡ 硬核底层反转」的高信息密度卡片。"""
+    """为「刷知乎」生成以「📖 原文核心精读（详实有干货）」为主体 +「⚡ AI 锐评」+「💬 可折叠多方争议」的高可读性卡片。"""
     layer_desc = {
-        1: "L1 现象层（抓一个最反常识的切入口，让人 3 秒看懂核心矛盾）",
-        2: "L2 机制层（拆出事情为什么会这样运转的底层因果机制与具体案例）",
-        3: "L3 结构层（点出背后被忽视的制度/博弈/利益激励结构）",
-        4: "L4 范式层（颠覆默认坐标系，用更高维度的视角重定义整个问题）",
+        1: "L1 现象层（先还原核心事件与矛盾，让人一眼看懂来龙去脉）",
+        2: "L2 机制层（拆出事情背后运转的因果链条、关键论据与具体案例）",
+        3: "L3 结构层（点出背后被忽视的制度、博弈或利益激励结构）",
+        4: "L4 范式层（重定义坐标系，用更高维度视角看穿问题本质）",
     }.get(layer, "L2 机制层")
 
-    return f"""你是知乎最会写「高信息密度认知反转卡」的总编。请基于下面这篇知乎文章的标题和摘录，写一张让人先 3 秒看懂原文讲什么、紧接着瞬间「颅内高潮」的深度卡片。
+    return f"""你是知乎最懂读者阅读体验的总编。请基于下面这篇知乎文章的标题和摘录，写一张**以「原文核心精读」为绝对主角、字字有干货、绝不用一句话敷衍**的知识卡片。
 
 目标深度：{layer_desc}
 话题分类：{topic}
 文章标题：《{title}》
-文章摘录：{excerpt[:460] or '（仅同步到标题，请基于该知乎高赞议题的真实常见核心观点进行精准提炼）'}
+文章摘录：{excerpt[:760] or '（仅同步到标题，请围绕该知乎高赞议题的真实常见核心事实、代表论据与主流分析脉络进行详实客观的梳理）'}
 
-铁律：禁止写 8 个字的空洞口号！必须写清具体道理与机制。严格按 JSON 输出：
+铁律：
+1. `article_summary` 必须详实（120-210字），讲清背景/事实、关键论据与核心结论，绝不能只写一句空洞概括！
+2. `key_points` 给出 3 条最值钱的干货要点，每条 22-45 字，方便 5 秒抓重点。
+3. 严格按下面 JSON 输出，不要额外解释：
 {{
-  "hook_title": "12-22字吸睛但不标题党的知乎神总结",
-  "article_summary": "55-95字客观「原文速览」：用大白话说清这篇原文到底在讲什么核心观点、核心论据或经历了什么，让忘了原文的读者 3 秒就能跟上",
-  "old_myth": "25-50字「多数人的旧直觉」：写出普通人刷到这个话题时最容易掉进去的具体认知误区",
-  "aha_flip": "45-85字「AI 锐评 · 底层反转」：紧扣{layer_desc}，讲清真正决定结果的底层机制或反常识真相，读完有恍然大悟感",
-  "debate_spark": "24-48字「知友高火药味争议点」：抛一句评论区最容易吵翻的硬核观点",
-  "one_liner": "16-32字可直接铭记的金句",
+  "hook_title": "12-22字吸睛但不标题党的清晰主标题",
+  "article_summary": "120-210字详实客观的「原文在讲什么」：完整讲清原文讨论的核心问题、主要论据/案例/事实细节，以及作者最终的核心结论，让没打开原文的人也能真正读懂精髓",
+  "key_points": [
+    "核心事实/背景：22-45字具体说明原文切入的现实问题或关键背景",
+    "关键论据/案例：22-45字具体还原原文最硬核的逻辑推演、数据或案例",
+    "核心结论/启发：22-45字准确提炼原文给出的核心判断或行动启发"
+  ],
+  "old_myth": "22-45字「多数人的直觉误区」",
+  "aha_flip": "45-85字「AI 锐评 · 看穿底层逻辑」：紧扣{layer_desc}点破底层机制",
+  "debate_spark": "24-48字评论区最容易吵翻的核心争议点",
+  "one_liner": "16-32字可直接记住的金句",
   "comments": [
-    {{"stance": "🔥 支持方焦点", "author": "主流赞同视角（AI 提炼）", "text": "30-60字提炼支持或肯定原文一方最核心的论据，适合点击进入辩论场检验"}},
-    {{"stance": "🤔 质疑方焦点", "author": "前提反驳视角（AI 提炼）", "text": "30-60字提炼对立面最犀利的反驳或边界质疑"}},
-    {{"stance": "💡 现实约束", "author": "成本与落地视角（AI 提炼）", "text": "30-60字从现实利益、执行代价或样本偏差切入的新维度视角"}}
+    {{"stance": "🔥 支持方焦点", "author": "主流赞同视角", "text": "30-60字支持原文一方最核心的论据"}},
+    {{"stance": "🤔 质疑方焦点", "author": "前提反驳视角", "text": "30-60字对立面最犀利的反驳或边界质疑"}},
+    {{"stance": "💡 现实约束", "author": "成本与落地视角", "text": "30-60字从现实利益、执行代价或样本偏差切入的视角"}}
   ]
 }}"""
 
 
+def _extract_key_points_from_excerpt(title: str, topic: str, ex: str) -> List[str]:
+    sents = [s.strip() for s in re.split(r"[。！？；!?\n]", ex) if len(s.strip()) >= 12]
+    pts: List[str] = []
+    if len(sents) >= 3:
+        pts = [sents[0][:56], sents[1][:56], sents[2][:56]]
+    elif len(sents) == 2:
+        pts = [
+            sents[0][:58],
+            sents[1][:58],
+            f"核心边界：判断《{title[:16]}》时需结合「{topic}」的具体前提与成本约束。",
+        ]
+    elif len(sents) == 1:
+        pts = [
+            f"原文核心：{sents[0][:58]}",
+            f"关键脉络：聚焦《{title[:18]}》背后的真实诱因与常见误判。",
+            "延伸阅读：点击右上角「知乎原文」可展开完整答主论述与案例细节。",
+        ]
+    else:
+        pts = [
+            f"核心议题：围绕《{title[:22]}》拆解大众最容易忽略的底层事实。",
+            f"关键视角：跳出表层情绪，从「{topic}」的长期机制与现实约束切入分析。",
+            "直达原文：点击右上角「知乎原文」可查看完整高赞回答与全部评论。",
+        ]
+    return pts
+
+
 def parse_feed_card(raw_text: str, item: Dict[str, Any]) -> Dict[str, Any]:
-    """解析认知刷卡卡片，严格区分「✓ 知乎可溯源原文摘录」与「AI 提炼争议视角」，绝不伪造真实评论或点赞数。"""
+    """解析认知刷卡卡片，以详实可溯源原文精读为主，绝不伪造真实评论或点赞数。"""
     d = _extract_json(raw_text)
     title = str(item.get("title") or "").strip()
     ex = str(item.get("excerpt") or "").strip()
+    topic = str(item.get("topic") or "综合").strip()
     author = str(item.get("author") or "").strip()
     sents = [s.strip() for s in re.split(r"[。！？；!?\n]", ex) if len(s.strip()) >= 8]
 
-    hook = str(d.get("hook_title") or "").strip()[:32] or (title[:22] + ("…" if len(title) > 22 else ""))
-    summary = str(d.get("article_summary") or "").strip()[:140]
-    if len(summary) < 18:
-        summary = ex[:120] if len(ex) >= 20 else f"原文围绕《{title}》展开讨论，核心剖析了这一现象背后的常见误判与现实处境，点击右上角可直达知乎原文精读。"
+    hook = str(d.get("hook_title") or "").strip()[:32] or (title[:24] + ("…" if len(title) > 24 else ""))
+    summary = str(d.get("article_summary") or "").strip()[:320]
+    if len(summary) < 30:
+        if len(ex) >= 30:
+            summary = ex[:280] + ("…" if len(ex) > 280 else "")
+        else:
+            summary = (
+                f"这篇文章围绕《{title}》展开讨论，重点梳理了大家在「{topic}」领域里最容易忽略的现实背景与因果逻辑。"
+                "文章先指出表层结论为何常常误导判断，再结合具体场景剖析背后的关键变量与成立前提；点击右上角可直达知乎原文精读完整高赞论述。"
+            )
+
+    raw_kp = d.get("key_points") if isinstance(d.get("key_points"), list) else []
+    key_points = [str(x).strip()[:72] for x in raw_kp if isinstance(x, str) and len(str(x).strip()) >= 10][:3]
+    if len(key_points) < 2:
+        key_points = _extract_key_points_from_excerpt(title, topic, ex)
 
     myth = str(d.get("old_myth") or "").strip()[:95]
     if len(myth) < 12:
@@ -508,7 +554,7 @@ def parse_feed_card(raw_text: str, item: Dict[str, Any]) -> Dict[str, Any]:
 
     flip = str(d.get("aha_flip") or "").strip()[:180]
     if len(flip) < 16:
-        flip = sents[0][:120] if sents else f"真正拉开差距的不是结论本身，而是支撑《{title[:18]}》成立的底层激励机制与失效边界。"
+        flip = sents[0][:130] if sents else f"真正拉开差距的不是结论本身，而是支撑《{title[:18]}》成立的底层激励机制与失效边界。"
 
     spark = str(d.get("debate_spark") or "").strip()[:100] or f"关于「{title[:22]}」，很多人把局部特例当成普适规律，你敢直接反驳这个前提吗？"
     one = str(d.get("one_liner") or "").strip()[:56] or "看见结论背后的前提边界，才算真正读懂。"
@@ -533,14 +579,14 @@ def parse_feed_card(raw_text: str, item: Dict[str, Any]) -> Dict[str, Any]:
 
     return {
         "title": title,
-        "topic": item.get("topic") or "综合",
+        "topic": topic,
         "author": author,
         "days_ago": item.get("days_ago"),
         "url": links["zhihu_url"],
         "zhihu_url": links["zhihu_url"],
         "comment_url": links["comment_url"],
         "question_url": links["question_url"],
-        "excerpt": ex[:260],
+        "excerpt": ex[:460],
         "has_real_excerpt": len(ex) >= 18,
         "source_kind": item.get("source_kind") or "favorite",
         "target_layer": item.get("target_layer") or 2,
@@ -548,6 +594,7 @@ def parse_feed_card(raw_text: str, item: Dict[str, Any]) -> Dict[str, Any]:
         "algo_trace": item.get("algo_trace") or {},
         "hook_title": hook,
         "article_summary": summary,
+        "key_points": key_points,
         "old_myth": myth,
         "aha_flip": flip,
         "debate_spark": spark,
@@ -558,7 +605,7 @@ def parse_feed_card(raw_text: str, item: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_instant_feed_card(item: Dict[str, Any]) -> Dict[str, Any]:
-    """零 LLM 延迟（<3ms）生成抓人眼球、严格可溯源的知乎瞬时刷卡卡片；绝不伪造真实评论或点赞数。"""
+    """零 LLM 延迟（<3ms）生成以原文精读为主、结构清晰的知乎瞬时刷卡卡片；绝不伪造真实评论或点赞数。"""
     title = str(item.get("title") or "").strip()
     ex = str(item.get("excerpt") or "").strip()
     author = str(item.get("author") or "").strip()
@@ -568,18 +615,19 @@ def build_instant_feed_card(item: Dict[str, Any]) -> Dict[str, Any]:
 
     clean_t = re.sub(r"^(如何看待|怎么评价|如何评价|为什么|怎样看待)", "", title).strip("？?：: ")
     if len(clean_t) >= 6:
-        hook = f"别被表象骗了：{clean_t[:22]}" + ("…" if len(clean_t) > 22 else "")
+        hook = f"{clean_t[:26]}" + ("…" if len(clean_t) > 26 else "")
     else:
         hook = title[:26] + ("…" if len(title) > 26 else "")
 
     summary = (
-        (ex[:135] + ("…" if len(ex) > 135 else ""))
-        if len(ex) >= 22
-        else f"知乎议题《{title[:34]}》——点右上角可直达知乎原文阅读完整高赞讨论。"
+        (ex[:300] + ("…" if len(ex) > 300 else ""))
+        if len(ex) >= 24
+        else f"这篇文章聚焦知乎高热议题《{title[:38]}》，重点剖析表象背后的核心因果、关键约束与常见误判。点击右上角可直达知乎原文阅读答主完整案例与数据。"
     )
+    key_points = _extract_key_points_from_excerpt(title, topic, ex)
     myth = f"多数人看到《{title[:18]}》，第一反应往往只盯着情绪与表层结论。"
     flip = (
-        sents[0][:120]
+        sents[0][:130]
         if sents
         else f"真正决定走向的不是表层立场，而是「{topic}」背后看不见的利益激励与边界条件。"
     )
@@ -616,7 +664,7 @@ def build_instant_feed_card(item: Dict[str, Any]) -> Dict[str, Any]:
         "zhihu_url": links["zhihu_url"],
         "comment_url": links["comment_url"],
         "question_url": links["question_url"],
-        "excerpt": ex[:260],
+        "excerpt": ex[:460],
         "has_real_excerpt": len(ex) >= 18,
         "source_kind": item.get("source_kind") or "favorite",
         "target_layer": item.get("target_layer") or 2,
@@ -624,6 +672,7 @@ def build_instant_feed_card(item: Dict[str, Any]) -> Dict[str, Any]:
         "algo_trace": item.get("algo_trace") or {},
         "hook_title": hook,
         "article_summary": summary,
+        "key_points": key_points,
         "old_myth": myth,
         "aha_flip": flip,
         "debate_spark": spark,
